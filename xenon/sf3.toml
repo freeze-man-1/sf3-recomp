@@ -1,0 +1,32 @@
+# XenonRecomp config for Spectral Force 3 (devkit-signed XEX: run with XEX_DEVKIT_KEY=1, patched XenonUtils)
+[main]
+file_path = "../assets/default.xex"
+out_directory_path = "ppc"
+switch_table_file_path = "sf3_switch_tables.toml"
+
+skip_lr = false
+skip_msr = false
+ctr_as_local = false
+xer_as_local = false
+reserved_as_local = false
+cr_as_local = false
+non_argument_as_local = false
+non_volatile_as_local = false
+
+# Found by the byte patterns in XenonRecomp's README (each one unique in .text)
+restgprlr_14_address = 0x824A9E30
+savegprlr_14_address = 0x824A9DE0
+restfpr_14_address   = 0x824AA81C
+savefpr_14_address   = 0x824AA7D0
+restvmx_14_address   = 0x824AA2C8
+savevmx_14_address   = 0x824AA030
+restvmx_64_address   = 0x824AA35C
+savevmx_64_address   = 0x824AA0C4
+
+# longjmp candidate: 0x824ADF90 (calls RtlUnwind, reads jmp_buf+0x134/0x138). setjmp not yet located.
+# longjmp_address = 0x824ADF90
+# setjmp_address  = 0x0
+
+invalid_instructions = [
+    { data = 0x00000000, size = 4 }, # padding
+]

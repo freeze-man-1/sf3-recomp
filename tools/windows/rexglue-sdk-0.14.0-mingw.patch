@@ -1,0 +1,264 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ed80e5d..58b2d71 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -52,7 +52,9 @@ option(REXGLUE_ENABLE_TRACY "Enable Tracy profiler integration" ON)
+ option(REXGLUE_ENABLE_PERF_COUNTERS "Enable lightweight perf counter registry and overlay" ON)
+ option(REXGLUE_VERIFY_HEADERS "Create the CMake targets that compile each public header alone" OFF)
+ 
+-if (WIN32)
++# MinGW builds leave out the D3D12 backend: it needs Microsoft's WRL and D3D12 SDK headers. Its
++# Vulkan backend serves Windows too.
++if (WIN32 AND NOT MINGW)
+   set(REXGLUE_GPU_D3D12 ON)
+ else ()
+   set(REXGLUE_GPU_D3D12 OFF)
+@@ -153,6 +155,13 @@ function (rex_config_postfix target)
+   )
+ endfunction ()
+ 
++# DLLs named as an MSVC build names them (rexbase.dll, not librexbase.dll): the module loader
++# looks for <name>.dll on Windows (src/base/library_name.cpp).
++if (MINGW)
++  set(CMAKE_SHARED_LIBRARY_PREFIX "")
++  set(CMAKE_SHARED_MODULE_PREFIX "")
++endif ()
++
+ if (NOT WIN32)
+   # Position-independent code for all targets
+   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+diff --git a/cmake/rexglue_install.cmake b/cmake/rexglue_install.cmake
+index b01e26d..5422f56 100644
+--- a/cmake/rexglue_install.cmake
++++ b/cmake/rexglue_install.cmake
+@@ -69,12 +69,23 @@ install(
+   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+ )
+ 
++# The PDB beside a DLL. CMake knows it only for MSVC-style linkers; a MinGW build's lld writes it
++# next to the DLL with -Wl,--pdb= (the toolchain file sets it).
++function (_rexglue_pdb_file out_var target)
++  if (MINGW)
++    set(${out_var} "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.pdb" PARENT_SCOPE)
++  else ()
++    set(${out_var} "$<TARGET_PDB_FILE:${target}>" PARENT_SCOPE)
++  endif ()
++endfunction ()
++
+ if (WIN32)
+   foreach (_install_target IN LISTS REXGLUE_INSTALL_TARGETS)
+     get_target_property(_install_type ${_install_target} TYPE)
+     if (_install_type STREQUAL "SHARED_LIBRARY" OR _install_type STREQUAL "MODULE_LIBRARY")
++      _rexglue_pdb_file(_pdb ${_install_target})
+       install(
+-        FILES $<TARGET_PDB_FILE:${_install_target}>
++        FILES ${_pdb}
+         DESTINATION ${CMAKE_INSTALL_BINDIR}
+         CONFIGURATIONS Debug RelWithDebInfo
+         OPTIONAL
+@@ -101,8 +112,9 @@ foreach (_module IN LISTS REXGLUE_RUNTIME_FILE_TARGETS)
+ 
+   if (WIN32)
+     install(FILES $<TARGET_FILE:${_module}> DESTINATION ${CMAKE_INSTALL_BINDIR})
++    _rexglue_pdb_file(_pdb ${_module})
+     install(
+-      FILES $<TARGET_PDB_FILE:${_module}>
++      FILES ${_pdb}
+       DESTINATION ${CMAKE_INSTALL_BINDIR}
+       CONFIGURATIONS Debug RelWithDebInfo
+       OPTIONAL
+diff --git a/cmake/rexglue_project.cmake b/cmake/rexglue_project.cmake
+index 8bba6f6..b068f6b 100644
+--- a/cmake/rexglue_project.cmake
++++ b/cmake/rexglue_project.cmake
+@@ -94,12 +94,20 @@ macro (rexglue_project name)
+   if (REXGLUE_RECOMP_MAX_FILE_SIZE)
+     set(_rexglue_codegen_max_file_size MAX_FILE_SIZE "${REXGLUE_RECOMP_MAX_FILE_SIZE}")
+   endif ()
++  # A cross build cannot run the SDK's own rexglue, which is built for the target: it names a
++  # rexglue for the build machine in REXGLUE_CODEGEN_TOOL.
++  set(REXGLUE_CODEGEN_TOOL "" CACHE FILEPATH "rexglue for the build machine, for cross builds")
++  if (REXGLUE_CODEGEN_TOOL)
++    set(_rexglue_codegen_tool "${REXGLUE_CODEGEN_TOOL}")
++  else ()
++    set(_rexglue_codegen_tool $<TARGET_FILE:rex::rexglue>)
++  endif ()
+   rexglue_add_codegen(
+     ${name}_codegen
+     MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/${name}_manifest.toml"
+     OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}"
+     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+-    TOOL $<TARGET_FILE:rex::rexglue> ${_rexglue_codegen_max_file_size}
++    TOOL ${_rexglue_codegen_tool} ${_rexglue_codegen_max_file_size}
+     SOURCES ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES}
+   )
+ 
+diff --git a/src/base/crash_win.cpp b/src/base/crash_win.cpp
+index 232b87b..b0ad3d9 100644
+--- a/src/base/crash_win.cpp
++++ b/src/base/crash_win.cpp
+@@ -23,7 +23,9 @@ constexpr DWORD kHeapCorruption = 0xC0000374;
+ constexpr u32 kBacktraceFrames = 32;
+ 
+ LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
+-_crt_signal_t g_previous_abort = SIG_DFL;
++// The signal handler type, as signal() returns it (_crt_signal_t is MSVC's name only).
++using SignalHandler = void(__cdecl*)(int);
++SignalHandler g_previous_abort = SIG_DFL;
+ 
+ std::string_view ExceptionName(DWORD code) {
+   switch (code) {
+diff --git a/src/base/fiber_win32.cpp b/src/base/fiber_win32.cpp
+index f7e88f3..f0364f2 100644
+--- a/src/base/fiber_win32.cpp
++++ b/src/base/fiber_win32.cpp
+@@ -10,7 +10,7 @@
+ 
+ #include <rex/platform.h>
+ #if REX_PLATFORM_WIN32
+-#include <Windows.h>
++#include <windows.h>
+ #include <rex/platform/thread.h>
+ 
+ #include <cassert>
+diff --git a/src/base/platform_win.h b/src/base/platform_win.h
+index 4117616..1a2b318 100644
+--- a/src/base/platform_win.h
++++ b/src/base/platform_win.h
+@@ -21,8 +21,8 @@
+ #include <windows.h>
+ #include <windowsx.h>
+ 
+-#include <ObjBase.h>
+-#include <SDKDDKVer.h>
++#include <objbase.h>
++#include <sdkddkver.h>
+ #include <dwmapi.h>
+ #include <shellapi.h>
+ #include <shlwapi.h>
+diff --git a/src/base/socket_win.cpp b/src/base/socket_win.cpp
+index f8ab9b4..a7da637 100644
+--- a/src/base/socket_win.cpp
++++ b/src/base/socket_win.cpp
+@@ -6,7 +6,7 @@ static_assert(REX_PLATFORM_WIN32, "This file is Windows-only");
+ 
+ #include "platform_win.h"
+ 
+-#include <WinSock2.h>
++#include <winsock2.h>
+ 
+ #include <algorithm>
+ #include <vector>
+diff --git a/src/gpu/xenos/host/d3d12/d3d12_api.h b/src/gpu/xenos/host/d3d12/d3d12_api.h
+index 04a106e..4c52577 100644
+--- a/src/gpu/xenos/host/d3d12/d3d12_api.h
++++ b/src/gpu/xenos/host/d3d12/d3d12_api.h
+@@ -19,7 +19,7 @@
+ #define NOMINMAX
+ #endif
+ #include <windows.h>
+-#include <ObjBase.h>
++#include <objbase.h>
+ 
+ #include <DXProgrammableCapture.h>
+ #include <d3d12.h>
+diff --git a/src/ppc/dispatch.cpp b/src/ppc/dispatch.cpp
+index 518db75..4d8fff5 100644
+--- a/src/ppc/dispatch.cpp
++++ b/src/ppc/dispatch.cpp
+@@ -32,21 +32,27 @@ void Trap(PPCContext& ctx, u8* /*base*/, u16 trap_type) {
+ }
+ 
+ namespace {
+-std::unordered_map<u32, std::jmp_buf>& JumpBuffers() {
+-  thread_local std::unordered_map<u32, std::jmp_buf> buffers;
++// A jmp_buf with its alignment kept: MinGW declares it 16-byte aligned through a typedef attribute
++// that a std::pair drops, and the C runtime's setjmp stores the XMM registers with aligned moves.
++struct alignas(16) JumpBuffer {
++  std::jmp_buf buffer;
++};
++
++std::unordered_map<u32, JumpBuffer>& JumpBuffers() {
++  thread_local std::unordered_map<u32, JumpBuffer> buffers;
+   return buffers;
+ }
+ }  // namespace
+ 
+ std::jmp_buf& GetJumpBuffer(u32 address) {
+-  return JumpBuffers()[address];
++  return JumpBuffers()[address].buffer;
+ }
+ 
+ void LongJump(u32 address, int value) {
+   auto& buffers = JumpBuffers();
+   const auto it = buffers.find(address);
+   if (it != buffers.end()) {
+-    std::longjmp(it->second, value);
++    std::longjmp(it->second.buffer, value);
+   }
+   std::abort();
+ }
+diff --git a/src/xam/socket_object.cpp b/src/xam/socket_object.cpp
+index 8d65392..e3db6f9 100644
+--- a/src/xam/socket_object.cpp
++++ b/src/xam/socket_object.cpp
+@@ -35,9 +35,9 @@
+ #include <rex/platform/sync.h>
+ 
+ #if REX_PLATFORM_WIN32
+-#include <WinSock2.h>
++#include <winsock2.h>
+ 
+-#include <WS2tcpip.h>
++#include <ws2tcpip.h>
+ #else
+ #include <arpa/inet.h>
+ #include <netinet/in.h>
+diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
+index e90cd21..5048bc5 100644
+--- a/thirdparty/CMakeLists.txt
++++ b/thirdparty/CMakeLists.txt
+@@ -127,6 +127,11 @@ add_library(
+   ${EXCRYPT_DIR}/excrypt_sha2.c
+   ${EXCRYPT_DIR}/rijndael.c
+ )
++# excrypt.h defines _byteswap_ulong as a macro off MSVC, which breaks the declaration of the same
++# name in MinGW's stdlib.h when that comes later: read stdlib.h first.
++if (MINGW)
++  target_compile_options(excrypt PRIVATE -include stdlib.h)
++endif ()
+ target_include_directories(
+   excrypt PUBLIC $<BUILD_INTERFACE:${EXCRYPT_DIR}> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+@@ -558,6 +563,9 @@ target_include_directories(
+   PRIVATE ${FFMPEG_ATOMICS_INCLUDE}
+ )
+ target_compile_definitions(libavutil PRIVATE ${FFMPEG_COMMON_DEFINES})
++if (MINGW)
++  target_include_directories(libavutil BEFORE PRIVATE "${FFMPEG_OVERLAY_SRC_DIR}/mingw")
++endif ()
+ target_compile_options(libavutil PRIVATE -w) # Suppress warnings in third-party code
+ if (WIN32)
+   target_link_libraries(libavutil PRIVATE bcrypt)
+@@ -683,6 +691,9 @@ target_include_directories(
+   PRIVATE ${FFMPEG_ATOMICS_INCLUDE}
+ )
+ target_compile_definitions(libavcodec PRIVATE ${FFMPEG_COMMON_DEFINES})
++if (MINGW)
++  target_include_directories(libavcodec BEFORE PRIVATE "${FFMPEG_OVERLAY_SRC_DIR}/mingw")
++endif ()
+ target_compile_options(libavcodec PRIVATE -w) # Suppress warnings in third-party code
+ target_link_libraries(libavcodec PUBLIC libavutil)
+ if (WIN32)
+diff --git a/thirdparty/ffmpeg-overlay/mingw/config.h b/thirdparty/ffmpeg-overlay/mingw/config.h
+new file mode 100644
+index 0000000..b883e83
+--- /dev/null
++++ b/thirdparty/ffmpeg-overlay/mingw/config.h
+@@ -0,0 +1,6 @@
++/* FFmpeg's configuration for a MinGW build: the Windows one, which was made with MSVC, with the
++ * C library of MinGW (mingw-w64 on the UCRT) in place of MSVC's. Found before FFmpeg's own
++ * config.h (thirdparty/CMakeLists.txt). */
++#include "config_windows_x86_64.h"
++#undef HAVE_LIBC_MSVCRT
++#define HAVE_LIBC_MSVCRT 0

@@ -1,0 +1,16 @@
+# Spectral Force 3, retail disc build (default.xex 2008-06-22, XP007EN_XBOX.exe, retail key).
+# The devkit build is sf3_manifest.toml. Hook bodies are shared; addresses are in src/sites/retail.
+
+[project]
+name = "sf3_retail"
+sdk_version = "0.14.0"
+game_root = "assets/retail"
+hook_sources = ["src/hooks", "src/sites/retail"]
+
+[entrypoint]
+file_path = "assets/retail/default.xex"
+out_directory_path = "generated/retail"
+includes = []
+# MSVC CRT setjmp/longjmp, the same code as the devkit build's 0x824AE2E0 / 0x824ADF90.
+setjmp_address = 0x8220DF50
+longjmp_address = 0x8220DA10

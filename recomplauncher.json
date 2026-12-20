@@ -1,0 +1,161 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Spectral Force 3",
+  "repo": "freeze-man-1/sf3-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of Spectral Force 3 for Xbox 360: its disc image (.iso), or its folder with default.xex.",
+      "help": "The retail disc, Spectral Force 3 (USA, Japan). A devkit disc works too.",
+      "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }, { "type": "folder" }],
+      "check": { "ids": ["415407D3"] }
+    }
+  ],
+  "start": {
+    "program": ["spectralforce3", "spectralforce3.exe"],
+    "args": [
+      "--title.game_root={input:game}",
+      "--app.config_file={data}/sf3.toml",
+      "--sf3.skip_launcher=true"
+    ]
+  },
+  "prepare": {
+    "program": ["spectralforce3", "spectralforce3.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "The game, built from your disc",
+    "done": ["{data}/game/prepared.txt"]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.2" } }
+  },
+  "saves": ["{data}/user"],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/sf3.toml" }]
+    }
+  ],
+  "exit_codes": {
+    "120": "The game isn't built yet. Run Easy Setup on its page and choose your disc."
+  },
+  "folders": {
+    "saves": [{ "path": "{data}/user" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "cache": [{ "path": "{data}/cache" }]
+  },
+  "settings": [
+    {
+      "id": "renderer", "label": "Renderer", "group": "Graphics",
+      "help": "Native draws the game with the port's own Vulkan renderer. Emulated runs ReXGlue's emulation of the Xbox 360's GPU: slower.",
+      "choices": [
+        { "label": "Native (faster)", "set": { "gpu/driver": "\"null\"" } },
+        { "label": "Emulated (ReXGlue)", "set": { "gpu/driver": "\"any\"" } }
+      ],
+      "defaults": { "gpu/driver": "\"null\"" }
+    },
+    {
+      "id": "window", "label": "Window", "group": "Graphics",
+      "help": "Fullscreen fills your screen. Exclusive gives the game the screen to itself. Windowed uses Window size.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "ui/fullscreen": "true", "ui/fullscreen_exclusive": "false" } },
+        { "label": "Exclusive", "set": { "ui/fullscreen": "true", "ui/fullscreen_exclusive": "true" } },
+        { "label": "Windowed", "set": { "ui/fullscreen": "false" } }
+      ],
+      "defaults": { "ui/fullscreen": "true", "ui/fullscreen_exclusive": "false" }
+    },
+    {
+      "id": "window_size", "label": "Window size", "group": "Graphics",
+      "help": "The size of the window when it isn't fullscreen. Automatic fits your screen.",
+      "choices": [
+        { "label": "Automatic", "set": { "ui/window_width": "0", "ui/window_height": "0" } },
+        { "label": "1280 x 720", "set": { "ui/window_width": "1280", "ui/window_height": "720" } },
+        { "label": "1600 x 900", "set": { "ui/window_width": "1600", "ui/window_height": "900" } },
+        { "label": "1920 x 1080", "set": { "ui/window_width": "1920", "ui/window_height": "1080" } },
+        { "label": "2560 x 1440", "set": { "ui/window_width": "2560", "ui/window_height": "1440" } }
+      ],
+      "defaults": { "ui/window_width": "0", "ui/window_height": "0", "ui/fullscreen": "true" },
+      "when": { "ui/fullscreen": "false" }
+    },
+    {
+      "id": "resolution", "label": "Internal resolution", "group": "Graphics",
+      "help": "What the game draws at. 1x is the console's own 720p.",
+      "choices": [
+        { "label": "1x (720p)", "set": { "gpu/resolution_scale_x": "1", "gpu/resolution_scale_y": "1" } },
+        { "label": "2x (1440p)", "set": { "gpu/resolution_scale_x": "2", "gpu/resolution_scale_y": "2" } },
+        { "label": "3x (4K)", "set": { "gpu/resolution_scale_x": "3", "gpu/resolution_scale_y": "3" } }
+      ],
+      "defaults": { "gpu/resolution_scale_x": "1", "gpu/resolution_scale_y": "1" }
+    },
+    {
+      "id": "vsync", "label": "VSync", "group": "Graphics",
+      "help": "Waits for the display refresh. Prevents tearing.",
+      "choices": [
+        { "label": "On", "set": { "gpu/vsync": "true" } },
+        { "label": "Off", "set": { "gpu/vsync": "false" } }
+      ],
+      "defaults": { "gpu/vsync": "true" }
+    },
+    {
+      "id": "frame_limit", "label": "Frame rate target", "group": "Graphics",
+      "help": "The most frames a second the game draws. With VSync on it keeps to your display's refresh, so 120 and 240 need VSync off.",
+      "choices": [
+        { "label": "Off", "set": { "gpu/frame_limit": "0" } },
+        { "label": "30 fps", "set": { "gpu/frame_limit": "30" } },
+        { "label": "60 fps", "set": { "gpu/frame_limit": "60" } },
+        { "label": "120 fps", "set": { "gpu/frame_limit": "120" } },
+        { "label": "240 fps", "set": { "gpu/frame_limit": "240" } }
+      ],
+      "defaults": { "gpu/frame_limit": "0" }
+    },
+    {
+      "id": "filtering", "label": "Texture filtering", "group": "Graphics",
+      "help": "Keeps textures sharp on surfaces seen at an angle, like the ground.",
+      "choices": [
+        { "label": "As the game sets it", "set": { "gpu/anisotropic_override": "-1" } },
+        { "label": "Off", "set": { "gpu/anisotropic_override": "0" } },
+        { "label": "2x", "set": { "gpu/anisotropic_override": "2" } },
+        { "label": "4x", "set": { "gpu/anisotropic_override": "3" } },
+        { "label": "8x", "set": { "gpu/anisotropic_override": "4" } },
+        { "label": "16x", "set": { "gpu/anisotropic_override": "5" } }
+      ],
+      "defaults": { "gpu/anisotropic_override": "3" }
+    },
+    {
+      "id": "msaa", "label": "MSAA (4x)", "group": "Graphics",
+      "help": "Smooths the edges of 3D objects in battles. Costs more at a higher resolution. Native renderer only.",
+      "choices": [
+        { "label": "Off", "set": { "sf3/battle_msaa": "false" } },
+        { "label": "On", "set": { "sf3/battle_msaa": "true" } }
+      ],
+      "defaults": { "sf3/battle_msaa": "false" },
+      "when": { "gpu/driver": "\"null\"" }
+    },
+    {
+      "id": "fps", "label": "Show FPS", "group": "Graphics",
+      "help": "The frame rate in the top right corner. Native renderer only.",
+      "choices": [
+        { "label": "Off", "set": { "sf3/show_fps": "false" } },
+        { "label": "On", "set": { "sf3/show_fps": "true" } }
+      ],
+      "defaults": { "sf3/show_fps": "false" },
+      "when": { "gpu/driver": "\"null\"" }
+    },
+    {
+      "id": "volume", "label": "Master volume", "group": "Audio",
+      "slider": { "key": "apu/gain", "min": 0, "max": 2, "step": 0.05, "format": "%g" },
+      "defaults": { "apu/gain": "1.0" }
+    },
+    {
+      "id": "music", "label": "Music volume", "group": "Audio",
+      "help": "The music against the game's own level.",
+      "slider": { "key": "sf3/music_volume", "min": 0, "max": 2, "step": 0.05, "format": "%g" },
+      "defaults": { "sf3/music_volume": "1.0" }
+    }
+  ],
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Your saves and their last 5 backups.", "open": "saves" },
+    { "id": "logs", "label": "Logs", "help": "A log of every run.", "open": "logs" }
+  ]
+}

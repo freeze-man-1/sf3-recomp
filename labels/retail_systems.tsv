@@ -1,0 +1,46 @@
+start	end	system	kind	note
+820C0000	820C7C50	Game: global data and resources	game	The GlobalManager singleton (825E16E0) that owns every table and manager, the XML parameter loader, AppResMgr, icons and models by number (Module\GlobalManager.cpp, AppResMgr.cpp)
+820C7C50	820CB220	Game: scene settings files	game	XML readers for sky box, lights, lens flare, music numbers and cursor settings (MISC\PARAM.XML), and enum names used by the event files
+820CB220	820CFCF0	Game: data tables	game	Text tables of characters, abilities, skills, items, equipment, legions and domains (CHAR.CP1-7, SKILL.SPF, EQUIP.EP1 ...): tokenizer, loaders, record parsers and id lookup; also the effects manager (FXManager.cpp)
+820CFCF0	820D3030	Game: character stats and combat rules	game	Experience and level steps, hit and damage formulas, character stat getters, equipment checks
+820D3030	820D4E10	Game: stage objects and motions	game	Objects placed in a stage (ObjectSection XML, INGAME\ models and animations) and motion tables
+820D4E10	820DA628	Game: dialogue and message boxes	game	DialogScenarioManager, MessageBoxData, dialogue boxes with actor portraits, level-up tables for story armies
+820DA628	820E0010	Game: shared UI pieces	game	Cut-ins, character and flag icons, UITransitionManager, UIHelpBar, target curve
+820E0010	820E5610	Game: battle stage	game	BattleStage.cpp: sets up, updates and draws a battle; map, camera and item drops
+820E5610	820F2F88	Game: battle UI	game	Character boards, skill and ability menus, hit and damage numbers, HP bars (BattleUIProjectiveLayer, UIAgentBillboard, UIFloatManager, UILightBar)
+820F2F88	820FC558	Game: battle map and movement	game	Impulse map, map lights and layers, moving characters over the grid (BBAgentMove)
+820FC558	8210A020	Game: battle turn flow	game	The battle state machine (Stage\Battle\States): flow, player phase, cursor, level up, pause, impulse
+8210A020	821116B8	Game: battle AI	game	The computer player's decisions: candidate moves and targets, and the 20 KB decision function 8210C5D0
+821116B8	82118D88	Game: battle actions	game	Carrying out attacks, skills and abilities and applying their results
+82118D88	8211CC58	Game: battle effects	game	EffectFloat, EffectPull, battle camera and effect lists
+8211CC58	82122608	Game: battle characters	game	The character object in battle: status flags, HP and SP, motion state, model and equipment
+82122608	82128738	Game: skill playback	game	Motion state files and the skill scripts (SkillPlay.cpp, SKILL\ XML): camera, sound and effect tracks
+82128738	8212EE40	Game: battle maps and events	game	MapLayoutData, placed characters and their level ups, map events and conditions, random items, battle dialogue, weapon curves
+8212EE40	82132008	Game: world map events and missions	game	World map camera, EventManager (EVENT\*.XML), MissionManager (MISSION.XML)
+82132008	82136528	Game: world map stage	game	NationWar, WorldMapStage, WorldSceneManager, the 2D map
+82136528	82159168	Game: world map screens	game	WS*.cpp: arrange, equipment, forge, character list and talk, country status, mission list, menus
+82159168	8215B030	Game: logo and title	game	LogoStage, TitleStage, main menu
+8215B030	8215FA28	Game: marshaling	game	MarshalingStage: organize troops before a battle, retreat, top menu
+8215FA28	82168B08	Game: shared screens	game	Save and load lists, options, mission detail, arrows, device check; the debug dialogue viewer
+82168B08	82173218	Game: character detail screen	game	WSCharDetail.cpp: status, skills and equipment of one character
+82173218	82173858	Game: game clear	game	GameClearStage, GSFlow and the staff roll
+82173858	82178B10	Game: application and main loop	game	main.cpp, AGApp: start-up, stage switching, input, file manager, random numbers
+82178B10	8217C9B8	Game: drawing and resource files	game	Fonts and sprites, XAF archives (PACK\*.XAF), fog, light and post process settings
+8217C9B8	8217E720	Game: movies and sound calls	game	Movie and subtitle loading, voice, sound effect and music calls into the engine
+8217E720	82181000	Game: save data and profile	game	Save files, achievements, profile and rich presence
+82181000	82187000	Xbox system library (XAPI)	sdk	Threads, files, events, memory: CreateThread, ReadFile, CloseHandle, HeapFree; the entry point xstart; also a little game code at the start (RichPresenceManager, audio modes) and D3D device state setters at the end
+82187000	821B6000	Direct3D	sdk	The Direct3D 9 runtime for the Xbox 360 GPU (D3DDevice, D3DResource, video modes)
+821B6000	821C0000	D3DX pixel codecs	sdk	D3DX texture format conversion: one codec object per format turns rows of pixels into float4s and back (dither, error diffusion), plus YUV 4:2:2 and DXT block codecs and the factory 821BFF28
+821C0000	821E0000	D3DX	sdk	D3DX helpers: buffers, textures, mesh and math
+821E0000	82206000	Engine (AG) UI and scenes	engine	The developer's engine: UI system (UINode, UIPage, UIAnimObject), scene and FX managers; source c:\ag_project\module\ui
+82206000	82209C00	Engine (AG) sound	engine	Sound and music: voice banks, sound effects, BGM through the Xbox music player; also the XML animation tracks, movie player wrappers and a two-voice wave bank streamer. 84 of 97 functions native (src/hooks/sf3_sound.cpp)
+82209C00	82227000	C runtime	crt	printf, string, number, math, heap and file routines, C++ exception handling, compiler register save/restore helpers; ends with some Win32-style and Direct3D library functions (82222FF0 on). 247 of the 700 are native (sf3_crt.cpp, sf3_crt_runtime.cpp)
+82227000	822EF000	D3DX effects and shader compiler	sdk	ID3DXConstantTable, HLSL front end and effect parsing
+822EF000	823F0000	XGraphics shader microcode compiler	sdk	Translates shaders to Xenos microcode; source e:\xenon\mar08\...\xgraphics\ucode
+823F0000	82414000	XAudio	sdk	The XAudio engine
+82414000	824F5C00	Media codecs	sdk	Windows Media audio and video decoding (WMA, WMV) for music and movies
+824F5C00	824F6680	Xbox music player (XMP)	sdk	XMPCreateTitlePlaylist, XMPPlayTitlePlaylist, XMPStop and their message helpers
+824F6680	82555000	XUI	sdk	The Xbox user interface library (XuiScene, XuiButton, XuiList ...)
+82555000	82560DE0	D3DX effect compiler	sdk	ID3DXEffectCompiler
+82560DE0	82561A00	Import stubs	import	Calls into the Xbox kernel and XAM, handled by ReXGlue
+82561A00	825C0000	Embedded SDK sections	sdk	.embsec_ sections: movie player (CCalMoviePlayer) and XAudio internals

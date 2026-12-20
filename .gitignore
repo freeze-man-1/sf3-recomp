@@ -1,0 +1,16 @@
+# Build output
+/out/
+/generated/
+/xenon/ppc/
+
+# Game data: never commit (copyrighted, from your own disc)
+/assets
+*.xex
+*.xexp
+# Made from the game's executable (its strings, names, the decoded image)
+/analysis/
+
+# Logs and debugger dumps
+*.log
+*.out
+gdb_*.txt

@@ -1,0 +1,19 @@
+diff --git a/XenonUtils/xex.cpp b/XenonUtils/xex.cpp
+index 4e79042..143abe6 100644
+--- a/XenonUtils/xex.cpp
++++ b/XenonUtils/xex.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include "xex.h"
+ #include "image.h"
+ #include <cassert>
+@@ -149,7 +150,8 @@ Image Xex2LoadImage(const uint8_t* data, size_t dataSize)
+ 
+             uint8_t decryptedKey[KeySize];
+             memcpy(decryptedKey, security->aesKey, KeySize);
+-            AES_init_ctx_iv(&aesContext, Xex2RetailKey, AESBlankIV);
++            static const uint8_t Xex2DevkitKey[16] = {};
++            AES_init_ctx_iv(&aesContext, getenv("XEX_DEVKIT_KEY") ? Xex2DevkitKey : Xex2RetailKey, AESBlankIV);
+             AES_CBC_decrypt_buffer(&aesContext, decryptedKey, KeySize);
+ 
+             decryptedData = std::make_unique<uint8_t[]>(dataSize - header->headerSize);
