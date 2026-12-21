@@ -36,6 +36,8 @@ class Sf3Settings : public rex::SettingOwner {
               "In battle, your units can walk through tiles their allies stand on (not stop there)");
   REX_SETTING(bool, cursor_walk, true,
               "In battle, A on a tile in the free cursor (B) walks the unit there");
+  REX_SETTING(bool, click_to_move, true,
+              "In battle, a left click on a tile in range walks the unit there");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

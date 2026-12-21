@@ -12,6 +12,11 @@
 // the move state's call to AgentMove_Update gets the world-space difference to the next tile's centre
 // instead of the stick's direction. The stick or d-pad stops it. A does nothing there otherwise.
 //
+// sf3.click_to_move: a left click on a tile the unit can reach starts the same walk, from the move
+// wheel or from the free cursor. The tile under the mouse comes from the battle camera: a model's
+// draw (821E4048) passes the vertex shader its view (c8) and view x projection (c4), and every
+// tile's top is projected with the last of those; the nearest tile whose top holds the pointer wins.
+//
 // Who is the player's unit: the move state's enter (82105760) records it; the AI's walk enter
 // (8210A7D8) clears it, and the AI's planning (821116B8) never gets either change.
 //
@@ -20,6 +25,8 @@
 // (Load32(battle + 0x84)): +1A74 the command wheel (six 0x1C-byte buttons from +0x28, +4 the
 // command, 0 greyed), +1FBC the cursor's panel, +1FCC non-zero while a window is open over it.
 
+#include "sf3_battleqol.h"
+
 #ifdef SF3_RETAIL
 
 #include <algorithm>
@@ -27,10 +34,14 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <mutex>
+#include <mutex>
 #include <queue>
 #include <vector>
 
+#include <rex/hid/input_system.h>
 #include <rex/logging/log_category.h>
+#include <rex/ui/ui_system.h>
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
@@ -56,6 +67,8 @@ SF3_HOOKED(sub_8210A7D8)  // AiMove_Enter
 SF3_HOOKED(sub_821116B8)  // AiPlan_Moves
 SF3_HOOKED(sub_820F5D58)  // AgentMove_Update
 SF3_HOOKED(sub_82102010)  // BSCursor_Update
+SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
+SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
 #undef SF3_HOOKED
 
 namespace {
@@ -222,6 +235,123 @@ bool CanWalkTo(const u8* base, uint32_t unit, Tile target) {
   return !(here == target) && !FindPath(base, here, target).empty();
 }
 
+// ------------------------------------------------------------------------------------------------
+// The tile under the mouse
+// ------------------------------------------------------------------------------------------------
+
+rex::ui::IUISystem* g_ui = nullptr;
+rex::hid::IInputSystem* g_input = nullptr;
+
+// The battle camera's view x projection (row vectors: clip = (x, y, z, 1) M), from the last model
+// drawn. The draw sets c0, c4 and c8 in that order; c4 is kept once c8, the view, shows it is no
+// mirror (a reflection's view has a negative determinant).
+std::mutex g_camera_mutex;
+std::array<float, 16> g_vp{}, g_vp_next{};
+bool g_vp_valid = false;
+std::chrono::steady_clock::time_point g_vp_time;
+
+bool Camera(std::array<float, 16>& vp) {
+  std::lock_guard lock(g_camera_mutex);
+  if (!g_vp_valid || std::chrono::steady_clock::now() - g_vp_time > std::chrono::milliseconds(500)) return false;
+  vp = g_vp;
+  return true;
+}
+
+// The pointer in normalised device coordinates of the game's 16:9 picture, fitted to the window.
+bool PointerNdc(float& nx, float& ny) {
+  if (g_input == nullptr) return false;
+  const rex::PointerState p = g_input->GetPointer();
+  if (!p.has_position || p.window_width == 0 || p.window_height == 0) return false;
+  const float ww = float(p.window_width), wh = float(p.window_height);
+  float w = ww, h = ww * 9.0f / 16.0f;
+  if (h > wh) {
+    h = wh;
+    w = wh * 16.0f / 9.0f;
+  }
+  const float x0 = (ww - w) / 2, y0 = (wh - h) / 2;
+  nx = (p.x - x0) / w * 2.0f - 1.0f;
+  ny = 1.0f - (p.y - y0) / h * 2.0f;
+  return nx >= -1 && nx <= 1 && ny >= -1 && ny <= 1;
+}
+
+// The tile whose top is under the pointer, nearest the camera.
+bool TileUnderPointer(const u8* base, Tile& out) {
+  std::array<float, 16> m;
+  float px, py;
+  if (!Camera(m) || !PointerNdc(px, py)) return false;
+  const uint32_t map = Terrain(base);
+  const int32_t rows = LoadS32(base, map), cols = LoadS32(base, map + 4);
+  if (rows <= 0 || cols <= 0 || rows > 40 || cols > 40) return false;  // 40: the map's row stride
+  const float sx = LoadF32(base, map + 8), sz = LoadF32(base, map + 0xC), sy = LoadF32(base, map + 0x10);
+  const float cx = LoadF32(base, map + 0x14), cz = LoadF32(base, map + 0x18);
+  struct P {
+    float x, y, w;
+  };
+  const auto project = [&](float x, float y, float z) {
+    const float w = x * m[3] + y * m[7] + z * m[11] + m[15];
+    return P{(x * m[0] + y * m[4] + z * m[8] + m[12]) / w, (x * m[1] + y * m[5] + z * m[9] + m[13]) / w, w};
+  };
+  float best = INFINITY;
+  bool found = false;
+  for (int32_t r = 0; r < rows; ++r) {
+    for (int32_t c = 0; c < cols; ++c) {
+      const float y = float(LoadS8(base, TerrainTile(base, map, {r, c}) + 1)) * sy;
+      const float x0 = r * sx + cx, z0 = c * sz + cz;
+      const P q[4] = {project(x0, y, z0), project(x0 + sx, y, z0), project(x0 + sx, y, z0 + sz), project(x0, y, z0 + sz)};
+      if (q[0].w <= 0 || q[1].w <= 0 || q[2].w <= 0 || q[3].w <= 0) continue;
+      // Inside the convex quad: the pointer is on the same side of all four edges.
+      int sign = 0;
+      bool inside = true;
+      for (int e = 0; e < 4 && inside; ++e) {
+        const P& a = q[e];
+        const P& b = q[(e + 1) % 4];
+        const float cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+        const int s = cross > 0 ? 1 : cross < 0 ? -1 : 0;
+        if (s != 0 && sign != 0 && s != sign) inside = false;
+        if (s != 0) sign = s;
+      }
+      const float depth = (q[0].w + q[1].w + q[2].w + q[3].w) / 4;
+      if (inside && depth < best) {
+        best = depth;
+        out = {r, c};
+        found = true;
+      }
+    }
+  }
+  return found;
+}
+
+// A new left click (down this frame, up the last time it was asked), outside the menu.
+bool g_mouse_down = false;
+bool Clicked() {
+  if (g_input == nullptr) return false;
+  const bool down = g_input->IsButtonDown(rex::MouseButton::kLeft);
+  const bool click = down && !g_mouse_down;
+  g_mouse_down = down;
+  return click && !(g_ui != nullptr && g_ui->IsAnyOverlayVisible());
+}
+
+// The grid for the player's unit again, from where its move started, as the move state sets it up
+// when it comes back: the cursor may have shown another unit's range on the shared grid.
+void ResetGrid(PPCContext& ctx, u8* base, uint32_t unit) {
+  const uint32_t grid = Grid(base), start = g_move_state + 0x20;
+  Call(sub_820F9BE0, ctx, base, grid, unit, start);
+  Call(sub_820F9F28, ctx, base, grid, unit, start, 0, 1);
+}
+
+bool StartWalk(const u8* base, uint32_t unit, Tile target, const char* how) {
+  if (!CanWalkTo(base, unit, target)) {
+    REXLOG_INFO("[sf3 battleqol] {}: can't end a move on ({}, {})", how, target.row, target.col);
+    return false;
+  }
+  g_walk = {};
+  g_walk.pending = true;
+  g_walk.target = target;
+  g_walk.unit = unit;
+  REXLOG_INFO("[sf3 battleqol] {}: to ({}, {})", how, target.row, target.col);
+  return true;
+}
+
 }  // namespace
 
 // Called by sf3_battlemove.cpp after every MoveGrid_SetupRange(grid, unit, position, far, any tile).
@@ -295,6 +425,11 @@ REX_HOOK_RAW(sub_82104EB0) {
 REX_HOOK_RAW(sub_821052B8) {
   const uint32_t state = ctx.r3.u32, unit = Load32(base, state + 0x10);
   if (unit == g_unit && OnPassTile(base, unit)) GreyTileCommands(base);
+  // A click on a tile in range walks there (again from wherever the unit is, if it walks already).
+  if (Clicked() && unit == g_unit && state == g_move_state && Sf3Config().click_to_move.Get()) {
+    Tile target;
+    if (TileUnderPointer(base, target)) StartWalk(base, unit, target, "click walk");
+  }
   t_move_state = state;
   __imp__sub_821052B8(ctx, base);
   t_move_state = 0;
@@ -358,35 +493,68 @@ REX_HOOK_RAW(sub_820F5D58) {
   __imp__sub_820F5D58(ctx, base);
 }
 
-// The free cursor: A on a tile the unit can reach walks it there.
+// The free cursor: A on a tile the unit can reach, or a click on one, walks it there.
 REX_HOOK_RAW(sub_82102010) {
   const uint32_t state = ctx.r3.u32;
   __imp__sub_82102010(ctx, base);
-  if (!Sf3Config().cursor_walk.Get() || g_move_state == 0 || Load32(base, state + 0x40) != g_move_state) return;
+  const bool click = Clicked();
+  const bool by_a = Sf3Config().cursor_walk.Get(), by_click = Sf3Config().click_to_move.Get();
+  if ((!by_a && !by_click) || g_move_state == 0 || Load32(base, state + 0x40) != g_move_state) return;
   if (Load32(base, state + 0x10) == 2 || Load32(base, state + 0x14) == 2) return;  // leaving already
   const uint32_t ui = Ui(base);
   if (Load32(base, ui + 0x1FCC) != 0) return;  // a window over the cursor
-  Frame frame(ctx, base, 128);
-  if (!Pressed(ctx, base, kButtonA)) return;
   const uint32_t unit = Load32(base, g_move_state + 0x10);
   if (unit != g_unit) return;
-  const Tile target = TileAt(base, uint32_t(Call(sub_820E3C30, ctx, base, Load32(base, state + 0x18))));
-  // The cursor may have shown another unit's range on the shared grid: set it up for this unit
-  // again, from where its move started, as the move state does when it comes back.
-  const uint32_t grid = Grid(base), start = g_move_state + 0x20;
-  Call(sub_820F9BE0, ctx, base, grid, unit, start);
-  Call(sub_820F9F28, ctx, base, grid, unit, start, 0, 1);
-  if (!CanWalkTo(base, unit, target)) {
-    REXLOG_INFO("[sf3 battleqol] cursor walk: ({}, {}) is out of reach", target.row, target.col);
+  Frame frame(ctx, base, 128);
+  Tile target;
+  const char* how;
+  if (by_click && click && TileUnderPointer(base, target)) {
+    how = "click walk";
+  } else if (by_a && Pressed(ctx, base, kButtonA)) {
+    target = TileAt(base, uint32_t(Call(sub_820E3C30, ctx, base, Load32(base, state + 0x18))));
+    how = "cursor walk";
+  } else {
     return;
   }
-  g_walk = {};
-  g_walk.pending = true;
-  g_walk.target = target;
-  g_walk.unit = unit;
+  ResetGrid(ctx, base, unit);
+  if (!StartWalk(base, unit, target, how)) return;
   // Leave the cursor as B does.
   Call(sub_820E4FF8, ctx, base, ui + 0x1FBC, 1, 1);
   Store32(base, state + 0x14, 2);
 }
 
+// The camera, from a model's draw: c4 its view x projection, then c8 its view.
+REX_HOOK_RAW(sub_821E3E40) {
+  const uint32_t lr = uint32_t(ctx.lr), reg = ctx.r3.u32, m = ctx.r4.u32;
+  if (lr >= 0x821E4048 && lr < 0x821E4220 && (reg == 4 || reg == 8)) {
+    std::array<float, 16> v;
+    for (int i = 0; i < 16; ++i) v[i] = LoadF32(base, m + i * 4);
+    std::lock_guard lock(g_camera_mutex);
+    if (reg == 4) {
+      g_vp_next = v;
+    } else {
+      const float det = v[0] * (v[5] * v[10] - v[6] * v[9]) - v[1] * (v[4] * v[10] - v[6] * v[8]) +
+                        v[2] * (v[4] * v[9] - v[5] * v[8]);
+      if (det > 0) {
+        g_vp = g_vp_next;
+        g_vp_valid = true;
+        g_vp_time = std::chrono::steady_clock::now();
+      }
+    }
+  }
+  __imp__sub_821E3E40(ctx, base);
+}
+
 #endif  // SF3_RETAIL
+
+namespace sf3::battleqol {
+void Attach(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input) {
+#ifdef SF3_RETAIL
+  g_ui = &ui;
+  g_input = &input;
+#else
+  (void)ui;
+  (void)input;
+#endif
+}
+}  // namespace sf3::battleqol

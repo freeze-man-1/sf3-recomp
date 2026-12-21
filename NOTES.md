@@ -405,6 +405,21 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   it; a tile out of reach left the cursor open. Then 10 minutes of tools/battle_driver.py (90 actions
   and the enemies' turns) with no crash; the driver lost, back to the mission menu. Not tried yet: stopping a walk with the stick, guests,
   large units, tile events. A first version gave up after 30 frames still, which
+- Click a tile to move (`sf3.click_to_move`, on by default): a left click on a tile the unit can
+  reach starts the same walk, from the move wheel or from the free cursor (which it closes). The
+  battle camera comes from the model draws: 821E4048 gives the vertex shader c0 the projection (a
+  16:9 perspective, 1.125 and 2 on the diagonal), c4 view x projection and c8 the view, through
+  821E3E40 (register, matrix; row vectors, transposed into the constants). The hook keeps c4 once c8
+  shows a view that is no mirror. Every tile's top (height x terrain +10) is projected and the
+  nearest one holding the pointer wins; the pointer comes from ReXGlue's input system
+  (`GetPointer`, window pixels) fitted to a centred 16:9 picture. The loading screens draw with an
+  orthographic camera through the same function, so the first battle frames may pick nothing. A
+  click while the menu is open does nothing; the left button has no pad binding by default.
+- Play-test (2026-12-21): from the wheel, clicks walked Begina 2 tiles ahead and 4 tiles sideways to
+  the tiles under the pointer; from the free cursor, a click one tile down and right picked (6, 12) as
+  drawn and walked there; the stone wall and an ally's tile were refused. A click in the cursor the
+  turn starts with (before the move wheel) does nothing, as A doesn't there. Not tried: a window
+  that is not 16:9, fullscreen, a click while walking (it starts again from where the unit is).
   the turn before a step's first move could reach.
 
 Battle AI helpers (src/hooks/sf3_battleai.cpp, retail only, addresses in

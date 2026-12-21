@@ -1035,6 +1035,9 @@ address	name	status	evidence	source
 821E3650	GameRenderTarget_SurfaceSize	probable	From a mode entry's largest tile and multisample type, sizes the EDRAM surfaces before 821E36C0 creates them with D3DDevice_CreateRenderTarget	claude
 821E36C0	GameRenderTarget_SetMode	probable	(object, mode): releases the surfaces and makes new ones from the mode table at 8201AF48; battle MSAA hook in sf3_render.cpp rewrites the entry before it	claude
 821E39E8	GameRenderTarget_BeginFrame	probable	Each frame binds the mode's render target and depth surface and calls D3DDevice_BeginTiling with the entry's tiles	claude
+821E3E40	Shader_SetVsMatrix	probable	(register, matrix): the matrix transposed into four vertex shader constants (D3DDevice_SetVertexShaderConstantF)	claude
+821E4048	Model_SetShaderCamera	probable	(object): vertex shader c0 the projection (object vtable[17]), c4 view x projection, c8 the view (vtable[18]), c57 the eye; in battle a 16:9 perspective	claude
+821E7D58	Shader_SetVsMatrices4x3	probable	(first register, matrices, count): each 4x4 matrix as three transposed rows (bone matrices from c126)	claude
 821E88B8	operator_delete	confirmed	8-byte tail-call b 0x8220BF38 (free) with 330 callers across C++ objects	gemini
 821E90B0	AnimCurve_FindKey	confirmed	Native version gives the same results as the original: the key at or before a time (compared as float bits), trying the hint and three keys in the direction, then a binary search	claude
 821E92A8	AnimCurve_SampleLinear	probable	(out, curve, time, hint, direction): finds the key (AnimCurve_FindKey) and linearly interpolates the 3 values between it and the next; clamps before the first and after the last key	claude

@@ -180,7 +180,12 @@ the quirk above), so this makes the game do what its own numbers say.
 **Built with the pad** (2026-12-21), setting `sf3.cursor_walk`, on by default: B for the cursor, A on
 a tile. The cursor state's update is 82102010. The path costs 10 a step and 1 a turn over the
 reachable tiles; it doesn't add the zone-of-control cost, which only matters for which of two paths
-is taken, since the tile is already known to be in range. Mouse clicks (step 4) are not built.
+is taken, since the tile is already known to be in range.
+
+**Mouse clicks built** (2026-12-21), setting `sf3.click_to_move`, on by default: a left click on a tile
+in range walks there, from the move wheel or the free cursor. The camera is read from the vertex
+shader matrices the model draws set (NOTES.md), not from the camera object. No hover highlight
+yet: the tiles in range are already drawn, and a hovered tile is idea G's territory.
 
 
 **For the player.** Open the cursor (B on the move wheel, or move the mouse). Put it on a tile in
@@ -363,7 +368,7 @@ Achievements), saved in `sf3.toml`:
 
 - `sf3.walk_through_allies`
 - `sf3.cursor_walk`
-- `sf3.click_to_move`
+- `sf3.click_to_move` (built)
 - `sf3.fast_walk`
 - `sf3.step_on_first_press`
 - `sf3.battle_speed` and `sf3.battle_speed_mode`

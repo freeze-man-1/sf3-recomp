@@ -26,6 +26,7 @@
 #include "sf3_ui.h"
 #include "native/sf3_native_driver.h"
 #include "native/sf3_native_gpu.h"
+#include "hooks/sf3_battleqol.h"
 #include "hooks/sf3_bgm.h"
 #ifdef SF3_RETAIL
 #include "hooks/sf3_movie.h"
@@ -252,6 +253,7 @@ static int Sf3Main(Sf3App& app, const rex::CLIArgList& args) {
       if (auto menu = AddSf3Menu(app.GetUI(), app.GetInput(), app.GetGraphics()); !menu) {
         std::fprintf(stderr, "[sf3] in-game menu unavailable\n");
       }
+      sf3::battleqol::Attach(app.GetUI(), app.GetInput());
       if (app.LaunchTitle()) app.Run();
     }
   }
