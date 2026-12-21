@@ -1,4 +1,5 @@
-// sf3 - in-game menu overlay (Escape, Guide or Back+Start): Resume, Settings, Back to launcher, Quit.
+// sf3 - in-game menu overlay (Escape, Guide or Back+Start): Resume, Settings, Achievements,
+// Back to launcher, Quit.
 #pragma once
 
 #include <rex/hid/input_system.h>

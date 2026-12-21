@@ -1,12 +1,13 @@
 // sf3 - in-game menu: Escape (ui.bind.menu), or Guide / Back+Start on a controller, opens
-// Resume / Settings / Back to launcher / Quit.
+// Resume / Settings / Achievements / Back to launcher / Quit.
 //
 // The game keeps running behind the menu; the menu only takes the input. Back to launcher restarts
 // the process with SF3_SHOW_LAUNCHER=1, which shows the launcher even when sf3.skip_launcher is on.
 //
-// Settings opens the SDK settings overlay, which has no close button of its own and does not block
-// game input. While it is open from the menu, a small bar (SettingsBar) blocks the game input and
-// offers "Back to menu"; Escape or B also go back.
+// Settings opens the SDK settings overlay, and Achievements the SDK achievements overlay (also F7,
+// sf3_achievements.cpp); neither has a close button of its own or blocks game input. While one is
+// open from the menu, a small bar (OverlayBar) blocks the game input and offers "Back to menu";
+// Escape or B also go back.
 //
 // The SDK hides pads from everything while a menu is open, so PadWatcher reads the controllers
 // straight from SDL: it opens the menu, and while a menu holds the input it feeds the pad to ImGui
@@ -14,6 +15,7 @@
 
 #include "sf3_menu.h"
 #include "sf3_settings.h"
+#include "sf3_achievements.h"
 
 #include <rex/app/app.h>
 #include <rex/platform/process.h>
@@ -29,6 +31,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -46,8 +49,8 @@ constexpr ImVec4 kText{0.90f, 0.91f, 0.95f, 1.0f};
 constexpr ImVec4 kTextDim{0.58f, 0.61f, 0.70f, 1.0f};
 constexpr ImVec4 kBad{0.95f, 0.45f, 0.42f, 1.0f};
 
-// True while the settings overlay is open from the menu. UI thread only.
-bool g_settings_from_menu = false;
+// The SDK overlay open from the menu ("settings" or "achievements"), else null. UI thread only.
+const char* g_from_menu = nullptr;
 // ImGui frame the menu last drew in, -1 before it ever showed. UI thread only.
 int g_menu_frame = -1;
 
@@ -56,19 +59,20 @@ bool PadBackPressed() {
          !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 }
 
-// Shown under the settings overlay while it is open from the menu.
-class SettingsBar final : public rex::ui::DialogBase {
+// Shown under an SDK overlay while it is open from the menu.
+class OverlayBar final : public rex::ui::DialogBase {
  public:
-  explicit SettingsBar(rex::ui::IUISystem& ui) : ui_(ui) {}
+  // window: the overlay's ImGui window, which gets the focus.
+  OverlayBar(rex::ui::IUISystem& ui, const char* window) : ui_(ui), window_(window) {}
 
   bool Draw(ImGuiIO& io) override {
-    // Gone when Escape went back to the menu, or when F4 closed the settings.
-    if (!g_settings_from_menu || !ui_.IsAnyOverlayVisible()) {
-      g_settings_from_menu = false;
+    // Gone when Escape went back to the menu, or when F4 or F7 closed the overlay.
+    if (!g_from_menu || !ui_.IsAnyOverlayVisible()) {
+      g_from_menu = nullptr;
       return false;
     }
     if (first_frame_) {
-      ImGui::SetWindowFocus("Settings##rex");
+      ImGui::SetWindowFocus(window_);
       first_frame_ = false;
     }
     bool back = PadBackPressed();
@@ -96,8 +100,8 @@ class SettingsBar final : public rex::ui::DialogBase {
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(6);
     if (back) {
-      g_settings_from_menu = false;
-      ui_.ShowOverlay("settings", false);
+      ui_.ShowOverlay(g_from_menu, false);
+      g_from_menu = nullptr;
       ui_.ShowOverlay("menu", true);
       return false;
     }
@@ -106,16 +110,23 @@ class SettingsBar final : public rex::ui::DialogBase {
 
  private:
   rex::ui::IUISystem& ui_;
+  const char* window_;
   bool first_frame_ = true;
 };
 
-void OpenSettingsFromMenu(rex::ui::IUISystem& ui) {
+// overlay: the SDK overlay's name; window: its ImGui window.
+void OpenFromMenu(rex::ui::IUISystem& ui, const char* overlay, const char* window) {
   ui.ShowOverlay("menu", false);
-  ui.ShowOverlay("settings", true);
-  if (!g_settings_from_menu) {
-    g_settings_from_menu = true;
-    ui.AddDialog(std::make_unique<SettingsBar>(ui));
-  }
+  if (g_from_menu && g_from_menu != overlay) ui.ShowOverlay(g_from_menu, false);
+  ui.ShowOverlay(overlay, true);
+  if (!g_from_menu) ui.AddDialog(std::make_unique<OverlayBar>(ui, window));
+  g_from_menu = overlay;
+}
+void OpenSettingsFromMenu(rex::ui::IUISystem& ui) {
+  OpenFromMenu(ui, "settings", "Settings##rex");
+}
+void OpenAchievementsFromMenu(rex::ui::IUISystem& ui) {
+  OpenFromMenu(ui, "achievements", "Achievements##overlay");
 }
 
 // Writes a setting now and saves it to the config file, so it stays on for the next start.
@@ -161,11 +172,11 @@ class Sf3Menu final : public rex::ui::DialogBase {
     focus_first_ = true;
   }
 
-  // Escape while the settings are open from the menu goes back to the menu.
+  // Escape while an overlay is open from the menu goes back to the menu.
   bool OnToggle() override {
-    if (g_settings_from_menu) {
-      g_settings_from_menu = false;
-      ui_.ShowOverlay("settings", false);
+    if (g_from_menu) {
+      ui_.ShowOverlay(g_from_menu, false);
+      g_from_menu = nullptr;
     }
     return false;
   }
@@ -176,7 +187,7 @@ class Sf3Menu final : public rex::ui::DialogBase {
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, io.DisplaySize,
                                                   IM_COL32(0, 0, 0, 150));
     bool open = true;
-    const ImVec2 size{360, confirm_ == Confirm::kNone ? 305.0f : 240.0f};
+    const ImVec2 size{360, confirm_ == Confirm::kNone ? 359.0f : 240.0f};
     ImGui::SetNextWindowPos({io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f}, ImGuiCond_Always,
                             {0.5f, 0.5f});
     ImGui::SetNextWindowSize(size);
@@ -217,6 +228,14 @@ class Sf3Menu final : public rex::ui::DialogBase {
         // Hiding the menu from inside its own Draw is safe; ShowOverlay only edits the list.
         rex::ui::IUISystem& ui = ui_;
         ui.PostTask([&ui] { OpenSettingsFromMenu(ui); });
+      }
+      const sf3::achievements::Count count = sf3::achievements::Counted();
+      char achievements[64];
+      std::snprintf(achievements, sizeof(achievements), "Achievements  %zu/%zu", count.unlocked,
+                    count.total);
+      if (ImGui::Button(achievements, button)) {
+        rex::ui::IUISystem& ui = ui_;
+        ui.PostTask([&ui] { OpenAchievementsFromMenu(ui); });
       }
       bool show_fps = Sf3Config().show_fps.Get();
       if (ImGui::Checkbox("Show FPS", &show_fps)) {
@@ -322,9 +341,9 @@ class PadWatcher final : public rex::ui::DialogBase {
     }
     if (chord && !chord_down_) {
       REXLOG_INFO("[sf3] controller menu shortcut");
-      if (g_settings_from_menu) {
-        g_settings_from_menu = false;
-        ui_.ShowOverlay("settings", false);
+      if (g_from_menu) {
+        ui_.ShowOverlay(g_from_menu, false);
+        g_from_menu = nullptr;
         ui_.ShowOverlay("menu", true);
       } else {
         ui_.ToggleOverlay("menu");
@@ -340,7 +359,7 @@ class PadWatcher final : public rex::ui::DialogBase {
     // the block is lock free, so it happens here; the release runs on a thread of its own, which can
     // wait for the UI thread.
     const bool want_block =
-        g_settings_from_menu || (g_menu_frame >= 0 && g_menu_frame >= ImGui::GetFrameCount() - 1);
+        g_from_menu || (g_menu_frame >= 0 && g_menu_frame >= ImGui::GetFrameCount() - 1);
     if (want_block && !blocked_) {
       input_.AcquireUIBlock();
     } else if (!want_block && blocked_) {
@@ -495,15 +514,18 @@ rex::Result<void> AddSf3Menu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& inp
   ui.AddDialog(std::make_unique<PadWatcher>(ui, input));
   ui.AddDialog(std::make_unique<FpsCounter>(graphics));
   // Testing without a keyboard: SF3_MENU_TEST=open shows the menu at start, =settings shows the
-  // settings as the menu's Settings button does, =quit:<s> does what Quit does after <s> seconds,
-  // =pad:<s> presses the controller shortcut after <s> seconds, =stress:<s> opens and closes the
-  // menu every 4 frames from <s> seconds on, =press:start@30,a@35 presses buttons on a virtual pad.
+  // settings as the menu's Settings button does, =achievements the achievements likewise,
+  // =quit:<s> does what Quit does after <s> seconds, =pad:<s> presses the controller shortcut after
+  // <s> seconds, =stress:<s> opens and closes the menu every 4 frames from <s> seconds on,
+  // =press:start@30,a@35 presses buttons on a virtual pad.
   if (const char* test = std::getenv("SF3_MENU_TEST")) {
     const std::string t = test;
     if (t == "open") {
       ui.ShowOverlay("menu", true);
     } else if (t == "settings") {
       OpenSettingsFromMenu(ui);
+    } else if (t == "achievements") {
+      OpenAchievementsFromMenu(ui);
     } else if (t.rfind("quit:", 0) == 0) {
       const int seconds = std::atoi(t.c_str() + 5);
       std::thread([seconds] {

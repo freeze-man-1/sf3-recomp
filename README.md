@@ -32,6 +32,8 @@ ordinary PC program.
 - **Launcher and menu:** a settings launcher before the game (graphics, audio, controls, game folder) and an in-game
   menu (Escape, or the controller's Guide button).
 - **Saves kept safe:** saves live in your user folder with their last 5 backups.
+- **Achievements:** the game's 40 achievements (1000 gamerscore) unlock as you play, with a notification, and are
+  kept on your PC. See [the list](docs/ACHIEVEMENTS.md).
 - **Music and movies** from your disc, decoded natively.
 - **Windows and Linux,** and [RecompLauncher](https://recomplauncher.com), which checks your copy, builds the game
   and starts it.
@@ -72,7 +74,8 @@ Xbox controllers and other gamepads work out of the box. On the keyboard:
 | Shift + arrow keys | D-pad |
 | Space / Backspace | A / B |
 | Enter or X | Start |
-| Escape, or Guide (Back + Start) on a controller | menu: settings, back to launcher, quit |
+| Escape, or Guide (Back + Start) on a controller | menu: settings, achievements, back to launcher, quit |
+| F7 | the achievements list |
 
 Every key can be changed on the launcher's Controls page.
 
@@ -81,6 +84,7 @@ Every key can be changed on the launcher's Controls page.
 | What | Windows | Linux |
 |---|---|---|
 | Saves | `%APPDATA%\sf3-recomp\user` | `~/.local/share/sf3-recomp/user` |
+| Achievements | `achievements\415407D3.toml` in the saves folder | `achievements/415407D3.toml` in the saves folder |
 | Settings | `game\sf3.toml` | `game/sf3.toml` |
 | Logs | `game\logs\` | `game/logs/` |
 

@@ -1402,3 +1402,25 @@ sf3_native_d3d.cpp; needs the native renderer) moves parts of Direct3D off them.
   module is registered in every retail run, since modules load before the settings apply; it is
   picked only for gpu.driver = "null" (ReXGlue maps "any" to Vulkan). Checked: default, =0, and
   the emulated renderer each start and run, exit 0.
+
+## Achievements (2026-12-20)
+
+- The retail default.xex's XDBF declares 40 achievements, ids 1-40, 25G each (1000G), in English,
+  Japanese and language 8; docs/ACHIEVEMENTS.md lists them. 1-5 are battle records, 6-40 recruits
+  (6 and 17 are secret characters, "Unknown" in Japanese).
+- The game awards them through XUserWriteAchievements 82181C28 (native, sf3_xapi.cpp: XGI app
+  0xFB, message 0x000B0008, {count, achievements}). Its only caller is the achievement queue
+  8217F878 (this, user, id, ...), fed by the mission results 82167280: ids 1-5 when totals reach
+  50 / 500 / 100 / 10000 / 1, and 6-40 for each army member whose character id is in a 35-entry
+  table at 82006300. It runs after every mission, so a save made before this unlocks its recruits
+  at the next mission end.
+- ReXGlue 0.14.0 does the rest, unpatched: TitleState::LoadAchievements reads the XDBF at launch;
+  the XGI app unlocks each id (once) with a notification; AchievementManager writes
+  <app.user_root>/achievements/415407D3.toml at once (so RecompLauncher's {data}/user, main.cpp)
+  and loads it at the next start; UISystem shows its ImGui toast; F7 opens its list. It has one
+  profile (XUID B13EBABEBABEBABE), so the unlocks are that profile's.
+- src/sf3_achievements.cpp logs the count at launch and each unlock by name, counts them for the
+  in-game menu's Achievements button (which opens the SDK list with the menu's Back bar), and has a
+  test flag: SF3_ACHIEVEMENT_TEST=<id>[,<id>...]@<seconds> awards ids after that many seconds
+  through the same UnlockAchievement(id, kShow) as the XGI message. SF3_MENU_TEST=achievements
+  opens the list from the menu at start.

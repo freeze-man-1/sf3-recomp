@@ -129,8 +129,8 @@ Launcher items:
 
 | Feature | How | Cost |
 |---|---|---|
-| [ ] Achievements overlay | ReXGlue has one (F7) and `title.metadata_root`; check whether SF3's are read from the XEX | S + test |
-| [ ] Achievement pop-ups | ReXGlue notifications; check they show | S + test |
+| [x] Achievements overlay | ReXGlue's (F7, and Achievements in the in-game menu); SF3's 40 are read from the XEX's XDBF (docs/ACHIEVEMENTS.md) | S + test |
+| [x] Achievement pop-ups | ReXGlue's toast, drawn by the native renderer too; unlocks saved in <user>/achievements | S + test |
 | [ ] Discord Rich Presence ("In battle: chapter 2") | Discord SDK; needs game state from RE for detail | C (+R) |
 
 ## 9. Linux desktop integration and packaging

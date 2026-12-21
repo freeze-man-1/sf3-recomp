@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Achievements:** the game's 40 achievements (25 gamerscore each, 1000 in all) unlock when the game awards them,
+  with a notification in the bottom right corner. They are kept in `achievements/415407D3.toml` in your saves folder
+  and listed under **Achievements** in the in-game menu (or F7). The list and how to get each one:
+  [docs/ACHIEVEMENTS.md](docs/ACHIEVEMENTS.md).
+
 ## 0.1.1
 
 - **Linux: runs on Ubuntu 22.04 and other systems with glibc 2.35 or newer** (0.1.0 needed glibc 2.38).

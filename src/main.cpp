@@ -16,6 +16,7 @@
 #include <SDL3/SDL.h>
 
 #include "sf3_generated.h"
+#include "sf3_achievements.h"
 #include "sf3_disc.h"
 #include "sf3_launcher.h"
 #include "sf3_menu.h"
@@ -133,6 +134,7 @@ class Sf3App : public rex::app::TitleApp {
     sf3::sfx::Shutdown();  // its audio thread reads samples in guest memory
 #endif
     sf3::bgm::Shutdown();  // its SDL stream's callback points at the player, a static
+    sf3::achievements::Detach();  // its listener and test thread hold the title's manager
     TitleApp::OnStop();
 #ifdef SF3_RETAIL
     sf3::movie::Shutdown();  // a movie's open file belongs to the file system
@@ -142,6 +144,8 @@ class Sf3App : public rex::app::TitleApp {
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
     sf3::saves::MigrateOldSaves(REX_PATHS().user_root.Get(), rex::platform::GetExecutableFolder());
     REX_TRY_VOID(TitleApp::OnTitleLaunch(title));
+    // ReXGlue loaded the game's achievements and their unlocks (sf3_achievements.cpp).
+    sf3::achievements::Attach(title);
     // ReXGlue's audio driver initialises SDL's audio when it opens; without it (see OnConfigure)
     // the native mixer and the music need it initialised here.
     if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO))
