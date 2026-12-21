@@ -17,7 +17,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 
 namespace sf3::pad {
@@ -134,11 +136,17 @@ class Driver final : public rex::hid::IInputDriver {
     auto state = inner_->GetDeviceState(id);
     if (!state) return state;
     const rex::hid::PadState out = Remap(*state, Unpack(g_map.load(std::memory_order_relaxed)));
-    // SF3_PAD_LOG=1 logs each change of the buttons, as the pad has them and as the game gets them.
-    if (log_ && (state->buttons != last_in_ || out.buttons != last_out_)) {
-      REXLOG_INFO("[sf3 pad] buttons 0x{:04x} -> the game's 0x{:04x}", state->buttons, out.buttons);
-      last_in_ = state->buttons;
-      last_out_ = out.buttons;
+    // SF3_PAD_LOG=1 logs each change of a pad's buttons, as the pad has them and as the game gets
+    // them.
+    if (log_) {
+      std::lock_guard lock(log_mutex_);
+      auto& [last_in, last_out] = last_[id.value];
+      if (state->buttons != last_in || out.buttons != last_out) {
+        REXLOG_INFO("[sf3 pad] pad {}: buttons 0x{:04x} -> the game's 0x{:04x}", id.value,
+                    state->buttons, out.buttons);
+        last_in = state->buttons;
+        last_out = out.buttons;
+      }
     }
     return out;
   }
@@ -162,7 +170,8 @@ class Driver final : public rex::hid::IInputDriver {
     const char* v = std::getenv("SF3_PAD_LOG");
     return v && *v == '1';
   }();
-  uint16_t last_in_ = 0, last_out_ = 0;
+  std::mutex log_mutex_;
+  std::map<uint64_t, std::pair<uint16_t, uint16_t>> last_;  // per pad: as it has, as the game gets
 };
 
 constexpr rex::DriverRegistration kDrivers[] = {

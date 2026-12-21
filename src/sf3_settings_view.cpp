@@ -288,8 +288,10 @@ std::string TomlValue(rex::SettingType type, const std::string& text) {
   }
 }
 
-// Sets "section.key = value" in a TOML file of [section] tables, keeping everything else.
-bool PatchToml(const fs::path& file, const std::string& full_name, const std::string& value) {
+// Sets "section.key = value" in a TOML file of [section] tables, keeping everything else. With
+// no value, removes the key.
+bool PatchToml(const fs::path& file, const std::string& full_name,
+               const std::optional<std::string>& value) {
   const auto dot = full_name.rfind('.');
   if (dot == std::string::npos) return false;
   const std::string section = full_name.substr(0, dot);
@@ -320,24 +322,43 @@ bool PatchToml(const fs::path& file, const std::string& full_name, const std::st
     if (current == section) {
       const auto eq = t.find('=');
       if (eq != std::string::npos && trim(t.substr(0, eq)) == key) {
-        lines[i] = key + " = " + value;
+        if (value) {
+          lines[i] = key + " = " + *value;
+        } else {
+          lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(i));
+        }
         done = true;
       }
     }
   }
-  if (!done) {
+  if (!done && value) {
     if (section_line >= 0) {
-      const int at = insert_at >= 0 ? insert_at : static_cast<int>(lines.size());
-      lines.insert(lines.begin() + at, key + " = " + value);
+      // After the section's last line that is not blank, so the blank line before the next
+      // section stays where it was.
+      int at = insert_at >= 0 ? insert_at : static_cast<int>(lines.size());
+      while (at - 1 > section_line && trim(lines[at - 1]).empty()) --at;
+      lines.insert(lines.begin() + at, key + " = " + *value);
     } else {
       if (!lines.empty() && !trim(lines.back()).empty()) lines.emplace_back();
       lines.push_back("[" + section + "]");
-      lines.push_back(key + " = " + value);
+      lines.push_back(key + " = " + *value);
     }
   }
   std::ofstream out(file, std::ios::trunc);
   for (const auto& line : lines) out << line << "\n";
   return static_cast<bool>(out);
+}
+
+// What was written for a setting the start froze, which keeps its old value until the next start.
+struct FrozenEntry {
+  std::string text;                 // the value it gets at the next start
+  std::optional<std::string> toml;  // its entry, nullopt when removed
+};
+// The registry's Save writes a frozen setting's old value back, so every later save writes these
+// again.
+std::map<std::string, FrozenEntry>& FrozenEntries() {
+  static std::map<std::string, FrozenEntry> entries;
+  return entries;
 }
 
 float ControlX() { return Px(380); }
@@ -390,6 +411,7 @@ Sf3SettingsView::~Sf3SettingsView() = default;
 
 std::string Sf3SettingsView::Value(const std::string& name) const {
   if (auto it = staged_.find(name); it != staged_.end()) return it->second;
+  if (auto it = FrozenEntries().find(name); it != FrozenEntries().end()) return it->second.text;
   auto s = settings_.Find(name);
   return s ? (*s)->GetText() : std::string{};
 }
@@ -406,12 +428,27 @@ void Sf3SettingsView::Set(const std::string& name, const std::string& text, bool
     SetStatus("Not a valid value for " + name + ": " + text, true);
     return;
   }
-  if (text == (*s)->GetText()) {
+  reset_.erase(name);
+  // Back to the value it has. Not for a frozen setting written since: its entry needs the change.
+  if (text == (*s)->GetText() && !FrozenEntries().count(name)) {
     staged_.erase(name);
   } else {
     staged_[name] = text;
   }
   if (save) save_requested_ = true;
+}
+
+void Sf3SettingsView::ResetToDefault(const std::string& name) {
+  auto s = settings_.Find(name);
+  if (!s) return;
+  // A default the port sets at start (ShownDefault) is not the registry's: write it.
+  if (ShownDefault(name) != Default(name)) {
+    Set(name, ShownDefault(name));
+    return;
+  }
+  // Else the entry leaves sf3.toml, even when the value already is the default.
+  staged_[name] = Default(name);
+  reset_.insert(name);
 }
 
 bool Sf3SettingsView::NeedsRestart(const std::string& name) const {
@@ -439,7 +476,7 @@ bool Sf3SettingsView::Save() {
     return false;
   }
   const fs::path config((*config_setting)->GetText());
-  std::vector<std::pair<std::string, std::string>> frozen;
+  auto& frozen = FrozenEntries();
   bool pads = false;
   bool restart = false;
   for (const auto& [name, text] : staged_) {
@@ -447,11 +484,16 @@ bool Sf3SettingsView::Save() {
     if (!s) continue;
     if (NeedsRestart(name)) restart = true;
     if (name.rfind("sf3.pad_", 0) == 0) pads = true;
+    const bool reset = reset_.count(name) != 0;
     if ((*s)->IsFrozen()) {
-      frozen.emplace_back(name, TomlValue((*s)->GetType(), text));
+      frozen[name] = {text, reset ? std::nullopt
+                                  : std::optional<std::string>(TomlValue((*s)->GetType(), text))};
       continue;
     }
-    if (auto r = settings_.SetText(rex::SettingLayer::kRuntime, name, text); !r) {
+    // A reset returns the setting to the default layer, which the save removes from the file.
+    const auto r = reset ? settings_.Reset(name)
+                         : settings_.SetText(rex::SettingLayer::kRuntime, name, text);
+    if (!r) {
       SetStatus("Could not set " + name + ".", true);
       return false;
     }
@@ -460,13 +502,14 @@ bool Sf3SettingsView::Save() {
     SetStatus("Could not write " + config.string() + ".", true);
     return false;
   }
-  for (const auto& [name, value] : frozen) {
-    if (!PatchToml(config, name, value)) {
+  for (const auto& [name, entry] : frozen) {
+    if (!PatchToml(config, name, entry.toml)) {
       SetStatus("Could not write " + name + " to " + config.string() + ".", true);
       return false;
     }
   }
   staged_.clear();
+  reset_.clear();
   if (pads) sf3::pad::Reload();
   if (restart) restart_pending_ = true;
   SetStatus(restart ? "Saved. Some changes apply at the next start." : "Saved.", false);
@@ -855,19 +898,28 @@ void Sf3SettingsView::ApplyPadPreset(int preset) {
     Input to = static_cast<Input>(i);
     if (preset == 1 && i == sf3::pad::kA) to = sf3::pad::kB;
     if (preset == 1 && i == sf3::pad::kB) to = sf3::pad::kA;
-    Set(sf3::pad::SettingName(static_cast<Input>(i)), sf3::pad::Name(to));
+    const std::string name = sf3::pad::SettingName(static_cast<Input>(i));
+    if (to == static_cast<Input>(i)) {
+      ResetToDefault(name);
+    } else {
+      Set(name, sf3::pad::Name(to));
+    }
   }
 }
 
 void Sf3SettingsView::ApplyKeyPreset(int preset) {
   for (const Action& a : kActions) {
-    std::string keys = Default(a.keybind);
+    const char* keys = nullptr;
     if (preset == 1) {
       for (const KeyPreset& k : kArrowKeys) {
         if (std::string(k.keybind) == a.keybind) keys = k.keys;
       }
     }
-    Set(a.keybind, keys);
+    if (keys) {
+      Set(a.keybind, keys);
+    } else {
+      ResetToDefault(a.keybind);
+    }
   }
 }
 
@@ -1304,9 +1356,7 @@ void Sf3SettingsView::DrawAbout() {
   Section("RESET");
   if (reset_armed_) {
     if (Button("Press again to reset every setting", {0, 0}, ButtonKind::kDanger)) {
-      for (const char* name : kResettable) Set(name, ShownDefault(name));
-      ApplyKeyPreset(0);
-      ApplyPadPreset(0);
+      ResetAll();
       reset_armed_ = false;
     }
     ImGui::SameLine();
@@ -1325,7 +1375,17 @@ void Sf3SettingsView::DrawAbout() {
 
 // ---------------------------------------------------------------------------------------------
 
+void Sf3SettingsView::ResetAll() {
+  for (const char* name : kResettable) ResetToDefault(name);
+  ApplyKeyPreset(0);
+  ApplyPadPreset(0);
+}
+
 bool Sf3SettingsView::RunTestItem(const std::string& item) {
+  if (item == "reset") {
+    ResetAll();
+    return true;
+  }
   const auto eq = item.find('=');
   if (eq == std::string::npos) return false;
   const std::string left = item.substr(0, eq), right = item.substr(eq + 1);

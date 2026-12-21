@@ -59,8 +59,11 @@ const char* g_from_menu = nullptr;
 // ImGui frame the menu last drew in, -1 before it ever showed. UI thread only.
 int g_menu_frame = -1;
 
-bool PadBackPressed() {
-  return ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) && !ImGui::IsAnyItemActive() &&
+// B goes back; with escape, so does Escape. Not in a list that is open (ImGui closes it).
+bool PadBackPressed(bool escape = false) {
+  const bool pressed = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                       (escape && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
+  return pressed && !ImGui::IsAnyItemActive() &&
          !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 }
 
@@ -190,9 +193,12 @@ class Sf3Menu final : public rex::ui::DialogBase {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     Sf3SettingsView& view = *g_view;
     bool open = true;
-    // B goes back: out of a confirmation, else closes the menu. Not while a remap waits for a
-    // button (B may be the one), nor in a list that is open (ImGui closes it).
-    const bool pad_back = PadBackPressed() && !view.Capturing();
+    // B or Escape goes back: out of a confirmation, else closes the menu. Not while a remap waits
+    // for a button or a key (B may be the one, and Escape cancels it), nor in a list that is open
+    // (ImGui closes it). Escape is ReXGlue's menu key, but its bind runs only for keys ImGui leaves
+    // alone, and the menu keeps the keyboard: so the menu handles Escape itself. Not on the first
+    // frame, which may still see the Escape that opened the menu.
+    const bool pad_back = PadBackPressed(!focus_first_) && !view.Capturing();
     if (focus_first_) ImGui::SetNextWindowFocus();
     const sf3::ui::PanelConfig config{"##sf3_menu", "SPECTRAL FORCE 3", "INNOCENT RAGE", "MENU",
                                       kTabs, kTabCount, false};
@@ -326,7 +332,8 @@ class PadWatcher final : public rex::ui::DialogBase {
       fake_chord_at_ = {};
       chord = true;
     }
-    if (chord && !chord_down_) {
+    // Not while a remap waits for a controller button: Guide would close the menu under it.
+    if (chord && !chord_down_ && !(g_view && g_view->Capturing())) {
       REXLOG_INFO("[sf3] controller menu shortcut");
       if (g_from_menu) {
         ui_.ShowOverlay(g_from_menu, false);

@@ -77,7 +77,7 @@ Sf3Launcher::Sf3Launcher(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input,
 Sf3Launcher::~Sf3Launcher() = default;
 
 void Sf3Launcher::Tick() {
-  // SF3_LAUNCHER_TEST="name=value;pad:A=B;key:0=K;save|play|quit": sets values, remaps, and
+  // SF3_LAUNCHER_TEST="name=value;pad:A=B;key:0=K;reset;save|play|quit": sets values, remaps, resets,
   // presses a button, so the launcher can be tested without a mouse. Runs once.
   if (const char* test = std::getenv("SF3_LAUNCHER_TEST")) {
     std::string script = test;

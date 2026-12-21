@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -86,13 +87,15 @@ class Sf3SettingsView {
   std::function<void()> on_open_all_settings;
   std::function<void()> on_open_achievement_list;
 
-  /** The launcher's test script: "name=value", "pad:<game>=<button>", "key:<game>=<key>". */
+  /** The launcher's test script: "name=value", "pad:<game>=<button>", "key:<game>=<key>", "reset". */
   bool RunTestItem(const std::string& item);
 
  private:
   void RowLabel(const char* label, const std::string& name);
   void RowEnd(const char* help, const std::string& shown_default = {});
   std::string ShownDefault(const std::string& name) const;
+  // Back to the default, the entry removed from sf3.toml at the next save.
+  void ResetToDefault(const std::string& name);
   void DisplayModeRow();
   void ResolutionRow();
   void WindowSizeRow();
@@ -108,6 +111,7 @@ class Sf3SettingsView {
   void ClearKey(int action, int slot);
   void ApplyPadPreset(int preset);
   void ApplyKeyPreset(int preset);
+  void ResetAll();  // every setting of the tabs, the controller's buttons and the keys
 
   rex::ui::IUISystem& ui_;
   rex::hid::IInputSystem& input_;
@@ -115,6 +119,7 @@ class Sf3SettingsView {
   Where where_;
 
   std::map<std::string, std::string> staged_;  // set, not yet written
+  std::set<std::string> reset_;                // of staged_: to return to the default
   bool save_requested_ = false;
   bool restart_pending_ = false;
   std::string status_;
