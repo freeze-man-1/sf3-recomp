@@ -122,7 +122,7 @@ wheel); a free cursor with unit status; the attack range on the action wheel; HP
 | D | Step on the first press (no separate turn press) | **not needed**: the game already steps on the first press | no |
 | E | Battle fast-forward (hold or toggle) | medium | yes |
 | F | Enemy threat overlay ("danger zone") | **built** (2026-12-21) | `sf3.threat_range`, key `sf3.threat_key` (T) |
-| G | Path and AP preview under the cursor | **built** (path, with B); AP: walking costs none | follows B |
+| G | Path and AP preview under the cursor | **built** (path, with B); AP needs no preview: a move costs a flat 1 | follows B |
 | H | Skip or shorten skill animations | large | yes |
 | I | Rewind turns / save in battle | large | not recommended now |
 
@@ -348,8 +348,9 @@ zone and the tile markers in The Ivalice Chronicles.
 ### G. Path and AP preview under the cursor
 
 **Built in effect** (2026-12-21): the path to the hovered tile is drawn (see B, `sf3.click_to_move`).
-The AP part is moot: walking does not seem to cost AP (the bar is full at the attack wheel after a
-walk; attacks spend it).
+The AP part needs no preview: a move costs a flat 1 AP however far the unit walks, and a unit can
+only move before it attacks (the user, 2026-12-21), so the AP left on arrival is always the AP now
+minus 1.
 
 **For the player.** In cursor mode, hovering a tile in range draws the path the unit would take and
 the AP left on arrival.
