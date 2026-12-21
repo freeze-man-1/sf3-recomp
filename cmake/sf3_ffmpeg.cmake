@@ -11,8 +11,33 @@
 
 option(SF3_SYSTEM_FFMPEG "Use the system's FFmpeg instead of building the bundled one" OFF)
 set(SF3_FFMPEG_TARBALL "" CACHE FILEPATH "Local ffmpeg-8.0.1.tar.xz to build instead of downloading")
+set(SF3_FFMPEG_PREFIX "" CACHE PATH "An FFmpeg this file built before (include/, lib/*.a): a release's")
 
 add_library(sf3_ffmpeg INTERFACE)
+
+# Built before, as the release's GitHub build does for the player's PC (tools/release).
+if (SF3_FFMPEG_PREFIX)
+  if (NOT EXISTS "${SF3_FFMPEG_PREFIX}/lib/libavformat.a")
+    message(FATAL_ERROR "No FFmpeg in SF3_FFMPEG_PREFIX=${SF3_FFMPEG_PREFIX}")
+  endif ()
+  find_package(Threads REQUIRED)
+  set(_sf3_prev "")
+  foreach (_lib avutil avcodec avformat)
+    add_library(sf3_ffmpeg_${_lib} STATIC IMPORTED GLOBAL)
+    set_target_properties(sf3_ffmpeg_${_lib} PROPERTIES
+      IMPORTED_LOCATION "${SF3_FFMPEG_PREFIX}/lib/lib${_lib}.a"
+      INTERFACE_INCLUDE_DIRECTORIES "${SF3_FFMPEG_PREFIX}/include"
+      INTERFACE_LINK_LIBRARIES "${_sf3_prev}")
+    set(_sf3_prev sf3_ffmpeg_${_lib})
+  endforeach ()
+  if (WIN32)
+    set_property(TARGET sf3_ffmpeg_avutil PROPERTY INTERFACE_LINK_LIBRARIES bcrypt)
+  else ()
+    set_property(TARGET sf3_ffmpeg_avutil PROPERTY INTERFACE_LINK_LIBRARIES Threads::Threads m)
+  endif ()
+  target_link_libraries(sf3_ffmpeg INTERFACE sf3_ffmpeg_avformat)
+  return()
+endif ()
 
 if (SF3_SYSTEM_FFMPEG)
   find_package(PkgConfig REQUIRED)

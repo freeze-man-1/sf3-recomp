@@ -109,26 +109,28 @@ See [NOTES.md](NOTES.md) for setup (the game files under `assets/`, which never 
 ```sh
 cmake --preset linux-amd64 -DCMAKE_PREFIX_PATH=~/xbox-recomp/rexglue-bin/linux-amd64
 cmake --build --preset linux-amd64-relwithdebinfo
-tools/package_release.sh RelWithDebInfo   # out/release/SF3Recomp-<version>-Linux-x64.tar.xz
 ```
 
-Windows releases are cross-compiled on Linux with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw). ReXGlue
+Windows builds are cross-compiled on Linux with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw). ReXGlue
 publishes no Windows build, so the SDK is built for MinGW first, with `tools/windows/rexglue-sdk-0.14.0-mingw.patch`:
 
 ```sh
-# llvm-mingw-<version>-ucrt-ubuntu-22.04-x86_64.tar.xz unpacked to ~/xbox-recomp/llvm-mingw, and its
-# Windows zip (llvm-mingw-<version>-ucrt-x86_64.zip) to ~/xbox-recomp/llvm-mingw-win; DXC's Windows zip to
-# ~/xbox-recomp/dxc-win
+# llvm-mingw-<version>-ucrt-ubuntu-22.04-x86_64.tar.xz unpacked to ~/xbox-recomp/llvm-mingw
 tools/windows/build_sdk_mingw.sh          # -> ~/xbox-recomp/rexglue-bin/win-amd64-mingw
 cmake --preset win-amd64-mingw -DSF3_FFMPEG_TARBALL=<ffmpeg-8.0.1.tar.xz>
 cmake --build --preset win-amd64-mingw-relwithdebinfo
-tools/package_windows.sh RelWithDebInfo   # out/release/SF3Recomp-<version>-Windows-x64.zip
 ```
 
-Neither package holds game data. Each carries a build kit (`tools/build`: ReXGlue's code generator, the compiler and
-headers our build used, and our own code, compiled) that makes programs byte-identical to ours from the player's
-disc. Packaging proves it: it builds the game once more with the release itself (on Linux directly, for Windows under
-Wine) from `assets/`, and fails unless every program and shader matches.
+### Releases
+
+GitHub Actions builds the releases (`.github/workflows/release.yml`, on Ubuntu 22.04) on every push, and publishes
+them when a `v*` tag is pushed, with the notes from [CHANGELOG.md](CHANGELOG.md). `tools/release/build_linux.sh` and
+`tools/release/build_windows.sh` do the work and run anywhere with the packages of `tools/release/linux_packages.sh`.
+
+No release holds game data. Each carries what builds the game on the player's PC (`tools/build`: this project's
+sources, the ReXGlue SDK, FFmpeg, clang, CMake and Ninja), and `spectralforce3 --prepare` builds it from their disc
+with CMake, as any build of this project. `tools/release/check_no_game_data.sh` checks the sources and every release
+folder before it is packed.
 
 ## Contributing
 

@@ -9,32 +9,26 @@
 //   spectralforce3 [arguments]                                     play: starts the built game
 //
 // Building (recomplauncher.json "prepare"): the disc is read with ReXGlue's filesystem module, the
-// one the game mounts it with. tools/build holds ReXGlue's code generator, the clang and headers
-// our build compiled with, and our own code compiled, and makes the program as our build does:
-// on Linux its build_game.sh runs the commands (tools/make_build_kit.py), on Windows this program
-// runs them from tools/build/<variant>.txt (tools/make_build_kit_windows.py, "Windows" below). For
+// one the game mounts it with. tools/build holds this project's sources, ReXGlue's SDK (its code
+// generator, headers and libraries), FFmpeg, clang, CMake and Ninja (tools/release, run by the
+// release's GitHub build), and the program is built from the disc's default.xex with CMake as any
+// build of this project is: the code generator, the short functions (tools/leafgen), our code. For
 // the retail disc the effect files and the decoded executable then go through XenosRecomp's
-// translator and DXC (tools/, as cmake/sf3_shaders.cmake does). Every file is checked against the
-// hashes of ours (tools/build/expected.sha256, tools/shaders.sha256), so the player's game is the
-// same files as ours, or the step fails and changes nothing.
-//
-// The retail build's short functions (src/hooks/sf3_leaf.cpp) are translated from the decoded
-// executable after the code generator, by tools/leafgen, which this program carries: the kit's
-// build calls it (spectralforce3 --leafgen on Linux, in this process on Windows) and compiles the
-// result, as our build does (cmake/sf3_leaf.cmake).
+// translator and DXC (tools/, as cmake/sf3_shaders.cmake does).
 //
 // The game goes to <data>/game: <data> is RECOMPLAUNCHER_DATA under RecompLauncher, else this
-// program's folder. It is built in <data>/game.partial, and each file is moved in when all of it
-// is built and checked, so a run that was stopped never leaves half a game; a leftover .partial is
-// removed at the start. Files the game itself wrote there (sf3.toml, logs/) stay. prepared.txt says
-// a build finished (recomplauncher.json's "done"). When the game there is already this release's,
-// it prints "progress 1 Already built". Lines "progress <0..1> <text>" report progress,
+// program's folder (from an AppImage, ~/.local/share/sf3-recomp). It is built in
+// <data>/game.partial, and each file is moved in when all of it is built, so a run that was
+// stopped never leaves half a game; a leftover .partial is removed at the start. Files the game
+// itself wrote there (sf3.toml, logs/) stay. prepared.txt says a build finished
+// (recomplauncher.json's "done") and of which release; when the game there is already this
+// release's, it prints "progress 1 Already built". Lines "progress <0..1> <text>" report progress,
 // "wrong-input game <reason>" a copy that is not the game.
 //
-// The game finds the release's libraries in the release folder: on Linux they are linked into the
-// game folder, on Windows this program puts the release folder first in PATH when it starts the
-// game (ReXGlue loads its modules from the folder of rexbase*.dll). Windows has no exec, so playing
-// starts the game as a child process and returns its exit code.
+// The game finds the release's libraries in the release folder: on Linux this program puts it in
+// LD_LIBRARY_PATH when it starts the game, on Windows first in PATH (ReXGlue loads its modules
+// from the folder of rexbase*.dll). Windows has no exec, so playing starts the game as a child
+// process and returns its exit code.
 
 #include <rex/filesystem/file.h>
 #include <rex/filesystem/file_system.h>
@@ -42,8 +36,6 @@
 #include <rex/filesystem/xex.h>
 #include <rex/logging/logger.h>
 #include <rex/module.h>
-
-#include "../tools/leafgen/leafgen.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -53,12 +45,12 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <bcrypt.h>
 #include <shellapi.h>
 #include <rex/platform/file.h>
 #include <rex/platform/process.h>
 #else
 #include <dlfcn.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -80,6 +72,10 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+
+#ifndef SF3_VERSION
+#define SF3_VERSION "dev"  // CMake sets the release's (SF3_VERSION)
+#endif
 
 namespace {
 
@@ -151,38 +147,17 @@ bool WriteFile(const fs::path& path, const std::string& text) {
   return WriteFile(path, text.data(), text.size());
 }
 
-// The lines of a "<sha256>  <name>" list whose name is one of names (all lines when names is
-// empty), written to dir/list_name. False when a name has no line.
-bool WriteHashList(const fs::path& from, const std::vector<std::string>& names, const fs::path& to) {
-  std::ifstream in(from, std::ios::binary);
-  std::ofstream out(to, std::ios::binary);
-  size_t found = 0;
-  for (std::string line; std::getline(in, line);) {
-    if (!line.empty() && line.back() == '\r') line.pop_back();
-    const auto gap = line.find("  ");
-    if (gap == std::string::npos) continue;
-    const std::string name = line.substr(gap + 2);
-    if (names.empty() || std::find(names.begin(), names.end(), name) != names.end()) {
-      out << line << "\n";
-      ++found;
-    }
-  }
-  return names.empty() ? found > 0 : found == names.size();
-}
-
 // What a release's folder holds for building.
 struct Release {
   fs::path dir;    // this program's folder: the libraries, tools/
   fs::path tools;  // tools/: the shader tools
-  fs::path kit;    // tools/build: the program build
+  fs::path kit;    // tools/build: what the program is built with
   fs::path game;   // <data>/game
 };
 
 // ---- platform parts ----------------------------------------------------------------------------
-// HashesMatch(dir, list)       the files a hash list names in dir all have those hashes
-// ListMismatches(dir, list)    prints the first ones that don't
 // Jobs()                       compiles at once
-// BuildProgram(...)            the program, from the XEX, with the kit (progress up to 0.92)
+// RunLines(...)                a program, each line of its output to a function
 // TranslateShaders, CompileShaders   the shaders (tools/, as cmake/sf3_shaders.cmake)
 // LinkLibraries(r, partial)    what the game folder needs of the release folder
 
@@ -197,17 +172,6 @@ std::string Quote(const fs::path& p) {
   return out + "'";
 }
 
-bool HashesMatch(const fs::path& dir, const fs::path& list) {
-  const std::string cmd = "cd " + Quote(dir) + " && sha256sum -c --quiet --status " + Quote(list);
-  return std::system(cmd.c_str()) == 0;
-}
-
-void ListMismatches(const fs::path& dir, const fs::path& list) {
-  const std::string cmd = "cd " + Quote(dir) + " && sha256sum -c --quiet " + Quote(list) +
-                          " 2>&1 | head -n 8";
-  std::system(cmd.c_str());
-}
-
 // Compiles at once: the processors, but no more than the memory holds (a generated file takes up
 // to about 2 GB to compile).
 int Jobs() {
@@ -217,13 +181,26 @@ int Jobs() {
   return static_cast<int>(std::max(1LL, std::min<long long>(cpus > 0 ? cpus : 2, by_memory)));
 }
 
-// tools/build/build_game.sh prints progress up to 0.92.
-bool BuildProgram(const Release& r, const Variant& v, const fs::path& xex, const fs::path& pe,
-                  const fs::path& out, const fs::path& work) {
-  const std::string build = "SF3_PE=" + Quote(pe) + " LIBDIR=" + Quote(r.dir) + " JOBS=" + std::to_string(Jobs()) + " sh " +
-                            Quote(r.kit / "build_game.sh") + " " + v.name + " " + Quote(xex) +
-                            " " + Quote(out) + " " + Quote(work);
-  return std::system(build.c_str()) == 0;
+// Runs exe with args in cwd, its output and errors line by line to line; its exit code, or -1.
+int RunLines(const fs::path& exe, const std::vector<std::string>& args, const fs::path& cwd,
+             const std::function<void(const std::string&)>& line) {
+  std::string cmd = "cd " + Quote(cwd) + " && " + Quote(exe);
+  for (const std::string& a : args) cmd += " " + Quote(a);
+  cmd += " 2>&1";
+  FILE* pipe = popen(cmd.c_str(), "r");
+  if (!pipe) return -1;
+  std::string text;
+  for (int c; (c = std::fgetc(pipe)) != EOF;) {
+    if (c == '\n') {
+      line(text);
+      text.clear();
+    } else if (c != '\r') {
+      text += char(c);
+    }
+  }
+  if (!text.empty()) line(text);
+  const int status = pclose(pipe);
+  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
 bool TranslateShaders(const Release& r, const fs::path& fx, const fs::path& hlsl, const fs::path& pe) {
@@ -244,6 +221,7 @@ bool CompileShaders(const Release& r, const fs::path& hlsl, const fs::path& out)
 // to itself wherever the game folder moves along with the release.
 std::string LinkLibraries(const Release& r, const fs::path& partial) {
   std::error_code ec;
+  if (std::getenv("APPIMAGE")) return {};  // the release folder moves at every start: LD_LIBRARY_PATH
   for (const auto& entry : fs::directory_iterator(r.dir, ec)) {
     const std::string name = entry.path().filename().string();
     if (name.find(".so") == std::string::npos || !entry.is_regular_file()) continue;
@@ -275,80 +253,6 @@ std::string Utf8(std::wstring_view text) {
   std::string out(size_t(size), '\0');
   WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), out.data(), size, nullptr, nullptr);
   return out;
-}
-
-// SHA-256 with Windows' own (bcrypt), as lowercase hex or raw bytes.
-class Sha256 {
- public:
-  Sha256() {
-    if (BCryptOpenAlgorithmProvider(&alg_, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0)
-      BCryptCreateHash(alg_, &hash_, nullptr, 0, nullptr, 0, 0);
-  }
-  ~Sha256() {
-    if (hash_) BCryptDestroyHash(hash_);
-    if (alg_) BCryptCloseAlgorithmProvider(alg_, 0);
-  }
-  bool Update(const void* data, size_t size) {
-    return hash_ && BCryptHashData(hash_, static_cast<PUCHAR>(const_cast<void*>(data)), ULONG(size), 0) == 0;
-  }
-  std::optional<std::vector<rex::u8>> Finish() {
-    std::vector<rex::u8> digest(32);
-    if (!hash_ || BCryptFinishHash(hash_, digest.data(), ULONG(digest.size()), 0) != 0) return std::nullopt;
-    return digest;
-  }
-
- private:
-  BCRYPT_ALG_HANDLE alg_ = nullptr;
-  BCRYPT_HASH_HANDLE hash_ = nullptr;
-};
-
-std::string Hex(const std::vector<rex::u8>& bytes) {
-  static const char* digits = "0123456789abcdef";
-  std::string out;
-  for (rex::u8 b : bytes) out += {digits[b >> 4], digits[b & 15]};
-  return out;
-}
-
-std::optional<std::string> HashFile(const fs::path& path) {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) return std::nullopt;
-  Sha256 hash;
-  std::vector<char> buffer(1 << 20);
-  while (f) {
-    f.read(buffer.data(), std::streamsize(buffer.size()));
-    if (f.gcount() > 0 && !hash.Update(buffer.data(), size_t(f.gcount()))) return std::nullopt;
-  }
-  auto digest = hash.Finish();
-  if (!digest) return std::nullopt;
-  return Hex(*digest);
-}
-
-// The names in a "<sha256>  <name>" list whose file in dir has another hash (all of them when the
-// list can't be read).
-std::vector<std::string> Mismatches(const fs::path& dir, const fs::path& list) {
-  std::vector<std::string> bad;
-  std::ifstream in(list, std::ios::binary);
-  size_t lines = 0;
-  for (std::string line; std::getline(in, line);) {
-    if (!line.empty() && line.back() == '\r') line.pop_back();
-    const auto gap = line.find("  ");
-    if (gap == std::string::npos) continue;
-    ++lines;
-    const std::string name = line.substr(gap + 2);
-    const auto actual = HashFile(dir / FromUtf8(name));
-    if (!actual || *actual != line.substr(0, gap)) bad.push_back(name);
-  }
-  if (lines == 0) bad.push_back(Str(list.filename()));
-  return bad;
-}
-
-bool HashesMatch(const fs::path& dir, const fs::path& list) {
-  return Mismatches(dir, list.is_absolute() ? list : dir / list).empty();
-}
-
-void ListMismatches(const fs::path& dir, const fs::path& list) {
-  const auto bad = Mismatches(dir, list.is_absolute() ? list : dir / list);
-  for (size_t i = 0; i < bad.size() && i < 8; ++i) std::printf("%s: FAILED\n", bad[i].c_str());
 }
 
 int Jobs() {
@@ -503,261 +407,64 @@ long RunOne(const Task& task) {
   return result;
 }
 
-// An argument as clang reads it from a response file on Windows (CommandLineToArgvW's rules).
-std::string QuoteArgument(const std::string& arg) {
-  std::string out = "\"";
-  size_t backslashes = 0;
-  for (char c : arg) {
-    if (c == '\\') {
-      ++backslashes;
-      continue;
-    }
-    out.append(c == '"' ? backslashes * 2 + 1 : backslashes, '\\');
-    out += c;
-    backslashes = 0;
+// Runs exe with args in cwd, its output and errors line by line to line; its exit code, or -1.
+int RunLines(const fs::path& exe, const std::vector<std::string>& args, const fs::path& cwd,
+             const std::function<void(const std::string&)>& line) {
+  SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+  HANDLE read = nullptr, write = nullptr;
+  if (!CreatePipe(&read, &write, &sa, 0)) return -1;
+  SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+  static HANDLE in = Inheritable(STD_INPUT_HANDLE);
+  HANDLE handles[] = {in, write};
+  SIZE_T size = 0;
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+  std::vector<char> buffer(size);
+  auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buffer.data());
+  const bool have_list = InitializeProcThreadAttributeList(attributes, 1, 0, &size) &&
+                         UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                                   handles, sizeof(handles), nullptr, nullptr);
+  STARTUPINFOEXW startup{};
+  startup.StartupInfo.cb = sizeof(startup);
+  startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+  startup.StartupInfo.hStdInput = in;
+  startup.StartupInfo.hStdOutput = write;
+  startup.StartupInfo.hStdError = write;
+  if (have_list) startup.lpAttributeList = attributes;
+  std::wstring command = rex::platform::detail::BuildCommandLine(exe.wstring(), args);
+  PROCESS_INFORMATION process{};
+  const DWORD flags = CREATE_NO_WINDOW | CREATE_SUSPENDED | (have_list ? EXTENDED_STARTUPINFO_PRESENT : 0);
+  const BOOL started = CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, TRUE, flags, nullptr,
+                                      cwd.empty() ? nullptr : cwd.c_str(), &startup.StartupInfo, &process);
+  if (have_list) DeleteProcThreadAttributeList(attributes);
+  CloseHandle(write);  // the child holds the only write end: the pipe ends when it ends
+  if (!started) {
+    CloseHandle(read);
+    std::printf("Could not start %s (error %lu).\n", Str(exe).c_str(), GetLastError());
+    return -1;
   }
-  out.append(backslashes * 2, '\\');
-  return out + "\"";
-}
-
-// tools/build/<variant>.txt (tools/make_build_kit_windows.py).
-struct KitBuild {
-  std::map<std::string, std::string> keys;
-  std::vector<std::pair<std::string, std::string>> files;  // build-relative file, kit-relative template
-  std::vector<std::string> sources;
-  std::map<std::string, std::vector<std::string>> sections;  // pch, compile, link
-};
-
-std::optional<KitBuild> ReadKitBuild(const fs::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) return std::nullopt;
-  KitBuild kit;
-  std::vector<std::string>* section = nullptr;
-  for (std::string line; std::getline(in, line);) {
-    if (!line.empty() && line.back() == '\r') line.pop_back();
-    if (line.size() > 2 && line.front() == '[' && line.back() == ']') {
-      section = &kit.sections[line.substr(1, line.size() - 2)];
-    } else if (section) {
-      section->push_back(line);
-    } else if (!line.empty() && line[0] != '#') {
-      const auto space = line.find(' ');
-      if (space == std::string::npos) return std::nullopt;
-      const std::string key = line.substr(0, space), value = line.substr(space + 1);
-      if (key == "source") {
-        kit.sources.push_back(value);
-      } else if (key == "file") {
-        const auto gap = value.find(' ');
-        if (gap == std::string::npos) return std::nullopt;
-        kit.files.emplace_back(value.substr(0, gap), value.substr(gap + 1));
-      } else {
-        kit.keys[key] = value;
+  if (HANDLE job = ChildJob()) AssignProcessToJobObject(job, process.hProcess);
+  ResumeThread(process.hThread);
+  CloseHandle(process.hThread);
+  std::string text;
+  char chunk[4096];
+  DWORD got = 0;
+  while (ReadFile(read, chunk, sizeof(chunk), &got, nullptr) && got) {
+    for (DWORD i = 0; i < got; ++i) {
+      if (chunk[i] == '\n') {
+        line(text);
+        text.clear();
+      } else if (chunk[i] != '\r') {
+        text += chunk[i];
       }
     }
   }
-  for (const char* key : {"exe", "manifest", "xex", "build", "config", "objdir", "pchdir"})
-    if (!kit.keys.count(key)) return std::nullopt;
-  for (const char* name : {"pch", "compile", "link"})
-    if (kit.sections[name].empty()) return std::nullopt;
-  return kit;
-}
-
-std::string Expand(std::string text, const std::vector<std::pair<std::string, std::string>>& vars) {
-  for (const auto& [name, value] : vars) {
-    for (size_t at = 0; (at = text.find(name, at)) != std::string::npos; at += value.size())
-      text.replace(at, name.size(), value);
-  }
-  return text;
-}
-
-// A clang command of the kit: the program, and the rest in a response file (the link's command is
-// longer than Windows takes).
-Task ClangTask(const std::vector<std::string>& section, const std::vector<std::pair<std::string, std::string>>& vars,
-               const fs::path& rsp, const fs::path& cwd) {
-  std::string text;
-  for (size_t i = 1; i < section.size(); ++i) text += QuoteArgument(Expand(section[i], vars)) + "\n";
-  WriteFile(rsp, text);
-  return Task{FromUtf8(Expand(section[0], vars)), {"@" + Generic(rsp)}, cwd};
-}
-
-// The PDB GUID of a program the kit linked, as our build sets it (tools/windows/pe_stamp.py: the
-// first 16 bytes of the SHA-256 of the program with the GUID zeroed), in the program and its PDB.
-std::string StampProgram(const fs::path& exe_path) {
-  auto exe = ReadText(exe_path);
-  auto u16 = [](const std::string& b, size_t o) -> rex::u32 {
-    return o + 2 <= b.size() ? rex::u32(rex::u8(b[o]) | rex::u8(b[o + 1]) << 8) : 0;
-  };
-  auto u32 = [](const std::string& b, size_t o) -> rex::u32 {
-    return o + 4 <= b.size() ? rex::u32(rex::u8(b[o]) | rex::u8(b[o + 1]) << 8 |
-                                        rex::u8(b[o + 2]) << 16 | rex::u32(rex::u8(b[o + 3])) << 24)
-                             : 0;
-  };
-  const size_t pe = u32(exe, 0x3C);
-  if (exe.compare(pe, 4, std::string("PE\0\0", 4)) != 0) return "not a PE file";
-  const size_t coff = pe + 4, opt = coff + 20;
-  const size_t sections = u16(exe, coff + 2), opt_size = u16(exe, coff + 16);
-  if (u16(exe, opt) != 0x20B) return "not a 64-bit program";
-  const rex::u32 debug_rva = u32(exe, opt + 112 + 6 * 8), debug_size = u32(exe, opt + 112 + 6 * 8 + 4);
-  size_t table = 0;
-  for (size_t i = 0; i < sections; ++i) {
-    const size_t s = opt + opt_size + 40 * i;
-    const rex::u32 va = u32(exe, s + 12), raw_size = u32(exe, s + 16), raw = u32(exe, s + 20);
-    if (va <= debug_rva && debug_rva < va + raw_size) table = raw + debug_rva - va;
-  }
-  size_t at = 0;
-  for (size_t i = 0; table && i < debug_size / 28; ++i) {
-    const size_t entry = table + 28 * i;
-    const size_t record = u32(exe, entry + 24);
-    if (u32(exe, entry + 12) == 2 && exe.compare(record, 4, "RSDS") == 0) at = record + 4;
-  }
-  if (!at || at + 16 > exe.size()) return "no CodeView record";
-  const std::string old = exe.substr(at, 16);
-  std::fill_n(exe.begin() + long(at), 16, '\0');
-  Sha256 hash;
-  hash.Update(exe.data(), exe.size());
-  const auto digest = hash.Finish();
-  if (!digest) return "SHA-256 failed";
-  const std::string guid(digest->begin(), digest->begin() + 16);
-  exe.replace(at, 16, guid);
-
-  fs::path pdb_path = exe_path;
-  pdb_path.replace_extension(".pdb");
-  std::error_code ec;
-  if (fs::exists(pdb_path, ec)) {
-    std::string pdb = ReadText(pdb_path);
-    static const std::string kMagic("Microsoft C/C++ MSF 7.00\r\n\x1a" "DS\0\0\0", 32);
-    if (pdb.compare(0, kMagic.size(), kMagic) != 0) return "the PDB is not an MSF 7.00 file";
-    const size_t block = u32(pdb, 32), dir_bytes = u32(pdb, 44), map_addr = u32(pdb, 52);
-    if (!block) return "the PDB has no block size";
-    std::string directory;
-    for (size_t i = 0; i < (dir_bytes + block - 1) / block; ++i)
-      directory += pdb.substr(size_t(u32(pdb, map_addr * block + 4 * i)) * block, block);
-    const size_t streams = u32(directory, 0);
-    rex::u32 size0 = u32(directory, 4);
-    if (size0 == 0xFFFFFFFF) size0 = 0;
-    const size_t first_block = 4 + 4 * streams + 4 * ((size0 + block - 1) / block);
-    const size_t p = size_t(u32(directory, first_block)) * block + 12;
-    if (p + 16 > pdb.size() || (pdb.compare(p, 16, old) != 0 && pdb.compare(p, 16, guid) != 0))
-      return "the PDB is not the program's";
-    pdb.replace(p, 16, guid);
-    if (!WriteFile(pdb_path, pdb)) return "could not write " + Str(pdb_path);
-  }
-  if (!WriteFile(exe_path, exe)) return "could not write " + Str(exe_path);
-  return {};
-}
-
-// The kit's commands, run in work/p, a copy of our repository's layout; prints progress up to 0.92.
-// pe: the decoded executable, for the short functions (retail).
-bool BuildProgram(const Release& r, const Variant& v, const fs::path& xex, const fs::path& pe,
-                  const fs::path& out, const fs::path& work) {
-  std::error_code ec;
-  const auto kit = ReadKitBuild(r.kit / (std::string(v.name) + ".txt"));
-  if (!kit) {
-    std::printf("tools/build/%s.txt can't be read.\n", v.name);
-    return false;
-  }
-  const auto& keys = kit->keys;
-  const fs::path proj = work / "p", rsp = work / "rsp";
-  fs::remove_all(work, ec);
-  fs::create_directories(rsp, ec);
-  fs::copy(r.kit / "project", proj, fs::copy_options::recursive, ec);
-  const fs::path proj_xex = proj / FromUtf8(keys.at("xex"));
-  fs::create_directories(proj_xex.parent_path(), ec);
-  fs::copy_file(xex, proj_xex, fs::copy_options::overwrite_existing, ec);
-  if (ec) {
-    std::printf("Could not set up %s: %s\n", Str(work).c_str(), ec.message().c_str());
-    return false;
-  }
-  const std::string& exe = keys.at("exe");
-
-  Progress(0.05, "Generating the code of " + exe);
-  fs::path rexglue;
-  for (const auto& entry : fs::directory_iterator(r.kit / "rexglue", ec))
-    if (entry.path().extension() == ".exe") rexglue = entry.path();
-  if (RunOne(Task{rexglue, {"--log-level", "warn", "codegen", keys.at("manifest")}, proj}) != 0) {
-    std::printf("failed: generating the code\n");
-    return false;
-  }
-
-  // Our build's commands, run in the same layout: proj is the repository, proj/<build> its
-  // binary dir.
-  const fs::path build = proj / FromUtf8(keys.at("build"));
-  const std::vector<std::pair<std::string, std::string>> vars = {
-      {"$KIT", Generic(r.kit)}, {"$PROJ", Generic(proj)}, {"$OUT", Generic(out)}};
-  for (const char* dir : {"objdir", "pchdir", "config"})
-    fs::create_directories(build / FromUtf8(keys.at(dir)), ec);
-  for (const auto& [file, from] : kit->files) {
-    if (!WriteFile(build / FromUtf8(file), Expand(ReadText(r.kit / FromUtf8(from)), {{"$PROJ", Generic(proj)}}))) {
-      std::printf("Could not write %s.\n", file.c_str());
-      return false;
-    }
-  }
-  if (ec) {
-    std::printf("Could not set up %s: %s\n", Str(build).c_str(), ec.message().c_str());
-    return false;
-  }
-
-  // The short functions: translated from the executable by tools/leafgen, as our build does.
-  const bool has_leaf = kit->sections.count("leaf") && !kit->sections.at("leaf").empty();
-  if (has_leaf) {
-    Progress(0.09, "Translating the short functions of " + exe);
-    sf3::leafgen::Options leaf;
-    leaf.root = proj;
-    leaf.pe = pe;
-    leaf.out = proj / FromUtf8(keys.at("gen")) / "sf3_leaf_gen.inc";
-    if (const std::string err = sf3::leafgen::Run(leaf); !err.empty()) {
-      std::printf("failed: the short functions: %s\n", err.c_str());
-      return false;
-    }
-    if (kit->keys.count("leafdir")) fs::create_directories(build / FromUtf8(keys.at("leafdir")), ec);
-    if (ec) {
-      std::printf("Could not set up %s: %s\n", Str(build).c_str(), ec.message().c_str());
-      return false;
-    }
-  }
-
-  Progress(0.10, "Compiling " + exe);
-  if (RunOne(ClangTask(kit->sections.at("pch"), vars, rsp / "pch.rsp", build)) != 0) {
-    std::printf("failed: the precompiled header\n");
-    return false;
-  }
-  std::vector<Task> compiles;
-  std::vector<std::string> names;
-  // The short functions, compiled first (the longest compile).
-  if (has_leaf) {
-    compiles.push_back(ClangTask(kit->sections.at("leaf"), vars, rsp / "leaf.rsp", build));
-    names.push_back("the short functions");
-  }
-  for (const std::string& name : kit->sources) {
-    auto file_vars = vars;
-    file_vars.emplace_back("$NAME", name);
-    compiles.push_back(ClangTask(kit->sections.at("compile"), file_vars, rsp / (name + ".rsp"), build));
-    names.push_back(name);
-  }
-  size_t compiled = 0;
-  const bool ok = RunTasks(compiles, Jobs(), [&](size_t i, long code) {
-    if (code != 0) {
-      std::printf("failed: %s\n", names[i].c_str());
-      return false;
-    }
-    ++compiled;
-    std::printf("progress %.2f Compiling (%zu of %zu)\n", 0.10 + 0.80 * double(compiled) / double(compiles.size()),
-                compiled, compiles.size());
-    std::fflush(stdout);
-    return true;
-  });
-  if (!ok) return false;
-
-  Progress(0.92, "Linking " + exe);
-  fs::create_directories(out.parent_path(), ec);
-  if (RunOne(ClangTask(kit->sections.at("link"), vars, rsp / "link.rsp", build)) != 0) {
-    std::printf("failed: linking\n");
-    return false;
-  }
-  if (const std::string err = StampProgram(out); !err.empty()) {
-    std::printf("failed: stamping %s: %s\n", exe.c_str(), err.c_str());
-    return false;
-  }
-  return true;
+  if (!text.empty()) line(text);
+  CloseHandle(read);
+  WaitForSingleObject(process.hProcess, INFINITE);
+  DWORD code = 1;
+  GetExitCodeProcess(process.hProcess, &code);
+  CloseHandle(process.hProcess);
+  return int(code);
 }
 
 // The files of dir with extension, in byte order (the order of LC_ALL=C's shell globs).
@@ -886,21 +593,114 @@ std::string LinkLibraries(const Release&, const fs::path&) { return {}; }
 
 #endif  // _WIN32
 
+// What prepared.txt says of a finished build: the variant and the release that built it.
+std::string Prepared(const Variant& v) { return std::string(v.name) + "\n" + SF3_VERSION + "\n"; }
+
 // True when game holds this release's build of the variant, shaders included.
-bool AlreadyBuilt(const Release& r, const Variant& v, const fs::path& game) {
+bool AlreadyBuilt(const Variant& v, const fs::path& game) {
   std::error_code ec;
-  if (ReadText(game / "prepared.txt") != std::string(v.name) + "\n") return false;
-  const fs::path list = game / ".expected.sha256";
-  if (!WriteHashList(r.kit / "expected.sha256", {ExeName(v)}, list)) return false;
-  bool ok = HashesMatch(game, list);
-  fs::remove(list, ec);
-  if (ok && v.shaders) {
-    const fs::path shaders = game / "shaders";
-    ok = fs::is_regular_file(shaders / "shaders.sha256", ec) &&
-         ReadText(shaders / "shaders.sha256") == ReadText(r.tools / "shaders.sha256") &&
-         HashesMatch(shaders, "shaders.sha256");
+  return ReadText(game / "prepared.txt") == Prepared(v) && fs::is_regular_file(game / ExeName(v), ec) &&
+         (!v.shaders || fs::is_regular_file(game / "shaders" / "index.tsv", ec));
+}
+
+// The value of a line key = "value" in a TOML file (the manifests' file_path), or "".
+std::string TomlValue(const std::string& text, std::string_view key) {
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) end = text.size();
+    std::string_view line(text.data() + at, end - at);
+    at = end + 1;
+    while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) line.remove_prefix(1);
+    if (!line.starts_with(key)) continue;
+    line.remove_prefix(key.size());
+    while (!line.empty() && line.front() == ' ') line.remove_prefix(1);
+    if (line.empty() || line.front() != '=') continue;
+    const size_t open = line.find('"'), close = line.rfind('"');
+    if (open != std::string_view::npos && close > open) return std::string(line.substr(open + 1, close - open - 1));
   }
-  return ok;
+  return {};
+}
+
+// The program, built with CMake from the release's copy of this project (tools/build/source), as
+// any build of it is: in work/s, the disc's default.xex where the manifest names it, built in
+// work/b with tools/build/toolchain.cmake (the release's clang, ReXGlue SDK and FFmpeg). pe: the
+// decoded executable, for the short functions (retail). Progress up to 0.92; the last lines of the
+// build's output when it fails.
+bool BuildProgram(const Release& r, const Variant& v, const fs::path& xex, const fs::path& pe,
+                  const fs::path& out, const fs::path& work) {
+  std::error_code ec;
+  const std::string exe = ExeName(v);
+  const fs::path src = work / "s", build = work / "b";
+  std::vector<std::string> tail;  // the last lines of output, for a failure
+  auto keep = [&](const std::string& line) {
+    tail.push_back(line);
+    if (tail.size() > 40) tail.erase(tail.begin());
+  };
+  auto failed = [&](const std::string& what) {
+    for (const std::string& line : tail) std::printf("%s\n", line.c_str());
+    std::printf("failed: %s\n", what.c_str());
+    std::fflush(stdout);
+    return false;
+  };
+
+  fs::create_directories(work, ec);
+  fs::copy(r.kit / "source", src, fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
+  if (ec) return failed("copying the sources: " + ec.message());
+  const std::string manifest = std::string(v.exe) + "_manifest.toml";
+  const std::string xex_at = TomlValue(ReadText(src / manifest), "file_path");
+  if (xex_at.empty()) return failed(manifest + " names no file_path");
+  fs::create_directories((src / FromUtf8(xex_at)).parent_path(), ec);
+  fs::copy_file(xex, src / FromUtf8(xex_at), fs::copy_options::overwrite_existing, ec);
+  if (ec) return failed("copying default.xex: " + ec.message());
+
+  const fs::path cmake = r.kit / "cmake" / "bin" / (std::string("cmake") + kExe);
+  std::vector<std::string> configure = {
+      "-S", Generic(src), "-B", Generic(build), "-G", "Ninja",
+      "-DCMAKE_MAKE_PROGRAM=" + Generic(r.kit / "ninja" / (std::string("ninja") + kExe)),
+      "-DCMAKE_TOOLCHAIN_FILE=" + Generic(r.kit / "toolchain.cmake"),
+      "-DCMAKE_BUILD_TYPE=RelWithDebInfo", std::string("-DSF3_PROGRAMS=") + v.exe};
+  if (!pe.empty()) configure.push_back("-DSF3_RETAIL_PE=" + Generic(pe));
+  Progress(0.04, "Setting up the build of " + exe);
+  if (RunLines(cmake, configure, work, keep) != 0) return failed("setting up the build (CMake)");
+
+  Progress(0.06, "Generating the code of " + exe);
+  tail.clear();
+  int shown = -1;
+  auto step = [&](const std::string& line) {
+    // Ninja's "[done/total] what": the share done, in whole percents.
+    size_t slash = line.find('/'), close = line.find(']');
+    if (line.size() > 1 && line[0] == '[' && slash != std::string::npos && close != std::string::npos &&
+        slash < close) {
+      const double done = std::atof(line.c_str() + 1), total = std::atof(line.c_str() + slash + 1);
+      if (total > 0) {
+        const int percent = int(100 * done / total);
+        if (percent != shown) {
+          shown = percent;
+          std::printf("progress %.2f Compiling %s (%d%%)\n", 0.08 + 0.84 * done / total, exe.c_str(), percent);
+          std::fflush(stdout);
+        }
+      }
+    }
+    keep(line);
+  };
+  const std::vector<std::string> build_args = {"--build", Generic(build), "--target", v.exe, "--parallel",
+                                               std::to_string(Jobs())};
+  if (RunLines(cmake, build_args, work, step) != 0) return failed("building " + exe);
+
+  // Ninja puts the program in the build folder (or a configuration's folder in it).
+  fs::path built;
+  for (const fs::path& at : {build / exe, build / "RelWithDebInfo" / exe})
+    if (built.empty() && fs::is_regular_file(at, ec)) built = at;
+  if (built.empty()) return failed("the build made no " + exe);
+  fs::copy_file(built, out, fs::copy_options::overwrite_existing, ec);
+  if (ec) return failed("copying " + exe + ": " + ec.message());
+#ifdef _WIN32
+  const fs::path pdb = fs::path(built).replace_extension(".pdb");
+  if (fs::is_regular_file(pdb, ec))
+    fs::copy_file(pdb, fs::path(out).replace_extension(".pdb"), fs::copy_options::overwrite_existing, ec);
+#endif
+  return true;
 }
 
 // The interfaces the filesystem module asks for when it connects: only the process logger.
@@ -992,18 +792,13 @@ int Prepare(const Release& r, const fs::path& game_copy) {
   const fs::path partial = fs::path(r.game).concat(".partial");
   fs::remove_all(partial, ec);  // a run that was stopped
 
-#ifdef _WIN32
-  const fs::path kit_marker = r.kit / "retail.txt";
-#else
-  const fs::path kit_marker = r.kit / "build_game.sh";
-#endif
-  if (!fs::is_regular_file(kit_marker, ec) || !fs::is_regular_file(r.tools / "shaders.sha256", ec))
+  if (!fs::is_regular_file(r.kit / "toolchain.cmake", ec))
     return Fail("No tools/ folder next to spectralforce3: this is not a release folder. A source "
                 "build makes the game with CMake.");
 
   if (game_copy.empty()) {
     for (const Variant* v : {&kRetail, &kDevkit}) {
-      if (AlreadyBuilt(r, *v, r.game)) {
+      if (AlreadyBuilt(*v, r.game)) {
         Progress(1, "Already built");
         return 0;
       }
@@ -1036,7 +831,7 @@ int Prepare(const Release& r, const fs::path& game_copy) {
   if (!variant)
     return WrongInput("This is another game, or another release of Spectral Force 3. It needs "
                       "the retail disc, Spectral Force 3 (USA, Japan).");
-  if (AlreadyBuilt(r, *variant, r.game)) {
+  if (AlreadyBuilt(*variant, r.game)) {
     Progress(1, "Already built");
     return 0;
   }
@@ -1071,15 +866,6 @@ int Prepare(const Release& r, const fs::path& game_copy) {
     fs::remove_all(partial, ec);
     return Fail("Building " + exe + " failed. Send the lines above with a bug report.");
   }
-  const fs::path program_list = work / "program.sha256";
-  if (!WriteHashList(r.kit / "expected.sha256", {exe}, program_list) ||
-      !HashesMatch(partial, program_list)) {
-    fs::remove_all(work, ec);
-    fs::remove_all(partial, ec);
-    return Fail("The " + exe + " built from your disc is not the one this release was made "
-                "with. Is it the retail disc, Spectral Force 3 (USA, Japan)?");
-  }
-
   if (variant->shaders) {
     Progress(0.93, "Translating the game's shaders");
     if (!TranslateShaders(r, work / "fx", work / "hlsl", work / "retail.pe"))
@@ -1087,15 +873,6 @@ int Prepare(const Release& r, const fs::path& game_copy) {
     Progress(0.97, "Compiling the shaders");
     if (!CompileShaders(r, work / "hlsl", partial / "shaders"))
       return Fail("Compiling the shaders failed. Send the lines above with a bug report.");
-    fs::copy_file(r.tools / "shaders.sha256", partial / "shaders" / "shaders.sha256",
-                  fs::copy_options::overwrite_existing, ec);
-    if (ec || !HashesMatch(partial / "shaders", "shaders.sha256")) {
-      ListMismatches(partial / "shaders", "shaders.sha256");
-      fs::remove_all(work, ec);
-      fs::remove_all(partial, ec);
-      return Fail("The shaders built from your disc are not the ones this release was made with. "
-                  "Is it the retail disc, Spectral Force 3 (USA, Japan)?");
-    }
     fs::remove_all(partial / "shaders.log", ec);
   }
   fs::remove_all(work, ec);
@@ -1103,7 +880,7 @@ int Prepare(const Release& r, const fs::path& game_copy) {
   Progress(0.99, "Putting it in place");
   fs::create_directories(r.game, ec);
   if (const std::string err = LinkLibraries(r, partial); !err.empty()) return Fail(err);
-  std::ofstream(partial / "prepared.txt", std::ios::binary) << variant->name << "\n";
+  std::ofstream(partial / "prepared.txt", std::ios::binary) << Prepared(*variant);
   // Moved in one by one, prepared.txt last; what the game wrote in the folder stays.
   std::vector<fs::path> entries;
   for (const auto& entry : fs::directory_iterator(partial, ec))
@@ -1192,16 +969,31 @@ int Play(const Release& r, const std::vector<std::string>& args) {
 }  // namespace
 
 #ifndef _WIN32
+bool prepare_mode(int argc, char** argv) {
+  for (int i = 1; i < argc; ++i)
+    if (std::string_view(argv[i]) == "--prepare") return true;
+  return false;
+}
+
 int main(int argc, char** argv) {
-  // The kit's build_game.sh: the short functions' translator (tools/leafgen).
-  if (argc > 1 && std::string_view(argv[1]) == "--leafgen") return sf3::leafgen::Main(argc - 1, argv + 1);
   std::error_code ec;
   Release r;
   r.dir = fs::read_symlink("/proc/self/exe", ec).parent_path();
   r.tools = r.dir / "tools";
   r.kit = r.tools / "build";
   const char* data = std::getenv("RECOMPLAUNCHER_DATA");
-  r.game = (data && *data ? fs::path(data) : r.dir) / "game";
+  const char* xdg = std::getenv("XDG_DATA_HOME");
+  const char* home = std::getenv("HOME");
+  if (data && *data) r.game = fs::path(data) / "game";
+  else if (!std::getenv("APPIMAGE")) r.game = r.dir / "game";
+  else if (xdg && *xdg) r.game = fs::path(xdg) / "sf3-recomp" / "game";  // an AppImage's folder can't be written
+  else r.game = fs::path(home ? home : ".") / ".local" / "share" / "sf3-recomp" / "game";
+
+  // The release's tools find their libraries (clang's, ReXGlue's) and the game the release's.
+  std::string libs = (r.kit / "llvm" / "lib").string() + ":" + (r.kit / "sdk" / "lib").string();
+  if (!prepare_mode(argc, argv)) libs = r.dir.string();
+  if (const char* old = std::getenv("LD_LIBRARY_PATH"); old && *old) libs += std::string(":") + old;
+  setenv("LD_LIBRARY_PATH", libs.c_str(), 1);
 
   bool prepare = false;
   fs::path game_copy;

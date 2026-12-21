@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- **Linux: runs on Ubuntu 22.04 and other systems with glibc 2.35 or newer** (0.1.0 needed glibc 2.38).
+- **Linux: an AppImage** of the same folder as the tarball, for players who want one file.
+- Releases are now built by GitHub Actions from the public sources on every version tag. The release carries this
+  project's sources, the ReXGlue SDK, clang, CMake and Ninja, and your PC builds the game from your disc with them, as
+  before (`spectralforce3 --prepare`, or RecompLauncher's Easy Setup). Still nothing of the game in it.
+- A game built by 0.1.0 is built again once after the update.
+
 ## 0.1.0
 
 The first release, for Windows (x64) and Linux (x64).

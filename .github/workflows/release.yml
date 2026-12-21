@@ -1,0 +1,96 @@
+# Builds the Windows and Linux releases on every push and pull request, and publishes them on a v*
+# tag (the release notes come from CHANGELOG.md, tools/release/notes.sh).
+#
+# A release holds nothing of the game: spectralforce3, ReXGlue's runtime, and what builds the game
+# on the player's PC from their own disc (this project's sources, the ReXGlue SDK, FFmpeg, clang,
+# CMake and Ninja). tools/release/check_no_game_data.sh runs on the sources before the build and on
+# each release folder before it is packed. Both build on Ubuntu 22.04, so the Linux release runs on
+# glibc 2.35 or newer; Windows is cross-compiled with llvm-mingw.
+name: release
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, windows]
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nothing of the game in the sources
+        run: sh tools/release/check_no_game_data.sh --git .
+
+      - name: Packages
+        run: sudo sh tools/release/linux_packages.sh
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.platform }}-${{ hashFiles('tools/release/versions.sh', 'tools/windows/*.patch') }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.platform }}-${{ hashFiles('tools/release/versions.sh', 'tools/windows/*.patch') }}-
+
+      - name: DXC for Linux (built once per version)
+        if: matrix.platform == 'linux'
+        uses: actions/cache@v4
+        with:
+          path: out/ci/dxc
+          key: dxc-linux-${{ hashFiles('tools/release/versions.sh') }}
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash tools/release/build_${{ matrix.platform }}.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sf3recomp-${{ matrix.platform }}
+          path: |
+            out/ci*/dist/*.zip
+            out/ci*/dist/*.tar.xz
+            out/ci*/dist/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          sh tools/release/notes.sh "$v" > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "SF3-Recomp $v" --notes-file notes.md \
+            $(find artifacts -type f \( -name '*.zip' -o -name '*.tar.xz' -o -name '*.AppImage' \))

@@ -66,7 +66,7 @@ ExternalProject_Add(sf3_xenos_hlsl
   BUILD_ALWAYS ON  # a no-op for Ninja when nothing changed
   BUILD_BYPRODUCTS "${_sf3_xenos_bin}/xenos_hlsl")
 # A Windows build also builds the translator for Windows, for a release's tools/xenos_hlsl.exe: the
-# player's PC translates the shaders itself (tools/package_windows.sh, src/spectralforce3.cpp).
+# player's PC translates the shaders itself (tools/release/build_windows.sh builds its own; src/spectralforce3.cpp).
 if (CMAKE_CROSSCOMPILING AND WIN32)
   ExternalProject_Add(sf3_xenos_hlsl_windows
     SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/xenos"

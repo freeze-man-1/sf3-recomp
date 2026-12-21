@@ -28,10 +28,11 @@ MIT License (`third_party/imgui_vulkan/LICENSE.txt`).
 
 ## Windows builds: llvm-mingw
 
-The Windows build (`cmake/toolchains/llvm-mingw-x86_64.cmake`, `tools/package_windows.sh`) is
+The Windows build (`cmake/toolchains/llvm-mingw-x86_64.cmake`, `tools/release/build_windows.sh`) is
 compiled with llvm-mingw (https://github.com/mstorsjo/llvm-mingw). LLVM's libc++, libc++abi and
 libunwind (Apache License 2.0 with LLVM Exceptions) and the mingw-w64 runtime (public domain and
 permissive licences, `COPYING.MinGW-w64-runtime.txt`) are linked statically into its programs; the
-zip carries their licences in `licenses/`. `tools/windows/rexglue-sdk-0.14.0-mingw.patch` changes
+zip carries their licences in `licenses/`, and llvm-mingw itself in `tools/build/llvm` (the
+player's PC builds the game with it). `tools/windows/rexglue-sdk-0.14.0-mingw.patch` changes
 the ReXGlue SDK (BSD 3-Clause) so it builds with MinGW.
 

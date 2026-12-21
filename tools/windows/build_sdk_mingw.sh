@@ -49,7 +49,7 @@ cmake -G Ninja -S "$work" -B "$build" \
 ninja -C "$build"
 rm -rf "$prefix"
 cmake --install "$build"
-# The code generator for Windows, for a Windows release's build kit (tools/make_build_kit_windows.py):
+# The code generator for Windows (a release's, tools/release/build_windows.sh, is built the same way):
 # the SDK installs it only from a Release build. With it, its licence (it holds GPL code).
 cp "$work/out/win-amd64/rexgluerd.exe" "$prefix/bin/"
 cp "$work/docs/licenses/disasm/COPYING" "$prefix/bin/rexglue-COPYING.txt"

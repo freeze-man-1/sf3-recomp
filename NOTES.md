@@ -39,6 +39,18 @@ Japanese text on either disc (the Japanese release is another disc).
 - Verified: sf3_retail on the retail ISO reaches the opening movie with audio; sf3 given the ISO hands
   over to sf3_retail; sf3 on the devkit disc unchanged. Retail BGM verified in game, songs change (2026-12-13).
 
+## Releases (2026-12-20)
+- 0.1.0 was packed here (tools/package_*.sh, removed): a build kit of our build's recorded commands and our code
+  compiled, checked byte-identical against our build under Wine. Linux needed glibc 2.38.
+- From 0.1.1 GitHub Actions builds releases (.github/workflows/release.yml, tools/release/): Ubuntu 22.04, the ReXGlue
+  SDK from source as RelWithDebInfo (its code generator copied in: the SDK installs it only for Release;
+  SF3_REXGLUE_TOOL), C++ library static (glibc 2.35+), DXC for Linux built from source (Microsoft's needs glibc 2.38).
+  A release ships the sources, SDK, FFmpeg, clang (+ Ubuntu 22.04 sysroot) or llvm-mingw, CMake and Ninja;
+  spectralforce3 --prepare runs CMake with tools/build/toolchain.cmake and -DSF3_PROGRAMS=<the one program> (each
+  program's codegen reruns when build.ninja is regenerated, so only the one with its XEX is set up). No hash check:
+  GitHub never builds the game. prepared.txt names the variant and the release version (SF3_VERSION).
+- Public repo freeze-man-1/sf3-recomp: one squashed commit for 0.1.0 (the old history is private, sf3-recomp-private).
+
 ## Primary path: ReXGlue v0.14.0
 - `rexglue codegen sf3_manifest.toml` -> generated/default (13,246 functions, 0 analysis errors)
 - Native build needs clang-20 + the system packages (see apt line); then:
@@ -354,7 +366,7 @@ call and at its end, so ctx is exactly as the original leaves it; after a call t
 are read back from ctx. It leaves out functions already native or named anywhere in src/, those in
 the recompiler's MMIO list, those with loops, vector or 64-bit rotate instructions, calls to OS
 imports or other helpers, and those whose calls or jumps differ from the recompiled code (17, switch
-tables). The build regenerates it (cmake/sf3_leaf.cmake, needs analysis/retail.pe); a release's build kit
+tables). The build regenerates it (cmake/sf3_leaf.cmake, needs analysis/retail.pe); a player's build
 does the same on the player's PC. By hand: `out/build/<preset>/sf3_leafgen --root . --pe analysis/retail.pe
 --out <file> [--stats]`; `--stats` lists why the rest were left out. tools/leafgen is a C++ port of the
 former tools/leafgen.py, byte-identical in its output (checked 2026-12-20, `--plant` and `--stats` too).

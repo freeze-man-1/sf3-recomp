@@ -20,9 +20,9 @@ By hand
    inside Program Files).
 2. Build the game once, from a command prompt in this folder:
      spectralforce3.exe --prepare --game="D:\Games\Spectral Force 3 (USA, Japan).iso"
-   It recompiles the game's code from your disc with the compiler in tools\build and checks that
-   every file is exactly the one this release was made with. It takes a while (about 10 minutes
-   on a 4-core PC; up to 2 GB of memory per core) and prints its progress. The game goes to the
+   It recompiles the game's code from your disc and builds it with the compiler, CMake and
+   sources in tools\build. It takes a while (about 10 minutes on a 4-core PC; up to 2 GB of
+   memory per core) and prints its progress. The game goes to the
    game\ folder. Run it again after updating the release; it says "Already built" when nothing
    changed.
 3. Double-click spectralforce3.exe. The game's launcher opens: pick your disc image or folder on

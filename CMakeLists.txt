@@ -13,10 +13,25 @@ if (REXSDK_DIR)
 else ()
   find_package(rexglue 0.14.0 REQUIRED CONFIG)
 endif ()
+# The SDK installs its code generator only from a Release build; a release's SDK, built as
+# RelWithDebInfo only (tools/release), names its own here.
+set(SF3_REXGLUE_TOOL "" CACHE FILEPATH "The SDK's code generator, when its install has none")
+if (SF3_REXGLUE_TOOL AND TARGET rex::rexglue)
+  set_target_properties(rex::rexglue PROPERTIES IMPORTED_LOCATION "${SF3_REXGLUE_TOOL}")
+endif ()
 # Two game builds, each recompiled into its own executable from the same host sources:
 #   sf3         the devkit disc's default.xex (2008-04-08), sf3_manifest.toml -> generated/default
 #   sf3_retail  the retail disc's default.xex (2008-06-22), sf3_retail_manifest.toml -> generated/retail
 # The retail one compiles with SF3_RETAIL, which picks its generated headers and hook addresses.
+
+# A release's GitHub build makes everything but the game: SF3_LAUNCHER_ONLY builds only
+# spectralforce3 (and FFmpeg), without the game's programs, which need the player's disc.
+option(SF3_LAUNCHER_ONLY "Build only spectralforce3, for a release (tools/release)" OFF)
+# The release's version, for spectralforce3 (a build of an older release is built again).
+set(SF3_VERSION "dev" CACHE STRING "The release's version")
+# Our own Windows builds are reproducible (tools/windows/pe_stamp.py, with Python); a player's
+# build, which has no Python, leaves the PDB's GUID as lld writes it.
+option(SF3_PE_STAMP "Set the PDB GUID of Windows programs from their bytes (needs Python)" ON)
 
 # Host sources. src/main.cpp stays on the executable.
 set(SF3_HOST_SOURCES src/hooks/sf3_hooks.cpp src/hooks/sf3_bgm.cpp src/hooks/sf3_imports.cpp src/hooks/sf3_crt.cpp src/hooks/sf3_xmp.cpp src/hooks/sf3_d3dx_codec.cpp src/hooks/sf3_xapi.cpp src/hooks/sf3_heap.cpp src/hooks/sf3_sound.cpp src/hooks/sf3_sfx.cpp src/hooks/sf3_xaudio.cpp src/hooks/sf3_movie.cpp src/hooks/sf3_present.cpp src/hooks/sf3_render.cpp src/hooks/sf3_d3dcount.cpp src/hooks/sf3_crt_runtime.cpp src/hooks/sf3_tables.cpp src/hooks/sf3_rules.cpp src/hooks/sf3_units.cpp src/hooks/sf3_skillplay.cpp src/hooks/sf3_battlemap.cpp src/hooks/sf3_movegrid.cpp src/hooks/sf3_battleai.cpp src/hooks/sf3_teststate.cpp src/hooks/sf3_stageobj.cpp src/hooks/sf3_engine.cpp src/hooks/sf3_leaf.cpp src/sf3_launcher.cpp src/sf3_saves.cpp src/native/sf3_native_gpu.cpp src/native/sf3_native_textures.cpp src/native/sf3_native_draws.cpp src/native/sf3_native_d3d.cpp src/native/sf3_native_driver.cpp
@@ -71,9 +86,8 @@ macro (sf3_add_build exe manifest_name output_dir)
   endif ()
   rexglue_setup_target(${exe})
   target_link_libraries(${exe} PRIVATE ${exe}_common)
-  if (WIN32 AND MINGW)
-    # Reproducible programs: a Windows release builds the game on the player's PC and checks that
-    # it is byte-identical to ours (tools/make_build_kit_windows.py). So no link time in the
+  if (WIN32 AND MINGW AND SF3_PE_STAMP)
+    # Reproducible programs: two builds of the same sources make the same files. So no link time in the
     # headers, and the program names its PDB without our folder. lld still takes the PDB's GUID
     # from a hash of the PDB, which holds the folders it was built in: tools/windows/pe_stamp.py
     # replaces it with one from the program's own bytes, as spectralforce3.exe --prepare does.
@@ -89,23 +103,32 @@ macro (sf3_add_build exe manifest_name output_dir)
   endforeach ()
 endmacro ()
 
-sf3_add_build(sf3 sf3 generated/default)
-sf3_add_build(sf3_retail sf3_retail generated/retail SF3_RETAIL=1)
-sf3_add_shaders(sf3_retail)  # the native renderer is retail-only
-sf3_add_leaf(sf3_retail_common)  # so are the native short functions
+# The programs to set up: a player's build (spectralforce3 --prepare) sets up only the one it has
+# the XEX for, since each one's code generator runs when the build files are made again.
+set(SF3_PROGRAMS "sf3;sf3_retail" CACHE STRING "The game's programs to build: sf3, sf3_retail")
+if (NOT SF3_LAUNCHER_ONLY AND "sf3" IN_LIST SF3_PROGRAMS)
+  sf3_add_build(sf3 sf3 generated/default)
+endif ()
+if (NOT SF3_LAUNCHER_ONLY AND "sf3_retail" IN_LIST SF3_PROGRAMS)
+  sf3_add_build(sf3_retail sf3_retail generated/retail SF3_RETAIL=1)
+  sf3_add_shaders(sf3_retail)  # the native renderer is retail-only
+  sf3_add_leaf(sf3_retail_common)  # so are the native short functions
+endif ()
 
 # spectralforce3: the program a release ships. It builds sf3_retail (or sf3) and the shaders from
-# the player's own disc with the build kit a release carries (tools/package_release.sh,
-# tools/package_windows.sh), then starts it. It reads the disc with ReXGlue's filesystem module,
-# loaded from next to it, and carries the short functions' translator (tools/leafgen).
+# the player's own disc with what a release carries in tools/build (this project's sources,
+# ReXGlue, clang, CMake and Ninja: tools/release), then starts it. It reads the disc with
+# ReXGlue's filesystem module, loaded from next to it.
 if (WIN32)
-  # A GUI program, so no console window opens; RecompLauncher still reads its output. bcrypt: the
-  # SHA-256 of the files it checks.
-  add_executable(spectralforce3 WIN32 src/spectralforce3.cpp tools/leafgen/leafgen.cpp)
-  target_link_libraries(spectralforce3 PRIVATE rex::base bcrypt)
+  # A GUI program, so no console window opens; RecompLauncher still reads its output.
+  add_executable(spectralforce3 WIN32 src/spectralforce3.cpp)
+  target_link_libraries(spectralforce3 PRIVATE rex::base)
 else ()
-  add_executable(spectralforce3 src/spectralforce3.cpp tools/leafgen/leafgen.cpp)
+  add_executable(spectralforce3 src/spectralforce3.cpp)
   target_link_libraries(spectralforce3 PRIVATE rex::base ${CMAKE_DL_LIBS})
   set_target_properties(spectralforce3 PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
 endif ()
-add_dependencies(spectralforce3 sf3_retail)  # its runtime files (the rexglue libraries) beside it
+target_compile_definitions(spectralforce3 PRIVATE SF3_VERSION="${SF3_VERSION}")
+if (TARGET sf3_retail)
+  add_dependencies(spectralforce3 sf3_retail)  # its runtime files (the rexglue libraries) beside it
+endif ()
