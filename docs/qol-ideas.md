@@ -121,7 +121,7 @@ wheel); a free cursor with unit status; the attack range on the action wheel; HP
 | C | Always walk fast | small | yes |
 | D | Step on the first press (no separate turn press) | small to medium | yes |
 | E | Battle fast-forward (hold or toggle) | medium | yes |
-| F | Enemy threat overlay ("danger zone") | medium | key, plus a setting for its key |
+| F | Enemy threat overlay ("danger zone") | **built** (2026-12-21) | `sf3.threat_range`, key `sf3.threat_key` (T) |
 | G | Path and AP preview under the cursor | medium (after B) | follows B |
 | H | Skip or shorten skill animations | large | yes |
 | I | Rewind turns / save in battle | large | not recommended now |
@@ -305,6 +305,15 @@ game's update (the move state gets it as f29) and multiply it there, in battle o
 
 ### F. Enemy threat overlay ("danger zone")
 
+**Built** (2026-12-21), settings `sf3.threat_range` (on) and `sf3.threat_key` (T). On your turn
+(the move wheel or the free cursor), holding T lights in red every tile an enemy could attack on its
+next turn; the game's own move range shows through, so overlapping tiles read as "in danger". For
+each enemy of your unit, `MoveGrid_MarkEnemies` and `MoveGrid_SetupRange` run on a private grid
+(allocated with 821DD698, freed after), and its normal attack range (`BattleUnit_AttackRange`) is
+added around each reachable tile; the result is one layer of the tile highlight (at most 400
+tiles). Skill ranges and height limits on attacks are not counted. The first battle: 13 enemies,
+212 tiles; the layer goes when the key is released or the state ends. A pad button is not bound.
+
 **For the player.** A key shows every tile any enemy could attack next turn, like Fire Emblem's danger
 zone and the tile markers in The Ivalice Chronicles.
 
@@ -407,7 +416,7 @@ Achievements), saved in `sf3.toml`:
 - `sf3.damage_forecast` (built)
 - `sf3.step_on_first_press`
 - `sf3.battle_speed` and `sf3.battle_speed_mode`
-- `hid.keybind_threat` for idea F
+- `sf3.threat_range` and `sf3.threat_key` (built, idea F)
 
 All except the speed-up can change while playing: they are read when a unit's move starts.
 

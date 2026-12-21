@@ -456,6 +456,12 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   ImGui panel shows the damage under the game's panel (x 895, y 320 of the 1280x720 picture). 10 of
   10 attacks in a run of battle_driver matched; SF3_NATIVE_RULES=check still shows 0 differences
   after AttackResult was split.
+- Enemy threat range (`sf3.threat_range`, key `sf3.threat_key`, T): while the move or cursor
+  state runs and the key is held, each enemy's reach is set up on a private grid (MarkEnemies and
+  SetupRange take the grid as an argument; Sf3AfterSetupRange ignores units other than the
+  player's), its attack range added around the reachable tiles, and the union drawn as one red
+  layer (TileHighlight_Add). The layer goes on release, or two highlight updates after neither
+  state ran. First battle: 13 enemies, 212 tiles.
 - Not it: 821078F8 is a flow state machine whose states 5 and 8 run the turn at dt x 3, but it
   never runs in POW Rescue (a hook on it never fired), and the frame time the battle gets does
   not change with RT held.

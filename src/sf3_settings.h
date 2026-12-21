@@ -44,6 +44,9 @@ class Sf3Settings : public rex::SettingOwner {
               "In battle, the AI's turns play at the game's fast-forward speed (as if RT were held)");
   REX_SETTING(bool, damage_forecast, true,
               "In battle, the attack target shows the damage of a light, middle and heavy attack");
+  REX_SETTING(bool, threat_range, true,
+              "In battle, holding the threat key lights every tile an enemy could attack on its next turn");
+  REX_SETTING(std::string, threat_key, "T", "The key to hold for the enemies' threat range (a key name, e.g. T)");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

@@ -26,6 +26,10 @@
 // turns while RT (input slot 9) is held. The first reads RT as held while the player's move state
 // updates; the second sets it after the input's update (820C7428) on the AI's turns.
 //
+// sf3.threat_range: on the player's turn, holding sf3.threat_key (T) lights every tile an enemy could
+// attack next turn: each enemy's reach on a private grid plus its normal attack range, one layer of
+// the tile highlight.
+//
 // sf3.damage_forecast: while the attack wheel is up on an enemy, a panel under the game's target panel
 // (whose pair of units is at 825E2020) gives the damage of a light, middle and heavy attack (the game's panel gives
 // their chances), from the native rules without rolling anything (sf3::rules::ForecastAttack).
@@ -53,6 +57,7 @@
 #include <vector>
 
 #include <rex/hid/input_system.h>
+#include <rex/input_keys.h>
 #include <rex/logging/log_category.h>
 #include <rex/ui/ui_system.h>
 #include <rex/ppc/hook.h>
@@ -73,6 +78,9 @@ SF3_GUEST(sub_820F9BE0)  // MoveGrid_MarkEnemies
 SF3_GUEST(sub_820F9F28)  // MoveGrid_SetupRange
 SF3_GUEST(sub_8211CCC8)  // BattleUnit_IsAlly
 SF3_GUEST(sub_8211CD10)  // BattleUnit_IsEnemy(unit, other)
+SF3_GUEST(sub_8211F460)  // BattleUnit_AttackRange(unit): two bytes, the nearest and farthest
+SF3_GUEST(sub_821DD698)  // the engine's malloc
+SF3_GUEST(sub_821E88B8)  // and free
 SF3_GUEST(sub_821208E8)  // UnitArray_ActiveAt(units, x, y)
 SF3_GUEST(sub_8217BFF0)  // TileHighlight_Add(highlight, count, 0, colour, tiles): the layer
 SF3_GUEST(sub_8217C2E8)  // TileHighlight_Remove(highlight, layer)
@@ -90,8 +98,6 @@ SF3_HOOKED(sub_82102010)  // BSCursor_Update
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
 SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 SF3_HOOKED(sub_820C7428)  // Input_Update(input, dt in f1, ...): each button's state
-SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
-SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 #undef SF3_HOOKED
 
 namespace {
@@ -383,7 +389,7 @@ constexpr size_t kPathMax = 64;                                        // tiles 
 
 // A layer of the battle's tile highlight this added.
 struct Layer {
-  uint32_t addr = 0, colour = 0, count = 0;
+  uint32_t addr = 0, colour = 0, count = 0, highlight = 0;
 };
 
 struct Hover {
@@ -401,7 +407,7 @@ Hover g_hover;
 // Is the layer still the one this added: in use, as many tiles, this colour (the battle may have
 // ended and its highlight been freed or rebuilt).
 bool LayerValid(const u8* base, const Layer& layer) {
-  const uint32_t h = g_hover.highlight, l = layer.addr;
+  const uint32_t h = layer.highlight, l = layer.addr;
   if (h == 0 || l == 0 || Battle(base) == 0 || Load32(base, Battle(base) + 0x20) != h) return false;
   if (l < h + 16 || l >= h + 16 + 5 * 32 || (l - h - 16) % 32 != 0) return false;
   return Load32(base, l) == 1 && Load32(base, l + 12) == layer.colour && Load32(base, l + 20) == layer.count;
@@ -410,7 +416,7 @@ bool LayerValid(const u8* base, const Layer& layer) {
 void RemoveLayer(PPCContext& ctx, u8* base, Layer& layer) {
   if (layer.addr != 0 && LayerValid(base, layer)) {
     Frame frame(ctx, base, 64);
-    Call(sub_8217C2E8, ctx, base, g_hover.highlight, layer.addr);
+    Call(sub_8217C2E8, ctx, base, layer.highlight, layer.addr);
   }
   layer = {};
 }
@@ -422,9 +428,10 @@ void HideHover(PPCContext& ctx, u8* base) {
 }
 
 // Adds a layer of these tiles; an empty layer if the highlight is full (five layers, 512 tiles).
-Layer AddLayer(PPCContext& ctx, u8* base, uint32_t highlight, const std::vector<Tile>& tiles, uint32_t colour) {
-  if (tiles.empty() || tiles.size() > kPathMax) return {};
-  Frame frame(ctx, base, 64 + 2 * kPathMax);
+Layer AddLayer(PPCContext& ctx, u8* base, uint32_t highlight, const std::vector<Tile>& tiles, uint32_t colour,
+               size_t max = kPathMax) {
+  if (tiles.empty() || tiles.size() > max) return {};
+  Frame frame(ctx, base, uint32_t(64 + 2 * ((max + 7) & ~size_t(7))));
   const uint32_t buf = frame.At(48);
   for (size_t i = 0; i < tiles.size(); ++i) {
     Store8(base, buf + uint32_t(2 * i), uint8_t(tiles[i].row));
@@ -432,7 +439,7 @@ Layer AddLayer(PPCContext& ctx, u8* base, uint32_t highlight, const std::vector<
   }
   const uint32_t addr = uint32_t(Call(sub_8217BFF0, ctx, base, highlight, uint32_t(tiles.size()), 0, colour, buf));
   if (addr == 0) return {};
-  return {addr, colour, uint32_t(tiles.size())};
+  return {addr, colour, uint32_t(tiles.size()), highlight};
 }
 
 // Shows the tile under the pointer and the way there, or nothing. Called each frame by the move
@@ -477,6 +484,107 @@ void UpdateHover(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
   }
   g_hover.target = AddLayer(ctx, base, highlight, {tile}, walk ? kHoverWalk : kHoverNo);
   if (!g_hover.Shown()) g_hover.highlight = 0;
+}
+
+// ------------------------------------------------------------------------------------------------
+// The enemies' threat range
+// ------------------------------------------------------------------------------------------------
+
+constexpr uint32_t kThreat = 0x90FF3018u;  // ARGB
+constexpr size_t kThreatMax = 400;         // tiles; the highlight holds 512 in all
+
+struct Threat {
+  Layer layer;
+  bool seen = false;  // the cursor or move state ran since the last highlight update
+  int missed = 0;
+};
+Threat g_threat;
+
+bool ThreatKeyDown() {
+  if (g_input == nullptr || (g_ui != nullptr && g_ui->IsAnyOverlayVisible())) return false;
+  static std::string text;
+  static rex::VirtualKey key = rex::VirtualKey::kNone;
+  const std::string now = Sf3Config().threat_key.Get();
+  if (now != text) {
+    text = now;
+    key = rex::ParseVirtualKey(text);
+  }
+  return key != rex::VirtualKey::kNone && g_input->IsKeyDown(key);
+}
+
+// Every tile an enemy of the unit could attack on its next turn: the tiles each one can reach (its
+// own move setup, MoveGrid_MarkEnemies and MoveGrid_SetupRange, on a grid of this function's) and,
+// around them, its normal attack's range. Skills that reach farther are not counted.
+std::vector<Tile> ThreatTiles(PPCContext& ctx, u8* base, uint32_t unit) {
+  const uint32_t battle = Battle(base), live = Grid(base), map = Terrain(base), units = Load32(base, battle + 0x58);
+  if (live == 0 || map == 0 || units == 0) return {};
+  const int32_t rows = LoadS32(base, live + 4), cols = LoadS32(base, live + 8);
+  if (rows <= 0 || cols <= 0 || rows > 128 || cols > 128) return {};
+  const uint32_t cells = uint32_t(rows * cols);
+  const uint32_t raw = uint32_t(Call(sub_821DD698, ctx, base, 0x200 + cells * 12 + 0x100));
+  if (raw == 0) return {};
+  const uint32_t grid = (raw + 0xFF) & ~0xFFu;
+  std::memcpy(base + grid, base + live, 0x1D0);
+  Store32(base, grid + 0xC, grid + 0x200);
+  Store32(base, grid + 0x10, grid + 0x200 + cells * 8);
+  std::vector<uint8_t> marked(cells, 0);
+  int enemies = 0;
+  const uint32_t first = Load32(base, units + 0xC), last = first + Load32(base, units + 8) * 0x310;
+  for (uint32_t enemy = first; enemy < last; enemy += 0x310) {
+    if (Load32(base, enemy + 0x30) != 0 || enemy == unit) continue;
+    if (Call(sub_8211CD10, ctx, base, unit, enemy) == 0) continue;
+    ++enemies;
+    Call(sub_820F9BE0, ctx, base, grid, enemy, enemy + 0x10);
+    Call(sub_820F9F28, ctx, base, grid, enemy, enemy + 0x10, 0, 1);
+    const uint32_t range = uint32_t(Call(sub_8211F460, ctx, base, enemy));
+    const int32_t a = Load8(base, range), b = Load8(base, range + 1);
+    const int32_t near = std::max(std::min(a, b), 1), far = std::min(std::max(a, b), 16);
+    for (int32_t r = LoadS8(base, grid + 0x15); r <= LoadS8(base, grid + 0x17); ++r) {
+      for (int32_t c = LoadS8(base, grid + 0x14); c <= LoadS8(base, grid + 0x16); ++c) {
+        const uint32_t cell = Cell8(base, grid, {r, c});
+        if (cell == 0 || !(Load8(base, cell + 3) & 0x80)) continue;
+        for (int32_t dr = -far; dr <= far; ++dr) {
+          for (int32_t dc = -far; dc <= far; ++dc) {
+            const int32_t d = std::abs(dr) + std::abs(dc), tr = r + dr, tc = c + dc;
+            if (d < near || d > far || tr < 0 || tc < 0 || tr >= rows || tc >= cols) continue;
+            marked[size_t(tr * cols + tc)] = 1;
+          }
+        }
+      }
+    }
+  }
+  Call(sub_821E88B8, ctx, base, raw);
+  std::vector<Tile> tiles;
+  for (int32_t r = 0; r < rows; ++r) {
+    for (int32_t c = 0; c < cols; ++c) {
+      if (!marked[size_t(r * cols + c)]) continue;
+      const uint32_t tile = TerrainTile(base, map, {r, c});
+      if (tile != 0 && (Load8(base, tile) & 0x80)) tiles.push_back({r, c});
+    }
+  }
+  REXLOG_INFO("[sf3 battleqol] threat range: {} enemies, {} tiles", enemies, tiles.size());
+  if (tiles.size() > kThreatMax) tiles.resize(kThreatMax);
+  return tiles;
+}
+
+void HideThreat(PPCContext& ctx, u8* base) { RemoveLayer(ctx, base, g_threat.layer); }
+
+// Each frame of the player's cursor or move state: the threat range while the key is held.
+void UpdateThreat(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
+  g_threat.seen = true;
+  if (!allowed || unit == 0 || !Sf3Config().threat_range.Get() || !ThreatKeyDown()) {
+    HideThreat(ctx, base);
+    return;
+  }
+  if (g_threat.layer.addr != 0) {
+    if (LayerValid(base, g_threat.layer)) return;
+    g_threat.layer = {};
+  }
+  const uint32_t highlight = Load32(base, Battle(base) + 0x20);
+  if (highlight == 0) return;
+  const std::vector<Tile> tiles = ThreatTiles(ctx, base, unit);
+  g_threat.layer = AddLayer(ctx, base, highlight, tiles, kThreat, kThreatMax);
+  if (g_threat.layer.addr == 0) g_threat.layer.highlight = 0;
 }
 
 // The grid for the player's unit again, from where its move started, as the move state sets it up
@@ -591,6 +699,7 @@ REX_HOOK_RAW(sub_821052B8) {
   t_move_state = 0;
   if (slot != 0) Store32(base, slot, was);
   UpdateHover(ctx, base, unit, unit == g_unit && state == g_move_state);
+  UpdateThreat(ctx, base, unit, unit == g_unit && state == g_move_state);
 }
 
 // The walk, from the player's move state: (agent, dt in f1, direction in world space).
@@ -665,6 +774,7 @@ REX_HOOK_RAW(sub_82102010) {
                     Load32(base, ui + 0x1FCC) == 0;  // no window over the cursor
   // Over a unit the cursor shows that unit's range on the shared grid: no hover then.
   UpdateHover(ctx, base, unit, ours && Load32(base, state + 0x44) == 0);
+  UpdateThreat(ctx, base, unit, ours);
   if ((!by_a && !by_click) || !ours) return;
   Frame frame(ctx, base, 128);
   Tile target;
@@ -697,6 +807,17 @@ REX_HOOK_RAW(sub_8217C350) {
       const double dt = ctx.f1.f64;
       const uint32_t highlight = ctx.r3.u32;
       HideHover(ctx, base);
+      ctx.r3.u32 = highlight;
+      ctx.f1.f64 = dt;
+    }
+  }
+  if (g_threat.layer.addr != 0 && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
+    g_threat.missed = g_threat.seen ? 0 : g_threat.missed + 1;
+    g_threat.seen = false;
+    if (g_threat.missed >= 2) {
+      const double dt = ctx.f1.f64;
+      const uint32_t highlight = ctx.r3.u32;
+      HideThreat(ctx, base);
       ctx.r3.u32 = highlight;
       ctx.f1.f64 = dt;
     }
