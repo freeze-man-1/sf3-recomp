@@ -1653,3 +1653,53 @@ sf3_native_d3d.cpp; needs the native renderer) moves parts of Direct3D off them.
   test flag: SF3_ACHIEVEMENT_TEST=<id>[,<id>...]@<seconds> awards ids after that many seconds
   through the same UnlockAchievement(id, kShow) as the XGI message. SF3_MENU_TEST=achievements
   opens the list from the menu at start.
+## Where the game is, from memory (2026-12-21)
+
+For test scripts: `Game.scene()` in tools/battle_driver.py reads it in two requests (about 40 ms),
+`Game.wait_for(name)` waits for it, and tools/nav_to_battle.py drives boot to the first POW Rescue
+battle with it (3 of 3 cold starts reached the move wheel, 77-81 s; screenshots and fixed sleeps
+no longer decide anything).
+- The scenes are a tree of state nodes. StateNode_Update (821752D0) first applies a pending child
+  (821751F0: the current one at +0x10 gets Exit, vtable +0xC; the one at +0x14 becomes current and
+  gets Enter, +8), then runs the current child's update (vtable +0x10). Each node class has one
+  instance, kept in a global from 825E1FC0 to 825E2350, so the global ("slot") names the class.
+  Node vtables: [0] destructor, [2] Enter, [3] Exit, [4] Update, [5] Draw.
+- [825E2340] (vtable 82006728, main.cpp) is the app's flow: +4 the running stage, +0x10 its number
+  (3 logo and the opening movies, 4 title, 2 world map, 5 party select, 1 battle). The stage's own
+  vtable says when it has been made (LogoStage 82005974, TitleStage 82005A58, WorldMapStage
+  82004E78, MarshalingStage 82005B60, BattleStage 82002044); until then scene() says `loading`.
+- Roots per stage, followed through +0x10: title [825E21A4] (TSTitle; child [825E21A0] TSMainMenu,
+  then [825E2210] SLCheckDevice, [825E2200] LoadFileList); world map [825E2194] (WSWorldMapFlow;
+  children [825E2168] the HQ menu WSMenu, [825E216C] the mission list WSMission, [825E2204]
+  MissionDetail, [825E2164] the map, [825E2174..2188] events); party select [825E21B8] (MSTopMenu,
+  child [825E21B0] MSOrganize, the party list); battle [825E2074] (BSBattleFlow).
+- A node's +0x10 is not cleared when it goes back to its own screen: TSMainMenu runs the device
+  check as its child as soon as it opens, and MSTopMenu keeps its last child. Their phase says which
+  is up: TSTitle +0x48 (1 Press START, 2 the menu), TSMainMenu +0x5C (1 the menu, 2 a child),
+  WSMenu and MSTopMenu +0x3C (1 the menu, 3 a child). Cursors: TSMainMenu +0x40 (0 New Game, 1 Continue, 2 Option), WSMenu and MSTopMenu +0x30
+  (count at +0x34).
+- Dialogue and popups do not show in the tree; the input focus does: [[825E16E0]+0x120] is the
+  dialogue manager [825E17D0] (vtable 82001844) during a dialogue scene, a message box (vtable
+  82001A08) during a popup (Load?, Accept the mission?, Ready?, "... has joined the party."), else
+  something else or 0. A message box's choices are UTF-16 strings of 0x10 bytes from +0x444 (index
+  0 is drawn on the right: No, Back), +0x464 their count, +0x468 the selected one.
+- Battle: under [825E2074] the player's turn is [825E20B0]; its child [825E201C] is the move wheel
+  (whose child [825E2020] is the movement grid), [825E20C8] the free cursor, [825E20B4] the action
+  wheel (an attack wheel when Light/Med/Hard is offered). An AI unit's turn is [825E2054] (children
+  2058, 2060, 206C, 2070). Between units [825E2094]. Before the first turn [825E208C], with
+  [825E20BC] the victory and defeat conditions (A), [825E20C4] the map overview (B starts the battle),
+  [825E20C0]. [825E20B8] is entered from both wheels for wheel command 0x14 (from the code; taken
+  to be the target picker, not seen yet); Special (0x15) goes to [825E1FD0]. The result: the battle
+  event script (MapEvents_Run 8212B208) makes the flow's pending node [825E2090] or [825E1FD4] in two
+  neighbouring commands; a lost battle went through 1FD4 (a Yes/No popup, then the title), so 2090 is
+  taken to be the victory (not seen yet). A unit's level-up screen mid-battle is not a node: the
+  action wheel stays current with its +0x10 at 0xA (1 normally; seen once), and BSLevelUp [825E20A8]
+  keeps its phase (2 up, 3 after) when it closes. The command wheel at
+  [[825E1FC4]+84]+1A74 keeps its last labels after it closes, so use the tree, not the labels, to
+  tell which wheel is up.
+- The state folder serves one request at a time: two scripts on one folder overwrote each other's
+  `req` (an answer never came). Game.peek now waits for an earlier request to be taken and asks
+  twice, which makes a watcher and battle_driver.py on one folder workable, not safe; give each
+  game one client where it matters.
+- Labels: the node classes' functions (Update confirmed where the node was seen running) and the
+  globals (g_*, data rows) are in labels/retail_labels.tsv.

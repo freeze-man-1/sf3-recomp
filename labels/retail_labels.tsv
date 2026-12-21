@@ -379,34 +379,76 @@ address	name	status	evidence	source
 820F9BE0	MoveGrid_MarkEnemies	probable	Clears both grids, marks every unit not allied with the mover as taken (0x20), then adds zone-of-control cost to the free, level, walkable tiles next to each enemy: 2 for a slow melee enemy (base move 4 or less, range 1), else 1, one less when down; a second enemy adds 1 more	claude
 820F9F28	MoveGrid_SetupRange	probable	(grid, unit, tile, far, r7): marks tiles in range (Manhattan distance up to the move, free, walkable), spreads costs (820F8BB8) through every non-enemy tile, then marks every other unit's tile taken (0x20, allies too) and spreads the reachable flag (820F8F08) from the start through free tiles only	claude
 820FA400	MoveGrid_SetupDistance	probable	The AI's distance search over the stage (820F9268, or 820F9538 for a boss)	claude
+820FC3B0	BSAITurn_Enter	probable	BSAITurn vtable 8200310C [2]; an AI unit's turn; instance at [825E2054]	claude
+820FC9B0	BSAIMove_Destructor	probable	BSAIMove vtable 82003020 [0]; an AI unit moving; instance at [825E2060]	claude
+820FCFF8	BSBattleFlow_Draw	probable	BSBattleFlow vtable 820031B4 [5]; the battle flow, root of the battle states; instance at [825E2074]	claude
 820FD060	EmptyFunction	confirmed	Single blr	claude
 820FD900	BSVictory_Destroy	probable	Frees the victory node at [825E2090]	claude
+820FD9F0	BSBattleFlow_Destructor	probable	BSBattleFlow vtable 820031B4 [0]; the battle flow, root of the battle states; instance at [825E2074]	claude
+820FDA40	BSBattleFlow_Update	confirmed	BSBattleFlow vtable 820031B4 [4]; the battle flow, root of the battle states; instance at [825E2074]; seen running at that screen (tools/battle_driver.py Scene)	claude
 820FE1E8	BSVictory_Create	probable	Creates the victory node at [825E2090] if missing	claude
+820FE3E0	BSNextUnit_Enter	probable	BSNextUnit vtable 820032D8 [2]; between two units' turns; instance at [825E2094]	claude
+820FE648	BSNextUnit_Update	confirmed	BSNextUnit vtable 820032D8 [4]; between two units' turns; instance at [825E2094]; seen running at that screen (tools/battle_driver.py Scene)	claude
 820FEAD0	BSPickup_Update	probable	The pickup after a move (state +10 step): the acting unit ([[battle+C]+8E4]) on a map object whose orb is out (+78 bit 31): its three items (+110) go to the get-item queue (ItemGet_Add) for side 1 or to the unit (BattleUnit_PushRecent) for side 2, the orb goes (MapObject_SetOrb 0), pickup pose 5; then ItemGet_Update until the message closes	claude
 820FF750	EmptyFunction	confirmed	Single blr	claude
+820FF8D0	BSLevelUp_Destructor	probable	BSLevelUp vtable 82003408 [0]; the level-up points screen; instance at [825E20A8]	claude
+820FFC58	BSPause_Update	probable	BSPause vtable 82003444 [4]; the pause menu; instance at [825E20AC]	claude
+821001D0	BSPause_Destructor	probable	BSPause vtable 82003444 [0]; the pause menu; instance at [825E20AC]	claude
+82100228	BSPause_Draw	probable	BSPause vtable 82003444 [5]; the pause menu; instance at [825E20AC]	claude
+82100380	BSPlayerPhase_Enter	probable	BSPlayerPhase vtable 82003550 [2]; a player unit's turn (move wheel, free cursor, action wheel); instance at [825E20B0]	claude
+821003E0	BSPlayerPhase_Exit	probable	BSPlayerPhase vtable 82003550 [3]; a player unit's turn (move wheel, free cursor, action wheel); instance at [825E20B0]	claude
+821007A8	BSMoveWheel_Destructor	probable	BSMoveWheel vtable 820034F0 [0]; the move wheel (Confirm, Cursor, Special); instance at [825E201C]	claude
+82100B28	BSPreCursor_Enter	probable	BSPreCursor vtable 82003608 [2]; the openers before the first turn; instance at [825E208C]	claude
+82100B40	BSPreCursor_Exit	probable	BSPreCursor vtable 82003608 [3]; the openers before the first turn; instance at [825E208C]	claude
+82100F00	BSOverview_Enter	probable	BSOverview vtable 82003620 [2]; the map overview before the first turn (B starts the battle; X action order, Y status); instance at [825E20C4]	claude
+82100F78	BSOverview_Exit	probable	BSOverview vtable 82003620 [3]; the map overview before the first turn (B starts the battle; X action order, Y status); instance at [825E20C4]	claude
+82101030	BSOverview_Destructor	probable	BSOverview vtable 82003620 [0]; the map overview before the first turn (B starts the battle; X action order, Y status); instance at [825E20C4]	claude
+821010C0	BSVictory_Enter	probable	vtable 8200327C [2], the node at [825E2090] (see g_BSVictory)	claude
+821010D0	BSVictory_Exit	probable	vtable 8200327C [3], the node at [825E2090]	claude
+821010F0	BSVictory_Update	probable	vtable 8200327C [4], the node at [825E2090]	claude
+821017C0	BSCursor_Destructor	probable	BSCursor vtable 82003660 [0]; the free cursor (B on the move wheel); instance at [825E20C8]	claude
 82101818	MoveRange_Show	probable	Collects the reachable cells (0x80) within 14 tiles of a unit, at most 500, and highlights them in the side's colour (8217BFF0)	claude
 82101A20	BSCursor_SetHovered	probable	(state, unit or 0): shows the unit's range with MoveRange_Show (on the shared grid) and its panel	claude
 82101B30	BSCursor_Setup	probable	(state, position, return state): the cursor's object [battle+2C] at +18, position +20, return state +40	claude
-82101B98	BSCursor_Enter	probable	Enters the free cursor: the cursor panel, camera target saved at +30	claude
-82101C40	BSCursor_Exit	probable	Leaves the free cursor: camera target back, no hovered unit	claude
+82101B98	BSCursor_Enter	probable	Enters the free cursor: the cursor panel, camera target saved at +30; BSCursor vtable 82003660 [2]; the free cursor (B on the move wheel); instance at [825E20C8]	claude
+82101C40	BSCursor_Exit	probable	Leaves the free cursor: camera target back, no hovered unit; BSCursor vtable 82003660 [3]; the free cursor (B on the move wheel); instance at [825E20C8]	claude
 82101DD0	BSCursor_Move	probable	The free cursor's movement, just before BSCursor_Update: the stick moves it, RT (slot 9) held multiplies the speed by 1.5 (82001650), and a new press of RT calls 82101CC0(state, 1)	claude
-82102010	BSCursor_Update	probable	The free cursor (vtable 82003660): B back to the state at +40 (via +14 = 2), Y status of the unit under it, X the action order; A unused	claude
+82102010	BSCursor_Update	confirmed	The free cursor (vtable 82003660): B back to the state at +40 (via +14 = 2), Y status of the unit under it, X the action order; A unused; BSCursor vtable 82003660 [4]; the free cursor (B on the move wheel); instance at [825E20C8]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82102278	BSTargetPicker_Setup	probable	Called on [825E20B8] with the calling wheel node just before the move wheel (821052B8) or action wheel (82104548) switches to it, for wheel command 0x14	claude
+82102280	BSTargetPicker_Enter	probable	BSTargetPicker vtable 82003520 [2]; entered from the move and action wheels for wheel command 0x14; instance at [825E20B8]	claude
+821022E0	BSTargetPicker_Exit	probable	BSTargetPicker vtable 82003520 [3]; entered from the move and action wheels for wheel command 0x14; instance at [825E20B8]	claude
+82102300	BSTargetPicker_Update	probable	BSTargetPicker vtable 82003520 [4]; entered from the move and action wheels for wheel command 0x14; instance at [825E20B8]	claude
+82102520	BSActionWheel_Exit	probable	BSActionWheel vtable 82003508 [3]; the action wheel after moving (attacks, End, Alert); instance at [825E20B4]	claude
+82102CA8	BSActionWheel_Enter	probable	BSActionWheel vtable 82003508 [2]; the action wheel after moving (attacks, End, Alert); instance at [825E20B4]	claude
+82104548	BSActionWheel_Update	confirmed	BSActionWheel vtable 82003508 [4]; the action wheel after moving (attacks, End, Alert); instance at [825E20B4]; seen running at that screen (tools/battle_driver.py Scene)	claude
 82104CA0	BSMove_AtStart	probable	Whether two positions are the same (start and now): Back is offered only once the unit moved	claude
+82104E30	BSMoveWheel_Exit	probable	BSMoveWheel vtable 820034F0 [3]; the move wheel (Confirm, Cursor, Special); instance at [825E201C]	claude
 82104EB0	BSMove_SetWheel	probable	Sets the move slots (0 Confirm 13, 1 Cursor 19, 2 Back 17 once moved, 3 Special 20, 4 BF 21, 7 24) and the wheel's buttons from them	claude
 82105200	BSMove_Start	probable	Shared by the player's and the AI's walk enter: AgentMove_Start(agent [825E2028], unit +10, start +20), speed, camera, BSMove_SetWheel	claude
-821052B8	BSMove_Update	probable	The player's move state each frame: stick or d-pad to a direction for AgentMove_Update, button 9 held for a faster walk; when still, a pressed button picks a command wheel slot (MoveSlots_Get): 13 Confirm, 17 Back, 19 Cursor, 20, 21, 24	claude
-82105760	BSMove_Enter	probable	The player's move state (vtable 820034F0): BSMove_Start, then clears two UI words; runs again when the free cursor returns to it	claude
+821052B8	BSMove_Update	confirmed	The player's move state each frame: stick or d-pad to a direction for AgentMove_Update, button 9 held for a faster walk; when still, a pressed button picks a command wheel slot (MoveSlots_Get): 13 Confirm, 17 Back, 19 Cursor, 20, 21, 24; also BSMoveWheel_Update: BSMoveWheel vtable 820034F0 [4]; the move wheel (Confirm, Cursor, Special); instance at [825E201C]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82105760	BSMove_Enter	probable	The player's move state (vtable 820034F0): BSMove_Start, then clears two UI words; runs again when the free cursor returns to it; also BSMoveWheel_Enter: BSMoveWheel vtable 820034F0 [2]; the move wheel (Confirm, Cursor, Special); instance at [825E201C]	claude
+82105798	BSSpecial_Setup	probable	Called on [825E1FD0] with the move wheel before it switches there, for wheel command 0x15 (the LB slot's command when it reads Special)	claude
 82105820	EmptyFunction	confirmed	Single blr	claude
+82106430	BSImpulse_Setup	probable	Called on [825E20CC] (vtable 82003898, BSImpulse.cpp) with the unit before the move wheel switches to it, for wheel command 0x18	claude
 82106DD8	BattleFlow_NextState	probable	The next state of the 821078F8 flow from its current one (+30) and the phase at +1DC	claude
 82107638	BattleFlow_RunTurn	probable	Runs the current unit state (821752D0) with dt, then asks BattleFlow_NextState when it ends	claude
 821078F8	BattleFlow_Update	probable	(flow, dt in f1) a 14-state flow; states 5 and 8 run the turn with dt x 3, 6, 7 and 9 with dt. Never ran in POW Rescue (a hook on it did not fire)	claude
 821099A8	BSTarget_Update	probable	(state, dt in f1) the attack target picker: B and RB (slots 1, 7) take one branch, A on an enemy at the cursor (UnitArray_ActiveAt, BattleUnit_IsEnemy) confirms, a new press of RT or LT (slots 9, 8) calls 820F7B98 with the direction (RT or not); state +10 the attacker, battle +60 the cursor's tile	claude
+82109EC8	BSAIAct_Enter	probable	BSAIAct vtable 8200307C [2]; an AI unit acting; instance at [825E2058]	claude
+8210A020	BSAIAct_Update	confirmed	BSAIAct vtable 8200307C [4]; an AI unit acting; instance at [825E2058]; seen running at that screen (tools/battle_driver.py Scene)	claude
+8210A300	BSAITarget_Exit	probable	BSAITarget vtable 820030AC [3]; an AI unit's target and forecast; instance at [825E206C]	claude
 8210A318	EmptyFunction	confirmed	Single blr	claude
 8210A320	AiMove_Set	confirmed	Native version gives the same results as the original	claude
+8210A348	BSAITarget_Enter	probable	BSAITarget vtable 820030AC [2]; an AI unit's target and forecast; instance at [825E206C]	claude
+8210A528	BSAITarget_Update	confirmed	BSAITarget vtable 820030AC [4]; an AI unit's target and forecast; instance at [825E206C]; seen running at that screen (tools/battle_driver.py Scene)	claude
 8210A750	Vec_SameXZ	confirmed	Native version gives the same results as the original	claude
-8210A7D8	AiMove_Enter	probable	The AI's walk state (vtable 82003020): BSMove_Start	claude
-8210A848	AiMove_WalkPath	probable	The AI's walk along the grid's path: direction from this path step to the previous one's world position (820F2530) into AgentMove_Update	claude
+8210A7D8	AiMove_Enter	probable	The AI's walk state (vtable 82003020): BSMove_Start; also BSAIMove_Enter: BSAIMove vtable 82003020 [2]; an AI unit moving; instance at [825E2060]	claude
+8210A810	BSAIMove_Exit	probable	BSAIMove vtable 82003020 [3]; an AI unit moving; instance at [825E2060]	claude
+8210A848	AiMove_WalkPath	confirmed	The AI's walk along the grid's path: direction from this path step to the previous one's world position (820F2530) into AgentMove_Update; also BSAIMove_Update: BSAIMove vtable 82003020 [4]; an AI unit moving; instance at [825E2060]; seen running at that screen (tools/battle_driver.py Scene)	claude
 8210AA28	AiMove_SetActive	confirmed	Native version gives the same results as the original	claude
+8210AA58	BSAIWait_Update	confirmed	BSAIWait vtable 820030F4 [4]; an AI unit waiting; instance at [825E2070]; seen running at that screen (tools/battle_driver.py Scene)	claude
+8210AC90	BSAIWait_Draw	probable	BSAIWait vtable 820030F4 [5]; an AI unit waiting; instance at [825E2070]	claude
+8210AEF8	BSAIWait_Enter	probable	BSAIWait vtable 820030F4 [2]; an AI unit waiting; instance at [825E2070]	claude
 8210AF00	AiStep_Set	confirmed	Native version gives the same results as the original	claude
 8210AFC8	AiAction_MoveCode	confirmed	Native version gives the same results as the original	claude
 8210B050	AiAction_AttackCode	confirmed	Native version gives the same results as the original	claude
@@ -426,6 +468,11 @@ address	name	status	evidence	source
 8210C0C0	AiPlan_DistanceSum	confirmed	Native version gives the same results as the original	claude
 8210C5D0	AiPlan_Actions	probable	The AI's attack planning: AttackRange_Tiles for its attack, Ex1 and Ex2 ranges (Ex1 behind a gauge check, Ex2 behind an air flag at range +4), targets and results (Rules_ActionResult)	claude
 821116B8	AiPlan_Moves	probable	The AI's move planning: sets the grid up for its units (MoveGrid_MarkEnemies, MoveGrid_SetupRange far)	claude
+82111EF8	BSBattleStart_Enter	probable	BSBattleStart vtable 820035F0 [2]; the start of the first turn; instance at [825E20C0]	claude
+82111F58	BSBattleStart_Update	confirmed	BSBattleStart vtable 820035F0 [4]; the start of the first turn; instance at [825E20C0]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82112180	BSConditions_Exit	probable	BSConditions vtable 820035D8 [3]; the victory and defeat conditions; instance at [825E20BC]	claude
+821121A0	BSConditions_Enter	probable	BSConditions vtable 820035D8 [2]; the victory and defeat conditions; instance at [825E20BC]	claude
+821123B8	BSConditions_Update	confirmed	BSConditions vtable 820035D8 [4]; the victory and defeat conditions; instance at [825E20BC]; seen running at that screen (tools/battle_driver.py Scene)	claude
 82112CA0	AttackRange_AddTile	probable	Adds a tile to the attack search's list (+20, count +18) and to the direction's list (+24/+28 by +38), counted at +3C+4*direction	claude
 82113078	AttackRange_RangedTiles	probable	AttackRange_Tiles for RANGED ranges	claude
 82113180	AttackRange_CrossStep	probable	One tile of a cross arm (search, row, column, far, first): checks the tile and its height against +2C/+34, adds it with AttackRange_AddTile; nonzero when the arm stops	claude
@@ -705,23 +752,86 @@ address	name	status	evidence	source
 82131060	Missions_StoreToProgress	probable	Writes the mission list ([GlobalManager+BC], 140-byte records) to block +27C as {u32 id, u8, 0, 0, u8} and the count to +277	claude
 82131A30	Missions_LoadFromProgress	probable	After a load: reads the mission entries at block +27C (count +277) and the jobs list at +8BC (count +278) back	claude
 82133B58	EmptyFunction	confirmed	Single blr	claude
+82134390	WorldMapStage_Update	probable	WorldMapStage vtable 82004E78 [2] (as TitleStage 82005A58); the world map stage; instance at [825E2128]	claude
+821349B8	WorldMapStage_Draw	probable	WorldMapStage vtable 82004E78 [4] (as TitleStage 82005A58); the world map stage; instance at [825E2128]	claude
+82134BF0	WorldMapStage_Destructor	probable	WorldMapStage vtable 82004E78 [0] (as TitleStage 82005A58); the world map stage; instance at [825E2128]	claude
 82134F44	EmptyFunction	confirmed	Single blr	claude
 8213738C	EmptyFunction	confirmed	Single blr	claude
 821378B4	EmptyFunction	confirmed	Single blr	claude
 82144310	Sf3_ReleaseAndFree	probable	Virtual dtor(0) + global allocator free (100 callers)	gemini
+821548B8	WSMainMap_Enter	probable	WSMainMap vtable 820056A0 [2]; the world map itself; instance at [825E2164]	claude
+821548D0	WSMainMap_Exit	probable	WSMainMap vtable 820056A0 [3]; the world map itself; instance at [825E2164]	claude
 8215491C	EmptyFunction	confirmed	Single blr	claude
+82154920	WSMainMap_Update	probable	WSMainMap vtable 820056A0 [4]; the world map itself; instance at [825E2164]	claude
+82155248	WSMainMap_Destructor	probable	WSMainMap vtable 820056A0 [0]; the world map itself; instance at [825E2164]	claude
+82155298	WSMainMap_Draw	probable	WSMainMap vtable 820056A0 [5]; the world map itself; instance at [825E2164]	claude
+821558D0	WSMenu_Enter	probable	WSMenu vtable 82005758 [2]; the HQ menu: Find Work, Mission, Eq. Room, Smithy, Converse, Data; instance at [825E2168]	claude
+82156790	WSMenu_Destructor	probable	WSMenu vtable 82005758 [0]; the HQ menu: Find Work, Mission, Eq. Room, Smithy, Converse, Data; instance at [825E2168]	claude
+821567E8	WSMenu_Update	confirmed	WSMenu vtable 82005758 [4]; the HQ menu: Find Work, Mission, Eq. Room, Smithy, Converse, Data; instance at [825E2168]; seen running at that screen (tools/battle_driver.py Scene)	claude
+821570E8	WSMenu_Draw	probable	WSMenu vtable 82005758 [5]; the HQ menu: Find Work, Mission, Eq. Room, Smithy, Converse, Data; instance at [825E2168]	claude
+82157270	WSMission_Update	confirmed	WSMission vtable 820057F8 [4]; the Captain's Room mission list; instance at [825E216C]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82157560	WSMission_Destructor	probable	WSMission vtable 820057F8 [0]; the Captain's Room mission list; instance at [825E216C]	claude
+821579B8	WSMission_Exit	probable	WSMission vtable 820057F8 [3]; the Captain's Room mission list; instance at [825E216C]	claude
+82158100	WSMission_Draw	probable	WSMission vtable 820057F8 [5]; the Captain's Room mission list; instance at [825E216C]	claude
+821582F0	WSPerformance3_Destructor	probable	WSPerformance3 vtable 82005878 [0]; a world map event (the mission briefing dialogue ran under it); instance at [825E217C]	claude
+821586F8	WSPerformance3_Enter	probable	WSPerformance3 vtable 82005878 [2]; a world map event (the mission briefing dialogue ran under it); instance at [825E217C]	claude
+82158748	WSPerformance3_Update	confirmed	WSPerformance3 vtable 82005878 [4]; a world map event (the mission briefing dialogue ran under it); instance at [825E217C]; seen running at that screen (tools/battle_driver.py Scene)	claude
 82158E20	EmptyFunction	confirmed	Single blr	claude
+82159010	WSWorldMapFlow_Destructor	probable	WSWorldMapFlow vtable 82005938 [0]; the world map flow (its child: the map, HQ menu, events); instance at [825E2194]	claude
 821591E0	LogoStage::dtor	probable	Destructor called by scalar deleting destructor 82159590 (82005974[0])	gemini
 82159590	LogoStage::scalar_deleting_destructor	probable	In vtable 82005974[0]; calls operator_delete/free (821E88B8/8220BF38)	gemini
+821598B8	TitleStage_Update	confirmed	TitleStage vtable 82005A58 [2]: updates managers, then the title flow [825E21A4] (vtable +0x10)	claude
+82159938	TitleStage_Draw	confirmed	TitleStage vtable 82005A58 [4]: draws the title flow [825E21A4] (vtable +0x14) and two managers	claude
+82159A40	TitleStage_VFunc5	probable	TitleStage vtable 82005A58 [5]	claude
+82159A80	TitleStage_VFunc1	probable	TitleStage vtable 82005A58 [1]	claude
+82159D70	TitleStage_Destructor	probable	TitleStage vtable 82005A58 [0]	claude
+8215A050	TSMainMenu_Destructor	probable	TSMainMenu vtable 82005A98 [0] (the title's New Game / Continue / Option menu)	claude
+8215A0A8	TSMainMenu_VFunc1	probable	TSMainMenu vtable 82005A98 [1]	claude
+8215A0E8	TSMainMenu_Update	confirmed	TSMainMenu vtable 82005A98 [4]: phases at +0x5C (current) / +0x60 (next); cursor at +0x40 (0 New Game, 1 Continue, 2 Option)	claude
+8215A500	TSMainMenu_Draw	probable	TSMainMenu vtable 82005A98 [5]	claude
 8215A520	EmptyFunction	confirmed	Single blr	claude
+8215A528	TSMainMenu_Reset	probable	Called on [825E21A0] before the title flow switches to it: phase +0x60 = 1, checks for saves (Continue)	claude
+8215A728	TSTitle_Update	confirmed	TSTitle (the title flow, [825E21A4], vtable 82005B10) [4]: phases at +0x48 / +0x4C; phase 2 runs its child (StateNode_Update); Start jumps to TSMainMenu	claude
+8215AE78	TSTitle_Destructor	probable	TSTitle vtable 82005B10 [0]	claude
+8215AED0	TSTitle_VFunc1	probable	TSTitle vtable 82005B10 [1]	claude
+8215AF10	TSTitle_Draw	probable	TSTitle vtable 82005B10 [5]	claude
 8215AF40	EmptyFunction	confirmed	Single blr	claude
+8215B030	MarshalingStage_Update	probable	MarshalingStage vtable 82005B60 [2] (as TitleStage 82005A58); the party select stage; instance at [825E21A8]	claude
+8215B150	MarshalingStage_Draw	probable	MarshalingStage vtable 82005B60 [4] (as TitleStage 82005A58); the party select stage; instance at [825E21A8]	claude
+8215B890	MarshalingStage_Destructor	probable	MarshalingStage vtable 82005B60 [0] (as TitleStage 82005A58); the party select stage; instance at [825E21A8]	claude
+8215BD08	MSOrganize_Enter	probable	MSOrganize vtable 82005BA0 [2]; the party list (Sortie members); instance at [825E21B0]	claude
+8215BD68	MSOrganize_Exit	probable	MSOrganize vtable 82005BA0 [3]; the party list (Sortie members); instance at [825E21B0]	claude
+8215C240	MSOrganize_Destructor	probable	MSOrganize vtable 82005BA0 [0]; the party list (Sortie members); instance at [825E21B0]	claude
+8215CD40	MSOrganize_Update	confirmed	MSOrganize vtable 82005BA0 [4]; the party list (Sortie members); instance at [825E21B0]; seen running at that screen (tools/battle_driver.py Scene)	claude
+8215D0E8	MSOrganize_Draw	probable	MSOrganize vtable 82005BA0 [5]; the party list (Sortie members); instance at [825E21B0]	claude
+8215D330	MSRetreat_Draw	probable	MSRetreat vtable 82005C24 [5]; Back Out from party select; instance at [825E21B4]	claude
+8215D528	MSRetreat_Destructor	probable	MSRetreat vtable 82005C24 [0]; Back Out from party select; instance at [825E21B4]	claude
+8215E618	MSTopMenu_Enter	probable	MSTopMenu vtable 82005CDC [2]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
+8215EDC0	MSTopMenu_Draw	probable	MSTopMenu vtable 82005CDC [5]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
+8215EF00	MSTopMenu_Destructor	probable	MSTopMenu vtable 82005CDC [0]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
+8215EF50	MSTopMenu_Update	confirmed	MSTopMenu vtable 82005CDC [4]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]; seen running at that screen (tools/battle_driver.py Scene)	claude
 82160160	EmptyFunction	confirmed	Single blr	claude
 82160168	CopyVec2_0x14_to_0x24	probable	Copies two floats from r3+0x14/+0x18 to r3+0x24/+0x28 (21 callers)	gemini
 821617CC	EmptyFunction	confirmed	Single blr	claude
+821619E0	LoadFileList_Update	probable	LoadFileList vtable 82005E78 [4] (the Load file select, [825E2200])	claude
+821629F0	LoadFileList_Destructor	probable	LoadFileList vtable 82005E78 [0]; the Load file select; instance at [825E2200]	claude
+82162A40	LoadFileList_Draw	probable	LoadFileList vtable 82005E78 [5]; the Load file select; instance at [825E2200]	claude
+82162BA8	MissionDetail_Enter	probable	MissionDetail vtable 82005F90 [2]; a mission's details and the accept prompt; instance at [825E2204]	claude
+82162BC8	MissionDetail_Update	confirmed	MissionDetail vtable 82005F90 [4]; a mission's details and the accept prompt; instance at [825E2204]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82163350	MissionDetail_Destructor	probable	MissionDetail vtable 82005F90 [0]; a mission's details and the accept prompt; instance at [825E2204]	claude
+821633A8	MissionDetail_Draw	probable	MissionDetail vtable 82005F90 [5]; a mission's details and the accept prompt; instance at [825E2204]	claude
 82163484	EmptyFunction	confirmed	Single blr	claude
+82163488	OptionMenu_Update	probable	OptionMenu vtable 82005FE4 [4]; the Option screen; instance at [825E2208]	claude
+82165348	OptionMenu_Destructor	probable	OptionMenu vtable 82005FE4 [0]; the Option screen; instance at [825E2208]	claude
+821653E0	OptionMenu_Draw	probable	OptionMenu vtable 82005FE4 [5]; the Option screen; instance at [825E2208]	claude
 82166704	EmptyFunction	confirmed	Single blr	claude
-82167280	Save_Update	confirmed	The save step: copies the 14232-byte progress block ([GlobalManager+C4]+4) to the stack, sets its play time (+C), and writes it as save:\savegame.txt of the chosen slot (Storage_WriteFile); savegame.txt is that block, padded to 14336 bytes with stack leftovers, no checksum	claude
+82167230	SaveFileList_Destructor	probable	SaveFileList vtable 8200638C [0]; the Save file select; instance at [825E220C]	claude
+82167280	Save_Update	confirmed	The save step: copies the 14232-byte progress block ([GlobalManager+C4]+4) to the stack, sets its play time (+C), and writes it as save:\savegame.txt of the chosen slot (Storage_WriteFile); savegame.txt is that block, padded to 14336 bytes with stack leftovers, no checksum; also SaveFileList_Update: SaveFileList vtable 8200638C [4]; the Save file select; instance at [825E220C]	claude
+821680E8	SaveFileList_Draw	probable	SaveFileList vtable 8200638C [5]; the Save file select; instance at [825E220C]	claude
 8216854C	EmptyFunction	confirmed	Single blr	claude
+82168550	SLCheckDevice_Update	probable	SLCheckDevice vtable 82006438 [4] ([825E2210]; storage device check before the file list); calls StateNode_Update	claude
+821689A0	SLCheckDevice_Destructor	probable	SLCheckDevice vtable 82006438 [0]; the storage device check before the load or save list; instance at [825E2210]	claude
+821689F8	SLCheckDevice_Draw	probable	SLCheckDevice vtable 82006438 [5]; the storage device check before the load or save list; instance at [825E2210]	claude
 82173420	EmptyFunction	confirmed	Single blr	claude
 82173E20	Camera_StickToWorld	probable	(stick xy, out): the stick turned into a world direction on the ground by the battle camera [825E2344]	claude
 82173FCC	EmptyFunction	confirmed	Single blr	claude
@@ -733,13 +843,19 @@ address	name	status	evidence	source
 82174808	Weights_Normalize	confirmed	Divides the positive floats by their sum	claude
 82174870	Array_AddUnique	confirmed	Appends a value unless present or full	claude
 82175198	State_SetNext	probable	(state, next): the state machine changes to next on its next update	claude
+821751F0	StateNode_ApplyPending	confirmed	If a state is pending at +0x14: Exit (vtable +0xC) of the current one at +0x10, the pending one becomes current, its Enter (vtable +8), pending cleared	claude
+82175260	StateNode_DrawChild	probable	Calls the current child's (+0x10) vtable +0x14; shared by every state node vtable	claude
 8217527C	EmptyFunction	confirmed	Single blr	claude
+82175280	StateNode_EnterChild	probable	Calls the current child's (+0x10) vtable +8 (Enter)	claude
 8217529C	EmptyFunction	confirmed	Single blr	claude
+821752A0	StateNode_ExitChild	probable	Calls the current child's (+0x10) vtable +0xC (Exit)	claude
 821752BC	EmptyFunction	confirmed	Single blr	claude
-821752C0	SetField14_ClearField10	probable	Stores r4 at r3+0x14 and 0 at r3+0x10 (20 callers)	gemini
-821752D0	StateMachine_Update	probable	(machine, dt in f1) calls the current state's update (vtable +10), e.g. BSMove_Update	claude
+821752C0	StateNode_JumpTo	confirmed	Sets the pending state (+0x14) to r4 and clears the current one (+0x10) without its Exit; read at runtime as the title flow's child changes	claude
+821752D0	StateMachine_Update	confirmed	(machine, dt in f1) calls the current state's update (vtable +10), e.g. BSMove_Update; also StateNode_Update: StateNode_ApplyPending, then the current child's (+0x10) update (vtable +0x10) with the frame time; the game's scene and menu tree are nodes like this	claude
 82176170	Random_Below	confirmed	Subtractive lagged random generator at 825E2360, modulo r3	claude
 821771C8	AGApp::scalar_deleting_destructor	probable	In vtable 820067FC[0]; calls operator_delete/free (821E88B8/8220BF38)	gemini
+82177870	AGApp_Frame	probable	AGApp vtable 820067FC [5]: per-frame update and draw of the managers and the app's current scene	claude
+821779F0	AGApp_Shutdown	probable	AGApp vtable 820067FC [2]: releases the global managers (825E2344, 825E2834, 825E2830 ...)	claude
 8217A478	EmptyFunction	confirmed	Single blr	claude
 8217BFF0	TileHighlight_Add	confirmed	(highlight, count, 0, ARGB colour, tiles as row/column byte pairs) adds a layer to the battle's tile highlight (battle +20: five 32-byte layers from +16, 512 tiles in all); returns the layer or 0 when full	claude
 8217C2E8	TileHighlight_Remove	confirmed	(highlight, layer) frees a layer TileHighlight_Add gave	claude
@@ -2436,3 +2552,46 @@ address	name	status	evidence	source
 82561834	XeCryptSha	confirmed	import thunk in codegen's import table	codegen
 82561844	DbgBreakPoint	confirmed	import thunk in codegen's import table	codegen
 82561A00	EmptyFunction	confirmed	Single blr	claude
+825E16E0	g_GlobalManager	confirmed	data: the GlobalManager object (GlobalManager_Get returns it); +0 points to the input object: its button slots of 8 bytes from +0x20 (0 up, 1 pressed, 2 held), its +0x120 what has the input focus (the dialogue manager [825E17D0], vtable 82001844, during a dialogue scene; a message box, vtable 82001A08, during a popup: +0x44 its text, choices of 0x10 bytes UTF-16 from +0x444, +0x464 their count, +0x468 the selected one); seen at runtime	claude
+825E17D0	g_DialogScenarioManager	confirmed	data: the dialogue manager (vtable 82001844); it has the input focus ([[825E16E0]+0x120]) while a dialogue scene runs	claude
+825E1FC4	g_Battle	confirmed	data: the battle object, non-zero in a battle; [+0x84]+0x1A74 the command wheel (tools/battle_driver.py)	claude
+825E1FD4	g_BSDefeat	confirmed	data: the battle flow node after a lost battle: seen under [825E2074] after an AI turn, then a Yes/No popup, then the title; set by the battle's event script (8212B208)	claude
+825E201C	g_BSMoveWheel	confirmed	data: the BSMoveWheel instance, the move wheel (Confirm, Cursor, Special); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2020	g_BSMoveGrid	confirmed	data: the BSMoveGrid instance, the movement grid under the move wheel (player and AI); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2054	g_BSAITurn	confirmed	data: the BSAITurn instance, an AI unit's turn; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2058	g_BSAIAct	confirmed	data: the BSAIAct instance, an AI unit acting; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2060	g_BSAIMove	confirmed	data: the BSAIMove instance, an AI unit moving; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E206C	g_BSAITarget	confirmed	data: the BSAITarget instance, an AI unit's target and forecast; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2070	g_BSAIWait	confirmed	data: the BSAIWait instance, an AI unit waiting; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2074	g_BSBattleFlow	confirmed	data: the BSBattleFlow instance, the battle flow, root of the battle states; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E208C	g_BSPreCursor	confirmed	data: the BSPreCursor instance, the openers before the first turn; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2090	g_BSVictory	probable	data: a battle flow node (vtable 8200327C) that the battle's event script (8212B208) makes the flow's pending node next to the one for [825E1FD4] (defeat); taken to be the victory result, not seen yet	claude
+825E2094	g_BSNextUnit	confirmed	data: the BSNextUnit instance, between two units' turns; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20A8	g_BSLevelUp	probable	data: the BSLevelUp instance, the level-up points screen; a state node (+0x10 current child, +0x14 pending)	claude
+825E20AC	g_BSPause	probable	data: the BSPause instance, the pause menu; a state node (+0x10 current child, +0x14 pending)	claude
+825E20B0	g_BSPlayerPhase	confirmed	data: the BSPlayerPhase instance, a player unit's turn (move wheel, free cursor, action wheel); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20B4	g_BSActionWheel	confirmed	data: the BSActionWheel instance, the action wheel after moving (attacks, End, Alert); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20B8	g_BSTargetPicker	probable	data: the BSTargetPicker instance, entered from the move and action wheels for wheel command 0x14; a state node (+0x10 current child, +0x14 pending)	claude
+825E20BC	g_BSConditions	confirmed	data: the BSConditions instance, the victory and defeat conditions; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20C0	g_BSBattleStart	confirmed	data: the BSBattleStart instance, the start of the first turn; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20C4	g_BSOverview	confirmed	data: the BSOverview instance, the map overview before the first turn (B starts the battle; X action order, Y status); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20C8	g_BSCursor	confirmed	data: the BSCursor instance, the free cursor (B on the move wheel); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2128	g_WorldMapStage	confirmed	data: the WorldMapStage instance (vtable 82004E78) while the world map runs	claude
+825E2164	g_WSMainMap	probable	data: the WSMainMap instance, the world map itself; a state node (+0x10 current child, +0x14 pending)	claude
+825E2168	g_WSMenu	confirmed	data: the WSMenu instance, the HQ menu: Find Work, Mission, Eq. Room, Smithy, Converse, Data; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E216C	g_WSMission	confirmed	data: the WSMission instance, the Captain's Room mission list; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E217C	g_WSPerformance3	confirmed	data: the WSPerformance3 instance, a world map event (the mission briefing dialogue ran under it); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2194	g_WSWorldMapFlow	confirmed	data: the WSWorldMapFlow instance, the world map flow (its child: the map, HQ menu, events); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E219C	g_TitleStage	confirmed	data: the TitleStage instance (vtable 82005A58); its update runs [825E21A4]	claude
+825E21A0	g_TSMainMenu	confirmed	data: the TSMainMenu instance, the title menu: New Game, Continue, Option; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E21A4	g_TSTitle	confirmed	data: the TSTitle instance, the title flow (Press START; runs the title menu as its child); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E21A8	g_MarshalingStage	confirmed	data: the MarshalingStage instance (vtable 82005B60), party select before a battle	claude
+825E21B0	g_MSOrganize	confirmed	data: the MSOrganize instance, the party list (Sortie members); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E21B4	g_MSRetreat	probable	data: the MSRetreat instance, Back Out from party select; a state node (+0x10 current child, +0x14 pending)	claude
+825E21B8	g_MSTopMenu	confirmed	data: the MSTopMenu instance, party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2200	g_LoadFileList	confirmed	data: the LoadFileList instance, the Load file select; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2204	g_MissionDetail	confirmed	data: the MissionDetail instance, a mission's details and the accept prompt; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2208	g_OptionMenu	probable	data: the OptionMenu instance, the Option screen; a state node (+0x10 current child, +0x14 pending)	claude
+825E220C	g_SaveFileList	probable	data: the SaveFileList instance, the Save file select; a state node (+0x10 current child, +0x14 pending)	claude
+825E2210	g_SLCheckDevice	confirmed	data: the SLCheckDevice instance, the storage device check before the load or save list; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2340	g_AppFlow	confirmed	data: the main flow object (vtable 82006728); +4 the running stage object, +0x10 its number (1 battle, 2 world map, 3 logo and movies, 4 title, 5 party select); read at each scene	claude
