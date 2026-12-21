@@ -156,17 +156,26 @@ done
 cp /usr/share/doc/clang-20/copyright "$kit/llvm/LICENSE-clang.txt" 2>/dev/null || true
 cp /usr/share/doc/lld-20/copyright "$kit/llvm/LICENSE-lld.txt" 2>/dev/null || true
 
-# The sysroot: Ubuntu 22.04's packages, unpacked.
+# The sysroot: Ubuntu 22.04's packages, unpacked (X11 and Wayland for their headers only: the
+# native renderer makes its Vulkan surface from the window SDL gives it).
 rm -rf debs
 mkdir debs
 (cd debs && apt-get download libc6 libc6-dev libcrypt1 libcrypt-dev linux-libc-dev libgcc-s1 \
-   libgcc-13-dev libstdc++-13-dev >/dev/null)
+   libgcc-13-dev libstdc++-13-dev libx11-dev x11proto-dev libwayland-dev >/dev/null)
 for deb in debs/*.deb; do dpkg-deb -x "$deb" "$kit/sysroot"; done
 (cd debs && for deb in *.deb; do dpkg-deb -f "$deb" Package Version Source | paste -sd' '; done) \
   > "$kit/sysroot/PACKAGES.txt"
 rm -rf "$kit/sysroot/usr/share/man" "$kit/sysroot/usr/share/lintian" "$kit/sysroot/usr/share/locale" \
        "$kit/sysroot/usr/share/i18n" "$kit/sysroot/usr/lib/x86_64-linux-gnu/gconv" "$kit/sysroot/usr/bin" \
        "$kit/sysroot/usr/sbin" "$kit/sysroot/sbin" "$kit/sysroot/usr/libexec" "$kit/sysroot/etc"
+# The packages' absolute links (/lib64/ld-linux-x86-64.so.2 -> /lib/...) would lead to the player's
+# own glibc: make them relative, inside the sysroot.
+find "$kit/sysroot" -type l -lname '/*' | while read -r link; do
+  ln -sfn "$(realpath -m --relative-to="$(dirname "$link")" "$kit/sysroot$(readlink "$link")")" "$link"
+done
+# GCC's links to the runtime libraries of the packages it was not unpacked with (libstdc++.so.6 and
+# so on: the C++ library is linked statically).
+find -L "$kit/sysroot" -type l -delete
 [ -f "$kit/sysroot/$gcc_dir/crtbegin.o" ] || { echo "The sysroot has no GCC 13" >&2; exit 1; }
 
 # CMake and Ninja.
@@ -191,6 +200,11 @@ echo "::endgroup::"
 
 echo "::group::Nothing of the game"
 sh "$here/check_no_game_data.sh" "$stage"
+# Every link stays inside the release, whatever folder it is unpacked to.
+abs=$(find "$stage" -type l -lname '/*')
+[ -z "$abs" ] || { echo "Links to absolute paths:" >&2; echo "$abs" >&2; exit 1; }
+broken=$(find -L "$stage" -type l)
+[ -z "$broken" ] || { echo "Broken links:" >&2; echo "$broken" >&2; exit 1; }
 echo "::endgroup::"
 
 echo "::group::Packing"

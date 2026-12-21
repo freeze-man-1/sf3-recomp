@@ -17,7 +17,9 @@ endif ()
 # RelWithDebInfo only (tools/release), names its own here.
 set(SF3_REXGLUE_TOOL "" CACHE FILEPATH "The SDK's code generator, when its install has none")
 if (SF3_REXGLUE_TOOL AND TARGET rex::rexglue)
-  set_target_properties(rex::rexglue PROPERTIES IMPORTED_LOCATION "${SF3_REXGLUE_TOOL}")
+  # rexglueConfig.cmake maps every configuration to Release for it.
+  set_target_properties(rex::rexglue PROPERTIES IMPORTED_LOCATION "${SF3_REXGLUE_TOOL}"
+    IMPORTED_LOCATION_RELEASE "${SF3_REXGLUE_TOOL}")
 endif ()
 # Two game builds, each recompiled into its own executable from the same host sources:
 #   sf3         the devkit disc's default.xex (2008-04-08), sf3_manifest.toml -> generated/default
