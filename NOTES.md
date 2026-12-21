@@ -366,7 +366,7 @@ toward zero as bytes), the grid setup for one unit (820F9BE0 enemies taken and z
 highlight 82101818 (side 1 green 7F00FF00, side 2 red 7FFF0000, others 7FFFFF00), the walk's step
 test 820F3FC8, its slide along the range's edge 820F44B0 (the larger axis first) and its walls and
 ledges 820F4CD8, and the stick 820C71C8. The states that drive a walk stay recompiled: the player's
-move state (vtable 820034F0, update 821052B8), the cursor state (vtable 82003660, update 82101C40),
+move state (vtable 820034F0, update 821052B8), the cursor state (vtable 82003660, update 82102010),
 the AI's walk (vtable 82003020, update 8210A848) and `AgentMove_Update` 820F5D58. docs/qol-ideas.md
 describes how they fit together.
 - The originals copy vectors with lvx/stvx, which round both addresses down to 16 bytes; the port does
@@ -381,6 +381,31 @@ describes how they fit together.
 - A native play-test (the same battle from a save, walking by hand, then the driver to victory)
   called 10 of the 12, with no crash.
 - `SF3_NATIVE_BATTLEMOVE=off` runs only the originals.
+
+Walk through allies and walk to the cursor (src/hooks/sf3_battleqol.cpp, retail only; settings
+`sf3.walk_through_allies` and `sf3.cursor_walk`, both on by default, in the launcher's Game tab and
+the in-game menu). Ideas A and B of docs/qol-ideas.md.
+- Through allies: after `MoveGrid_SetupRange` for the unit in the player's move state (not far, not
+  during the AI's planning 821116B8), the allies' tiles lose the taken flag and `SpreadReach`
+  (820F8F08) runs again until nothing changes; an ally's tile still out of reach gets the flag back.
+  The tiles opened this way are "pass only": standing on one, `BSMove_SetWheel` (82104EB0) and
+  `BSMove_Update` (821052B8) find Confirm, Special, BF and the held command (13, 20, 21, 24) cleared
+  from the move slots and greyed on the wheel, so the unit can't end there. Back and Cursor stay.
+- Walk to the cursor: in the cursor state's update (82102010), A on a tile the unit can reach (after
+  recomputing the grid from the move's start, since hovering a unit redraws the shared grid with that
+  unit's range) closes the cursor the same way B does and sets a walk. A Dijkstra over the grid (10 a
+  step, 1 more a turn, reachable and not taken, the climb limit at +1BC) gives the path; it may cross
+  pass-only tiles but not end on one. While `BSMove_Update` calls `AgentMove_Update` (820F5D58), the
+  walk feeds the world direction to the next tile's centre, as the AI's walk 8210A848 does, so the
+  camera angle doesn't matter and the game's own turning and stepping run. Any stick or d-pad input
+  stops it; so does 1.5 seconds without moving. A tile out of reach does nothing.
+- Play-test (POW Rescue's first battle, from a save, 2026-12-21): Begina walked into an ally's tile
+  (Confirm, Special and BF greyed, A did nothing), on through it to the tile beyond (Confirm back);
+  A on a tile 3 steps away walked there and back to the wheel; a target behind an ally walked through
+  it; a tile out of reach left the cursor open. Then 10 minutes of tools/battle_driver.py (90 actions
+  and the enemies' turns) with no crash; the driver lost, back to the mission menu. Not tried yet: stopping a walk with the stick, guests,
+  large units, tile events. A first version gave up after 30 frames still, which
+  the turn before a step's first move could reach.
 
 Battle AI helpers (src/hooks/sf3_battleai.cpp, retail only, addresses in
 src/sites/retail/battleai_sites.h): 20 of the 42 functions of 8210A020..821116B8. Native are the

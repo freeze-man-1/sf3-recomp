@@ -128,6 +128,12 @@ wheel); a free cursor with unit status; the attack range on the action wheel; HP
 
 ### A. Walk through allies (the user's idea)
 
+**Built** (2026-12-21) in `src/hooks/sf3_battleqol.cpp`, setting `sf3.walk_through_allies`, on by
+default. It follows the plan below, with two changes: the commands are greyed from `BSMove_SetWheel`
+and `BSMove_Update` rather than `MoveSlots_Get`, and the highlight is left as it is (allies' tiles
+show as passable). NOTES.md has the details and the play-test.
+
+
 **For the player.** Your unit can walk through a tile an ally stands on, as long as it doesn't stop
 there. You no longer walk round your own line. Range and AP already count paths through allies (see
 the quirk above), so this makes the game do what its own numbers say.
@@ -170,6 +176,12 @@ the quirk above), so this makes the game do what its own numbers say.
 **Option:** "Walk through allies" in a Battle group (Game tab, or Controls), **on by default**.
 
 ### B. Pick a tile and the unit walks there (the user's idea)
+
+**Built with the pad** (2026-12-21), setting `sf3.cursor_walk`, on by default: B for the cursor, A on
+a tile. The cursor state's update is 82102010. The path costs 10 a step and 1 a turn over the
+reachable tiles; it doesn't add the zone-of-control cost, which only matters for which of two paths
+is taken, since the tile is already known to be in range. Mouse clicks (step 4) are not built.
+
 
 **For the player.** Open the cursor (B on the move wheel, or move the mouse). Put it on a tile in
 range and press A (or click). The unit walks there by the shortest path and the move wheel comes
@@ -363,7 +375,8 @@ All except the speed-up can change while playing: they are read when a unit's mo
 
 - Which pad button the game's index 9 (fast walk) is. Find it by holding each button and reading the
   walk's speed (+130).
-- The cursor state's update function and where it keeps its tile (for idea B).
+- ~~The cursor state's update function~~: 82102010; the tile comes from the cursor object's position
+  (820E3C30).
 - Whether any player-side unit is AI-controlled (guests), and the flag that says so. Ideas A and B must
   leave those units alone.
 - How tile events and large units behave when an ally's tile is passed through.

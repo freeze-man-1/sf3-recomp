@@ -32,6 +32,10 @@ class Sf3Settings : public rex::SettingOwner {
   REX_SETTING(std::string, pad_down, "Down", "Controller button for the game's Down");
   REX_SETTING(std::string, pad_left, "Left", "Controller button for the game's Left");
   REX_SETTING(std::string, pad_right, "Right", "Controller button for the game's Right");
+  REX_SETTING(bool, walk_through_allies, true,
+              "In battle, your units can walk through tiles their allies stand on (not stop there)");
+  REX_SETTING(bool, cursor_walk, true,
+              "In battle, A on a tile in the free cursor (B) walks the unit there");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

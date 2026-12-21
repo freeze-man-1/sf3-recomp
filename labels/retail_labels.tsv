@@ -277,7 +277,10 @@ address	name	status	evidence	source
 820D9FD0	MissionTextTable_Load	confirmed	Loads MISSION\MissionD.txt; the natively loaded table is identical	claude
 820D9FE0	MissionTextTable_Destructor	confirmed	Frees the descriptions, then the records	claude
 820E0CA4	EmptyFunction	confirmed	Single blr	claude
+820E3C30	Cursor_Position	probable	The battle cursor object's position (a vector)	claude
 820E52B0	EmptyFunction	confirmed	Single blr	claude
+820E84B0	Wheel_ClearButton	probable	(button): an empty wheel button	claude
+820E84D0	Wheel_SetButton	probable	(button, command, label): command wheel button; command 0 shows it greyed	claude
 820EC974	EmptyFunction	confirmed	Single blr	claude
 820F0134	EmptyFunction	confirmed	Single blr	claude
 820F0D2C	EmptyFunction	confirmed	Single blr	claude
@@ -287,11 +290,14 @@ address	name	status	evidence	source
 820F2D40	Terrain_WorldToTile	probable	(terrain, position, out row, out column): floor((x - offset) / scale) and the same on z	claude
 820F2DE8	Terrain_WorldToTileFloor	probable	Terrain_WorldToTile with byte outputs	claude
 820F3FC8	AgentMove_IsReachableAt	probable	A world position's tile has the reachable flag (0x80) in the movement grid at [[825E1FC4]+24]; the only test a player's step must pass, so allies (taken, never reachable) stop it	claude
+820F4038	AgentMove_Face	probable	Turns the unit toward a direction (at once when dt is 0)	claude
 820F42A0	AgentMove_IsMoving	probable	The walk's state (+68) is not idle	claude
 820F42B8	AgentMove_SetSpeed	probable	Stores the walk speed (+130) and passes the blend time on to the motion player; the move state sets 1.5 normally and 3.0 or 2.0 while button 9 is held	claude
 820F44B0	AgentMove_TryMove	probable	(agent, position, delta, out): moves by delta if the new tile is reachable (820F3FC8), else retries each axis on its own so the unit slides along the edge of its range	claude
 820F4888	AgentMove_Start	probable	Sets up a unit's walk: grid flags (820F9BE0, 820F9F28 with r6 = 0, r7 = 1), the start tile and its height	claude
 820F4CD8	AgentMove_CollectBlocks	probable	Over a rectangle of tiles, lists cells taken by another unit (0x20) or too steep to climb as blocks, and other height changes as ledges	claude
+820F5A98	AgentMove_Step	probable	Moves the unit by a world delta through AgentMove_TryMove, facing it, ledges and walls	claude
+820F5C38	AgentMove_Walking	probable	Walk phase 1: no direction asks for phase 2; else the direction capped at speed*dt and stepped (AgentMove_Step)	claude
 820F5D58	AgentMove_Update	probable	(agent, time step, direction): the walk's state machine (+68: 0 idle, 1 to 3 walking phases); fed the stick direction by the player's move state 821052B8 and a direction to the next path tile by the AI's 8210A848	claude
 820F6088	MoveSlots_Clear	confirmed	Native version gives the same results as the original	claude
 820F60A0	MoveSlots_Get	confirmed	Native version gives the same results as the original	claude
@@ -320,11 +326,21 @@ address	name	status	evidence	source
 820FD060	EmptyFunction	confirmed	Single blr	claude
 820FF750	EmptyFunction	confirmed	Single blr	claude
 82101818	MoveRange_Show	probable	Collects the reachable cells (0x80) within 14 tiles of a unit, at most 500, and highlights them in the side's colour (8217BFF0)	claude
+82101A20	BSCursor_SetHovered	probable	(state, unit or 0): shows the unit's range with MoveRange_Show (on the shared grid) and its panel	claude
+82101B30	BSCursor_Setup	probable	(state, position, return state): the cursor's object [battle+2C] at +18, position +20, return state +40	claude
+82101B98	BSCursor_Enter	probable	Enters the free cursor: the cursor panel, camera target saved at +30	claude
+82101C40	BSCursor_Exit	probable	Leaves the free cursor: camera target back, no hovered unit	claude
+82102010	BSCursor_Update	probable	The free cursor (vtable 82003660): B back to the state at +40 (via +14 = 2), Y status of the unit under it, X the action order; A unused	claude
+82104CA0	BSMove_AtStart	probable	Whether two positions are the same (start and now): Back is offered only once the unit moved	claude
+82104EB0	BSMove_SetWheel	probable	Sets the move slots (0 Confirm 13, 1 Cursor 19, 2 Back 17 once moved, 3 Special 20, 4 BF 21, 7 24) and the wheel's buttons from them	claude
+82105200	BSMove_Start	probable	Shared by the player's and the AI's walk enter: AgentMove_Start(agent [825E2028], unit +10, start +20), speed, camera, BSMove_SetWheel	claude
 821052B8	BSMove_Update	probable	The player's move state each frame: stick or d-pad to a direction for AgentMove_Update, button 9 held for a faster walk; when still, a pressed button picks a command wheel slot (MoveSlots_Get): 13 Confirm, 17 Back, 19 Cursor, 20, 21, 24	claude
+82105760	BSMove_Enter	probable	The player's move state (vtable 820034F0): BSMove_Start, then clears two UI words; runs again when the free cursor returns to it	claude
 82105820	EmptyFunction	confirmed	Single blr	claude
 8210A318	EmptyFunction	confirmed	Single blr	claude
 8210A320	AiMove_Set	confirmed	Native version gives the same results as the original	claude
 8210A750	Vec_SameXZ	confirmed	Native version gives the same results as the original	claude
+8210A7D8	AiMove_Enter	probable	The AI's walk state (vtable 82003020): BSMove_Start	claude
 8210A848	AiMove_WalkPath	probable	The AI's walk along the grid's path: direction from this path step to the previous one's world position (820F2530) into AgentMove_Update	claude
 8210AA28	AiMove_SetActive	confirmed	Native version gives the same results as the original	claude
 8210AF00	AiStep_Set	confirmed	Native version gives the same results as the original	claude
@@ -344,6 +360,7 @@ address	name	status	evidence	source
 8210BEC0	AiTarget_CanSee	confirmed	Native version gives the same results as the original	claude
 8210C020	AiPlan_Init	confirmed	Native version gives the same results as the original	claude
 8210C0C0	AiPlan_DistanceSum	confirmed	Native version gives the same results as the original	claude
+821116B8	AiPlan_Moves	probable	The AI's move planning: sets the grid up for its units (MoveGrid_MarkEnemies, MoveGrid_SetupRange far)	claude
 82114DD8	Battle_MoraleLevel	probable	0, 1 or 2 from a 0 to 150 value, mirrored for side 2	claude
 82115BD0	Battle_Rank	probable	Adds up battle counters into a score and returns 0 to 4	claude
 821194B4	EmptyFunction	confirmed	Single blr	claude
@@ -621,6 +638,7 @@ address	name	status	evidence	source
 82166704	EmptyFunction	confirmed	Single blr	claude
 8216854C	EmptyFunction	confirmed	Single blr	claude
 82173420	EmptyFunction	confirmed	Single blr	claude
+82173E20	Camera_StickToWorld	probable	(stick xy, out): the stick turned into a world direction on the ground by the battle camera [825E2344]	claude
 82173FCC	EmptyFunction	confirmed	Single blr	claude
 82173FEC	EmptyFunction	confirmed	Single blr	claude
 82174204	EmptyFunction	confirmed	Single blr	claude
@@ -628,6 +646,7 @@ address	name	status	evidence	source
 82174778	Weights_PickRandom	confirmed	Random index in proportion to integer weights, -1 if none	claude
 82174808	Weights_Normalize	confirmed	Divides the positive floats by their sum	claude
 82174870	Array_AddUnique	confirmed	Appends a value unless present or full	claude
+82175198	State_SetNext	probable	(state, next): the state machine changes to next on its next update	claude
 8217527C	EmptyFunction	confirmed	Single blr	claude
 8217529C	EmptyFunction	confirmed	Single blr	claude
 821752BC	EmptyFunction	confirmed	Single blr	claude

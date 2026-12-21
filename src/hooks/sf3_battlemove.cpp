@@ -673,14 +673,28 @@ void Checked(uint32_t index, PPCContext& ctx, u8* base) {
 
 }  // namespace
 
-#define SF3_MOVE(name, symbol, result, output)                                       \
-  REX_HOOK_RAW(symbol) {                                                             \
-    const Mode mode = GetMode();                                                     \
-    if (mode == Mode::kOff) return __imp__##symbol(ctx, base);                       \
-    if (mode == Mode::kCheck) return Checked(kMove_##name, ctx, base);               \
-    static std::atomic_flag called;                                                  \
-    if (!called.test_and_set()) REXLOG_INFO("[sf3 battlemove] first call: " #name);  \
-    Native_##name(ctx, base);                                                        \
+namespace {
+void Run(uint32_t index, GuestFn original, NativeFn native, PPCContext& ctx, u8* base) {
+  const Mode mode = GetMode();
+  if (mode == Mode::kOff) return original(ctx, base);
+  if (mode == Mode::kCheck) return Checked(index, ctx, base);
+  static std::atomic<bool> called[kMoveCount];
+  if (!called[index].exchange(true)) REXLOG_INFO("[sf3 battlemove] first call: {}", kFunctions[index].name);
+  native(ctx, base);
+}
+}  // namespace
+
+// After the range is set up for a unit, the walk-through-allies option may open the allies' tiles
+// (src/hooks/sf3_battleqol.cpp). It runs after the original or native version alike, so the check
+// still compares the game's own result.
+void Sf3AfterSetupRange(PPCContext& ctx, u8* base, uint32_t grid, uint32_t unit, int32_t far);
+
+#define SF3_MOVE(name, symbol, result, output)                                             \
+  REX_HOOK_RAW(symbol) {                                                                   \
+    const uint32_t r3 = ctx.r3.u32, r4 = ctx.r4.u32;                                       \
+    const int32_t r6 = int32_t(ctx.r6.u32);                                                \
+    Run(kMove_##name, __imp__##symbol, Native_##name, ctx, base);                          \
+    if (kMove_##name == kMove_MoveGrid_SetupRange) Sf3AfterSetupRange(ctx, base, r3, r4, r6); \
   }
 #include "sites/retail/battlemove_sites.h"
 
