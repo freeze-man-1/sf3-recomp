@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - **Achievements:** the game's 40 achievements (25 gamerscore each, 1000 in all) unlock when the game awards them,
   with a notification in the bottom right corner. They are kept in `achievements/415407D3.toml` in your saves folder
