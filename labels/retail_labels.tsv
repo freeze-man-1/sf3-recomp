@@ -74,6 +74,9 @@ address	name	status	evidence	source
 820C5530	StateTraitTableSet_Destroy	confirmed	Destructor, then free; called for the state trait tables	claude
 820C5578	GlobalManager_DestroyAll	confirmed	Destroys and clears the fields GlobalManager_CreateAll sets	claude
 820C631C	EmptyFunction	confirmed	Single blr	claude
+820C70E0	Input_IsPressed	probable	(input, button index, player bit): a button's new-press state; the move state asks it for A, B, Y, X and the others to pick a command wheel slot	claude
+820C7170	Input_IsHeld	probable	(input, button index, player bit): a button's held state; the move state reads the d-pad (12-15) and a speed button (9) with it	claude
+820C71C8	Input_StickDirection	probable	The left stick as a direction vector for the move state (zero while the input is blocked)	claude
 820C8758	swprintf	confirmed	PowerPC varargs wrapper: saves r5..r10 to stack and calls vswprintf (8220A7D0), 345 callers	gemini
 820C94F8	Tables_FindSkillText	confirmed	FindById of SKILL.DSP	claude
 820C9AB8	Tables_FindAbility	confirmed	FindById of the ability table	claude
@@ -279,6 +282,17 @@ address	name	status	evidence	source
 820F0134	EmptyFunction	confirmed	Single blr	claude
 820F0D2C	EmptyFunction	confirmed	Single blr	claude
 820F24E8	Terrain_TileAt	confirmed	Native version gives the same results as the original	claude
+820F2530	Terrain_TileToWorld	probable	(terrain, row, column, out): the tile's centre, (i + 0.5) * scale + offset on x and z, height * scale on y; the AI's path walk turns path steps into positions with it	claude
+820F26A0	Terrain_WorldToTileTrunc	probable	(terrain, position, out row byte, out column byte): (x - offset) / scale toward zero; whether on the map	claude
+820F2D40	Terrain_WorldToTile	probable	(terrain, position, out row, out column): floor((x - offset) / scale) and the same on z	claude
+820F2DE8	Terrain_WorldToTileFloor	probable	Terrain_WorldToTile with byte outputs	claude
+820F3FC8	AgentMove_IsReachableAt	probable	A world position's tile has the reachable flag (0x80) in the movement grid at [[825E1FC4]+24]; the only test a player's step must pass, so allies (taken, never reachable) stop it	claude
+820F42A0	AgentMove_IsMoving	probable	The walk's state (+68) is not idle	claude
+820F42B8	AgentMove_SetSpeed	probable	Stores the walk speed (+130) and passes the blend time on to the motion player; the move state sets 1.5 normally and 3.0 or 2.0 while button 9 is held	claude
+820F44B0	AgentMove_TryMove	probable	(agent, position, delta, out): moves by delta if the new tile is reachable (820F3FC8), else retries each axis on its own so the unit slides along the edge of its range	claude
+820F4888	AgentMove_Start	probable	Sets up a unit's walk: grid flags (820F9BE0, 820F9F28 with r6 = 0, r7 = 1), the start tile and its height	claude
+820F4CD8	AgentMove_CollectBlocks	probable	Over a rectangle of tiles, lists cells taken by another unit (0x20) or too steep to climb as blocks, and other height changes as ledges	claude
+820F5D58	AgentMove_Update	probable	(agent, time step, direction): the walk's state machine (+68: 0 idle, 1 to 3 walking phases); fed the stick direction by the player's move state 821052B8 and a direction to the next path tile by the AI's 8210A848	claude
 820F6088	MoveSlots_Clear	confirmed	Native version gives the same results as the original	claude
 820F60A0	MoveSlots_Get	confirmed	Native version gives the same results as the original	claude
 820F60B8	MoveSlots_Set	confirmed	Native version gives the same results as the original	claude
@@ -300,12 +314,18 @@ address	name	status	evidence	source
 820F9790	MoveGrid_FindPath	confirmed	Native version gives the same results as the original	claude
 820F9A90	MoveGrid_Cell8At	confirmed	Native version gives the same results as the original	claude
 820F9AE8	MoveGrid_Cell4At	confirmed	Native version gives the same results as the original	claude
+820F9BE0	MoveGrid_MarkEnemies	probable	Clears both grids, marks every unit not allied with the mover as taken (0x20), then adds zone-of-control cost to the free, level, walkable tiles next to each enemy: 2 for a slow melee enemy (base move 4 or less, range 1), else 1, one less when down; a second enemy adds 1 more	claude
+820F9F28	MoveGrid_SetupRange	probable	(grid, unit, tile, far, r7): marks tiles in range (Manhattan distance up to the move, free, walkable), spreads costs (820F8BB8) through every non-enemy tile, then marks every other unit's tile taken (0x20, allies too) and spreads the reachable flag (820F8F08) from the start through free tiles only	claude
+820FA400	MoveGrid_SetupDistance	probable	The AI's distance search over the stage (820F9268, or 820F9538 for a boss)	claude
 820FD060	EmptyFunction	confirmed	Single blr	claude
 820FF750	EmptyFunction	confirmed	Single blr	claude
+82101818	MoveRange_Show	probable	Collects the reachable cells (0x80) within 14 tiles of a unit, at most 500, and highlights them in the side's colour (8217BFF0)	claude
+821052B8	BSMove_Update	probable	The player's move state each frame: stick or d-pad to a direction for AgentMove_Update, button 9 held for a faster walk; when still, a pressed button picks a command wheel slot (MoveSlots_Get): 13 Confirm, 17 Back, 19 Cursor, 20, 21, 24	claude
 82105820	EmptyFunction	confirmed	Single blr	claude
 8210A318	EmptyFunction	confirmed	Single blr	claude
 8210A320	AiMove_Set	confirmed	Native version gives the same results as the original	claude
 8210A750	Vec_SameXZ	confirmed	Native version gives the same results as the original	claude
+8210A848	AiMove_WalkPath	probable	The AI's walk along the grid's path: direction from this path step to the previous one's world position (820F2530) into AgentMove_Update	claude
 8210AA28	AiMove_SetActive	confirmed	Native version gives the same results as the original	claude
 8210AF00	AiStep_Set	confirmed	Native version gives the same results as the original	claude
 8210AFC8	AiAction_MoveCode	confirmed	Native version gives the same results as the original	claude
@@ -988,6 +1008,7 @@ address	name	status	evidence	source
 821DD760	XUserReadProfileSettings_Wrapper	probable	Calls import XamUserReadProfileSettings	gemini
 821DD7C8	XUserWriteProfileSettings_Wrapper	probable	Calls XamUserGetXUID and XamUserWriteProfileSettings	gemini
 821DE018	AGApp::dtor	probable	Destructor called by scalar deleting destructor 821771C8 (820067FC[0])	gemini
+821DE030	Engine_FrameStep	probable	Times a frame with QueryPerformanceCounter around the update and draw calls and keeps the frame time and rate the game runs on	claude
 821DE540	Crt_ReportException_Thunk	confirmed	Tail-calls Crt_ReportException	claude
 821DFFE4	EmptyFunction	confirmed	Single blr	claude
 821E0128	UIRenderer_DrawIndexedUP	probable	(primitive, count, indices, vertices, stride): sets the UI vertex declaration and shaders (vertex shader by a flag), viewport transform off, draws with DrawIndexedVerticesUP, viewport back on; called by the UI quad and image drawers	claude

@@ -358,6 +358,30 @@ boss distance spread and the path search.
   inside, the first battle played through victory into the second with no crash.
 - `SF3_NATIVE_MOVEGRID=off` runs only the originals.
 
+Moving a unit in battle (src/hooks/sf3_battlemove.cpp, retail only, addresses in
+src/sites/retail/battlemove_sites.h): 12 functions. Native are the tile and position conversions
+(820F2530 tile to world; 820F2D40, 820F2DE8 and 820F26A0 world to tile, floor as ints or bytes and
+toward zero as bytes), the grid setup for one unit (820F9BE0 enemies taken and zone-of-control cost;
+820F9F28 tiles in range, costs, every other unit taken, reach; 820FA400 the AI's distances), the range
+highlight 82101818 (side 1 green 7F00FF00, side 2 red 7FFF0000, others 7FFFFF00), the walk's step
+test 820F3FC8, its slide along the range's edge 820F44B0 (the larger axis first) and its walls and
+ledges 820F4CD8, and the stick 820C71C8. The states that drive a walk stay recompiled: the player's
+move state (vtable 820034F0, update 821052B8), the cursor state (vtable 82003660, update 82101C40),
+the AI's walk (vtable 82003020, update 8210A848) and `AgentMove_Update` 820F5D58. docs/qol-ideas.md
+describes how they fit together.
+- The originals copy vectors with lvx/stvx, which round both addresses down to 16 bytes; the port does
+  the same. 820F44B0's one-axis case keeps its sum on the stack and copies all 16 bytes, so the w it
+  writes is whatever its frame held at +92.
+- `SF3_NATIVE_BATTLEMOVE=check` keeps the originals and compares every call the game makes (the memory
+  each writes; for 82101818 also the highlight call, recorded through a hook on 8217BFF0).
+  Over 300,000 calls in POW Rescue's first battle (a new game, played through victory with
+  tools/battle_driver.py and some walking by hand), 10 of the 12 functions: no differences
+  (2026-12-21). 820F26A0 and 820F3FC8 were only called from inside other checked functions, so they
+  were covered only through those.
+- A native play-test (the same battle from a save, walking by hand, then the driver to victory)
+  called 10 of the 12, with no crash.
+- `SF3_NATIVE_BATTLEMOVE=off` runs only the originals.
+
 Battle AI helpers (src/hooks/sf3_battleai.cpp, retail only, addresses in
 src/sites/retail/battleai_sites.h): 20 of the 42 functions of 8210A020..821116B8. Native are the
 position test (x and z within 0.0001), setting up a planned move, step or attack, the action codes,
