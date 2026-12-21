@@ -6,8 +6,9 @@ guest memory. The command wheel is at [[825E1FC4]+84]+1A74; its six button slots
 RB) start at +0x28, 0x1C bytes each: +0 type (0 = empty), +4 enabled, +8 the label (UTF-16 text).
 
 Each loop it reads the wheel and:
-  - move wheel (A = Confirm): moves the cursor a step or two at random, then Confirm;
-  - action wheel: an attack if one is offered (A = Light, X = Med, Y = Hard), else End (A);
+  - move wheel (A = Confirm): moves the cursor a step or two at random, then Confirm (a step only,
+    while Confirm is greyed on an ally's tile);
+  - action wheel: one of the attacks offered at random (A = Light, X = Med, Y = Hard), else End (A);
   - a menu with nothing to do (only Back enabled): Back;
   - anything unchanged for 6 seconds (messages, other screens): A, then B.
 It never presses Start: in a battle Start opens the pause menu, and A there can quit to the title. The
@@ -16,6 +17,7 @@ After each key it waits for the wheel to change, up to 4 seconds. It stops at th
 (4001600 in the game's log), a crash report, the game's exit, or the time limit.
 
 Usage: battle_driver.py --state-dir DIR [--seconds N] [--window HEXID] [--log FILE] [--pid PID]
+                        [--stop-at-attack]
 """
 
 import argparse
@@ -128,6 +130,7 @@ def main():
     p.add_argument('--window', help='X window id (hex); default: the sf3_retail window')
     p.add_argument('--log', help="the game's log; default: the newest in out/build/linux-amd64/Debug/logs")
     p.add_argument('--pid', type=int, help='stop when this process exits')
+    p.add_argument('--stop-at-attack', action='store_true', help='stop when the attack wheel (Light, Med, Hard) is up')
     a = p.parse_args()
     window = int(a.window, 16) if a.window else find_window()
     log = a.log or max(glob.glob(os.path.join(os.path.dirname(__file__), '..', 'out', 'build', 'linux-amd64',
@@ -161,19 +164,19 @@ def main():
         if w != last:
             last, same_since = w, time.time()
         a_label, a_on = w['A']
+        if a.stop_at_attack and any(w[b][0] in ATTACKS for b in ('A', 'X', 'Y')):
+            print(f'attack wheel: {summary(w)}')
+            return 0
         if a_label == 'Confirm' and a_on:
             for _ in range(random.randint(0, 2)):
                 keys.press(random.choice('wasd'))
             press('A', w)
             actions += 1
-        elif a_on and a_label in ATTACKS:
-            press('A', w)
-            actions += 1
-        elif w['X'][1] and w['X'][0] in ATTACKS:
-            press('X', w)
-            actions += 1
-        elif w['Y'][1] and w['Y'][0] in ATTACKS:
-            press('Y', w)
+        elif a_label == 'Confirm':  # greyed: standing on an ally's tile (walk through allies); step on
+            keys.press(random.choice('wasd'))
+            time.sleep(0.5)
+        elif any(w[b][1] and w[b][0] in ATTACKS for b in ('A', 'X', 'Y')):
+            press(random.choice([b for b in ('A', 'X', 'Y') if w[b][1] and w[b][0] in ATTACKS]), w)
             actions += 1
         elif a_label == 'End' and a_on:
             press('A', w)

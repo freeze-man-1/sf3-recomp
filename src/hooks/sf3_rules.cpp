@@ -48,6 +48,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_rules.h"
 
 #define SF3_RULE(name, symbol, result, output)                  \
   extern "C" void __imp__##symbol(PPCContext& __restrict, u8*); \
@@ -455,6 +456,54 @@ void Native_Rules_PlainAttackResult(PPCContext& ctx, u8* base) {
   StoreF32(base, result + kDamage, Mul(Mul(Mul(Mul(down, ComboFactor(base, target)), taken), attack), 1.5f));
 }
 
+// The parts of an attack (see AttackHitChance) that roll nothing: its damage on a hit before a
+// critical, the critical chance (heavy and special attacks) and the chance of the weapon's element
+// striking too (middle attacks with an element). A preview leaves out the height rule.
+struct AttackParts {
+  float damage = 0;
+  int32_t critical = 0, element_chance = 0;
+};
+AttackParts AttackDamage(PPCContext& ctx, u8* base, uint32_t attacker, uint32_t target, int32_t attack, bool preview) {
+  AttackParts parts;
+  const int32_t element = LoadS8(base, RecordOf(base, StatusOf(base, attacker)) + 3);  // the weapon's
+  if (attack >= 3 && attack <= 5) parts.critical = CriticalChance(ctx, base, attacker, target);
+  const bool physical = IsPhysical(base, attacker) && attack != 6;
+  const float power = LoadF32(base, attacker + (physical ? kAttack : kMagicAttack));
+  const float taken = LoadF32(base, target + (physical ? kDamageTaken : kMagicDamageTaken));
+  float factor = 1, resistance = 1;
+  switch (attack) {
+    case 2:
+      factor = 2.2f;
+      if (element != 6) {  // a chance for the weapon's element to strike as well
+        const int32_t luck = LoadS32(base, attacker + kLuck), other = LoadS32(base, target + kLuck);
+        const int32_t morale = S32(Call(sub_8211D8B0, ctx, base, attacker));
+        parts.element_chance = std::clamp((morale + 2) * 5 - other + luck, 1, 100);
+      }
+      break;
+    case 3: factor = 4; break;
+    case 4: case 5: factor = 3; break;
+    case 6:
+      factor = 2;
+      resistance = ResistanceFactor(base, target, element);
+      break;
+  }
+  float boost = 1;
+  for (uint32_t condition : {0x22u, 0x23u, 0x2Bu, 0x2Cu, 0x37u})
+    if (Condition(base, attacker, condition)) boost = 1.25f;
+  if (Load8(base, attacker + 0x19E) != 0) boost = 1.25f;
+  if (Condition(base, attacker, 0x0C) && attack != 6) boost += 0.25f;
+  const float guard = attack == 4 && Condition(base, target, 0x31) ? 0.5f : PhysicalGuard(base, target);
+  const float combo = ComboFactor(base, target);
+  // Melee attacks between different heights do half; so do attacks on someone who is down.
+  const bool melee = LoadS8(base, CharOf(base, StatusOf(base, attacker))) != 0;
+  const bool level = Load16(base, attacker + kTileHeight) == Load16(base, target + kTileHeight);
+  const float height = melee && physical && !preview && !level ? 0.5f : 1.0f;
+  const float down = Is(sub_8211F088, ctx, base, target) && !Condition(base, attacker, 0x33) ? 0.5f : 1.0f;
+  float damage = Mul(Mul(Mul(Mul(resistance, down), height), combo), guard);
+  parts.damage = Mul(Mul(Mul(Mul(damage, boost), factor), taken), power);
+  return parts;
+}
+
 // What an attack (see AttackHitChance) does to one target. A preview gives
 // the expected damage: hit chance, criticals, the level 2 element hit and dodging all weighed in. Mode 2 always hits.
 void AttackResult(PPCContext& ctx, u8* base, uint32_t attacker, uint32_t target, int32_t attack, int32_t mode,
@@ -479,49 +528,15 @@ void AttackResult(PPCContext& ctx, u8* base, uint32_t attacker, uint32_t target,
     if (!preview && guards) AddFlags(base, result, kGuarded);
   }
 
-  const int32_t element = LoadS8(base, RecordOf(base, StatusOf(base, attacker)) + 3);  // the weapon's
   int32_t critical = 0, element_chance = 0;
   float damage = 0;
   if ((Load32(base, result) & kHit) || preview) {
-    if (attack >= 3 && attack <= 5) {
-      critical = CriticalChance(ctx, base, attacker, target);
-      if ((Load32(base, result) & kHit) && critical != 0 && Roll(ctx, base, critical)) AddFlags(base, result, kCritical);
-    }
-    const bool physical = IsPhysical(base, attacker) && attack != 6;
-    const float power = LoadF32(base, attacker + (physical ? kAttack : kMagicAttack));
-    const float taken = LoadF32(base, target + (physical ? kDamageTaken : kMagicDamageTaken));
-    float factor = 1, resistance = 1;
-    switch (attack) {
-      case 2:
-        factor = 2.2f;
-        if (element != 6) {  // a chance for the weapon's element to strike as well
-          const int32_t luck = LoadS32(base, attacker + kLuck), other = LoadS32(base, target + kLuck);
-          const int32_t morale = S32(Call(sub_8211D8B0, ctx, base, attacker));
-          element_chance = std::clamp((morale + 2) * 5 - other + luck, 1, 100);
-          if (Roll(ctx, base, element_chance)) AddFlags(base, result, kEffectLv2);
-        }
-        break;
-      case 3: factor = 4; break;
-      case 4: case 5: factor = 3; break;
-      case 6:
-        factor = 2;
-        resistance = ResistanceFactor(base, target, element);
-        break;
-    }
-    float boost = 1;
-    for (uint32_t condition : {0x22u, 0x23u, 0x2Bu, 0x2Cu, 0x37u})
-      if (Condition(base, attacker, condition)) boost = 1.25f;
-    if (Load8(base, attacker + 0x19E) != 0) boost = 1.25f;
-    if (Condition(base, attacker, 0x0C) && attack != 6) boost += 0.25f;
-    const float guard = attack == 4 && Condition(base, target, 0x31) ? 0.5f : PhysicalGuard(base, target);
-    const float combo = ComboFactor(base, target);
-    // Melee attacks between different heights do half; so do attacks on someone who is down.
-    const bool melee = LoadS8(base, CharOf(base, StatusOf(base, attacker))) != 0;
-    const bool level = Load16(base, attacker + kTileHeight) == Load16(base, target + kTileHeight);
-    const float height = melee && physical && !preview && !level ? 0.5f : 1.0f;
-    const float down = Is(sub_8211F088, ctx, base, target) && !Condition(base, attacker, 0x33) ? 0.5f : 1.0f;
-    damage = Mul(Mul(Mul(Mul(resistance, down), height), combo), guard);
-    damage = Mul(Mul(Mul(Mul(damage, boost), factor), taken), power);
+    const AttackParts parts = AttackDamage(ctx, base, attacker, target, attack, preview);
+    critical = parts.critical;
+    if ((Load32(base, result) & kHit) && critical != 0 && Roll(ctx, base, critical)) AddFlags(base, result, kCritical);
+    element_chance = parts.element_chance;  // the game rolls it even for a preview
+    if (element_chance != 0 && Roll(ctx, base, element_chance)) AddFlags(base, result, kEffectLv2);
+    damage = parts.damage;
   }
 
   const int32_t dodge = DodgeChance(base, target);
@@ -1492,6 +1507,26 @@ void Checked(uint32_t index, PPCContext& ctx, u8* base) {
 }
 
 }  // namespace
+
+namespace sf3::rules {
+AttackForecast ForecastAttack(PPCContext& ctx, uint8_t* base, uint32_t attacker, uint32_t target, int32_t attack) {
+  AttackForecast f;
+  if (attack < 1 || attack > 3) return f;
+  const bool guards = Condition(base, target, 6) && Is(sub_8211EFF0, ctx, base, target);
+  const bool never_misses = Condition(base, attacker, 0x0A);
+  f.guarded = guards && !never_misses;
+  f.chance = f.guarded ? 0 : never_misses ? 100 : AttackHitChance(ctx, base, attacker, target, attack);
+  const AttackParts parts = AttackDamage(ctx, base, attacker, target, attack, false);
+  f.damage = std::max(ToInt(parts.damage), 0);
+  f.critical = parts.critical;
+  f.critical_damage = std::max(ToInt(Mul(parts.damage, 1.5f)), 0);
+  f.element_chance = parts.element_chance;
+  if (f.element_chance != 0)
+    f.element_damage = std::max(ToInt(AttackDamage(ctx, base, attacker, target, 6, false).damage), 0);
+  f.dodge = DodgeChance(base, target);
+  return f;
+}
+}  // namespace sf3::rules
 
 // Each hook logs the first native call, to show which ones a session reached.
 #define SF3_RULE(name, symbol, result, output)                                      \

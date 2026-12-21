@@ -42,6 +42,8 @@ class Sf3Settings : public rex::SettingOwner {
               "In battle, your units always walk at the fast speed (as if RT were held)");
   REX_SETTING(bool, fast_ai_turns, true,
               "In battle, the AI's turns play at the game's fast-forward speed (as if RT were held)");
+  REX_SETTING(bool, damage_forecast, true,
+              "In battle, the attack target shows the damage of a light, middle and heavy attack");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

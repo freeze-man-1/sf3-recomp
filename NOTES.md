@@ -449,6 +449,13 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   The log line "the AI's turn took" gives each stretch. 4 minutes of battle_driver from the first
   turn: off, 40 actions and AI stretches of 1.9-2.5 s and 19-22 s; on, 60 actions, 0.3-0.4 s and
   5-15 s. No crash in either.
+- Damage forecast (`sf3.damage_forecast`, on by default): the target panel's pair is at 825E2020
+  (+0 attacker, +4 target); TargetPanel_Refresh (820F3E40) gives it the L/M/H chances from
+  Rules_AttackHitChance. While the wheel's A label reads "Light" (UI +1A74, slot +0x28, label at +8),
+  each battle frame runs `sf3::rules::ForecastAttack` (sf3_rules.h: AttackDamage, no rolls) and an
+  ImGui panel shows the damage under the game's panel (x 895, y 320 of the 1280x720 picture). 10 of
+  10 attacks in a run of battle_driver matched; SF3_NATIVE_RULES=check still shows 0 differences
+  after AttackResult was split.
 - Not it: 821078F8 is a flow state machine whose states 5 and 8 run the turn at dt x 3, but it
   never runs in POW Rescue (a hook on it never fired), and the frame time the battle gets does
   not change with RT held.

@@ -26,6 +26,10 @@
 // turns while RT (input slot 9) is held. The first reads RT as held while the player's move state
 // updates; the second sets it after the input's update (820C7428) on the AI's turns.
 //
+// sf3.damage_forecast: while the attack wheel is up on an enemy, a panel under the game's target panel
+// (whose pair of units is at 825E2020) gives the damage of a light, middle and heavy attack (the game's panel gives
+// their chances), from the native rules without rolling anything (sf3::rules::ForecastAttack).
+//
 // Who is the player's unit: the move state's enter (82105760) records it; the AI's walk enter
 // (8210A7D8) clears it, and the AI's planning (821116B8) never gets either change.
 //
@@ -43,7 +47,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <mutex>
+#include <memory>
 #include <mutex>
 #include <queue>
 #include <vector>
@@ -53,7 +57,10 @@
 #include <rex/ui/ui_system.h>
 #include <rex/ppc/hook.h>
 
+#include <imgui.h>
+
 #include "sf3_guest.h"
+#include "sf3_rules.h"
 #include "sf3_settings.h"
 
 #define SF3_GUEST(symbol) extern "C" void symbol(PPCContext& __restrict, u8*);
@@ -65,6 +72,8 @@ SF3_GUEST(sub_820F8F08)  // MoveGrid_SpreadReach
 SF3_GUEST(sub_820F9BE0)  // MoveGrid_MarkEnemies
 SF3_GUEST(sub_820F9F28)  // MoveGrid_SetupRange
 SF3_GUEST(sub_8211CCC8)  // BattleUnit_IsAlly
+SF3_GUEST(sub_8211CD10)  // BattleUnit_IsEnemy(unit, other)
+SF3_GUEST(sub_821208E8)  // UnitArray_ActiveAt(units, x, y)
 SF3_GUEST(sub_8217BFF0)  // TileHighlight_Add(highlight, count, 0, colour, tiles): the layer
 SF3_GUEST(sub_8217C2E8)  // TileHighlight_Remove(highlight, layer)
 #undef SF3_GUEST
@@ -677,6 +686,8 @@ REX_HOOK_RAW(sub_82102010) {
 
 // The highlight's per-frame update: the hover goes once neither the move wheel nor the cursor ran
 // for two of them.
+void UpdateForecast(PPCContext& ctx, u8* base);  // below, with the damage forecast
+
 REX_HOOK_RAW(sub_8217C350) {
   if (Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) g_battle_frame = std::chrono::steady_clock::now();
   if (g_hover.Shown() && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
@@ -690,7 +701,9 @@ REX_HOOK_RAW(sub_8217C350) {
       ctx.f1.f64 = dt;
     }
   }
+  const bool battle_frame = Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20);
   __imp__sub_8217C350(ctx, base);
+  if (battle_frame) UpdateForecast(ctx, base);
 }
 
 // The input's per-frame update: on the AI's turn, RT reads held, so the game fast-forwards as it does
@@ -715,6 +728,99 @@ REX_HOOK_RAW(sub_820C7428) {
   if (std::chrono::steady_clock::now() - g_battle_frame > std::chrono::milliseconds(250)) return;
   Store32(base, input + 0x20 + kButtonSpeed * 8, 2);
 }
+
+// ------------------------------------------------------------------------------------------------
+// The damage forecast
+// ------------------------------------------------------------------------------------------------
+
+struct Forecast {
+  std::array<sf3::rules::AttackForecast, 3> attack{};  // light, middle, heavy
+  int32_t hp = 0;                                      // the target's HP now
+  std::chrono::steady_clock::time_point when;          // shown while fresh
+};
+std::mutex g_forecast_mutex;
+Forecast g_forecast;
+
+// The target panel's pair (TargetPanel_Refresh, 820F3E40, shows the chances of these two): +0 the
+// attacker, +4 the target.
+constexpr uint32_t kPanelPair = 0x825E2020;
+
+// Is the command wheel the attack wheel: A reads "Light" (slot +8, UTF-16; the North American text).
+bool AttackWheelUp(const u8* base) {
+  const uint32_t ui = Ui(base);
+  if (ui == 0) return false;
+  const uint32_t slot = ui + 0x1A74 + 0x28;
+  const uint32_t label = Load32(base, slot + 8);
+  if (Load32(base, slot) == 0 || label == 0) return false;
+  static constexpr char16_t kLight[] = u"Light";
+  for (uint32_t i = 0; i < 6; ++i)
+    if (Load16(base, label + i * 2) != uint16_t(kLight[i])) return false;
+  return true;
+}
+
+// Each battle frame: the forecast for the panel's pair while the attack wheel is up.
+void UpdateForecast(PPCContext& ctx, u8* base) {
+  if (!Sf3Config().damage_forecast.Get() || !AttackWheelUp(base)) return;
+  const uint32_t attacker = Load32(base, kPanelPair), target = Load32(base, kPanelPair + 4);
+  if (attacker == 0 || target == 0 || Call(sub_8211CD10, ctx, base, attacker, target) == 0) return;
+  Forecast f;
+  for (int32_t i = 0; i < 3; ++i) f.attack[size_t(i)] = sf3::rules::ForecastAttack(ctx, base, attacker, target, i + 1);
+  f.hp = LoadS32(base, target + 4);
+  f.when = std::chrono::steady_clock::now();
+  std::lock_guard lock(g_forecast_mutex);
+  g_forecast = f;
+}
+
+// Draws the forecast under the game's target panel (x 895 to 1210 and y 165 to 315 of its 1280x720
+// picture), in the game's picture fitted to the window as the pointer is.
+class ForecastPanel final : public rex::ui::DialogBase {
+ public:
+  bool Draw(ImGuiIO& io) override {
+    Forecast f;
+    {
+      std::lock_guard lock(g_forecast_mutex);
+      f = g_forecast;
+    }
+    if (std::chrono::steady_clock::now() - f.when > std::chrono::milliseconds(200)) return true;
+    if (g_ui != nullptr && g_ui->IsAnyOverlayVisible()) return true;
+    float w = io.DisplaySize.x, h = w * 9.0f / 16.0f;
+    if (h > io.DisplaySize.y) {
+      h = io.DisplaySize.y;
+      w = h * 16.0f / 9.0f;
+    }
+    const float scale = w / 1280.0f, x0 = (io.DisplaySize.x - w) / 2, y0 = (io.DisplaySize.y - h) / 2;
+    ImGui::SetNextWindowPos({x0 + 895 * scale, y0 + 320 * scale}, ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints({315 * scale, 0}, {1e6f, 1e6f});
+    ImGui::SetNextWindowBgAlpha(0.8f);
+    ImGui::Begin("##sf3_forecast", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+                     ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::SetWindowFontScale(std::max(scale * 1.9f, 1.0f));
+    const ImVec4 dim{0.75f, 0.75f, 0.75f, 1}, ko{1.0f, 0.45f, 0.35f, 1}, gold{1.0f, 0.85f, 0.35f, 1};
+    static const char* const kNames[3] = {"Light", "Med", "Hard"};
+    for (size_t i = 0; i < 3; ++i) {
+      const sf3::rules::AttackForecast& a = f.attack[i];
+      ImGui::TextColored(dim, "%s", kNames[i]);
+      ImGui::SameLine(80 * scale * 1.9f);
+      if (a.guarded) {
+        ImGui::TextColored(dim, "guarded");
+        continue;
+      }
+      ImGui::TextColored(a.damage >= f.hp ? ko : ImVec4{1, 1, 1, 1}, "%d%s", a.damage, a.damage >= f.hp ? " KO" : "");
+      if (a.critical > 0) {
+        ImGui::SameLine();
+        ImGui::TextColored(gold, " crit %d (%d%%)", a.critical_damage, a.critical);
+      } else if (a.element_chance > 0) {
+        ImGui::SameLine();
+        ImGui::TextColored(gold, " +%d (%d%%)", a.element_damage, a.element_chance);
+      }
+    }
+    if (f.attack[0].dodge > 0) ImGui::TextColored(dim, "Dodges %d%% of hits", f.attack[0].dodge);
+    ImGui::End();
+    return true;
+  }
+};
 
 // The camera, from a model's draw: c4 its view x projection, then c8 its view.
 REX_HOOK_RAW(sub_821E3E40) {
@@ -745,6 +851,7 @@ void Attach(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input) {
 #ifdef SF3_RETAIL
   g_ui = &ui;
   g_input = &input;
+  ui.AddDialog(std::make_unique<ForecastPanel>());
 #else
   (void)ui;
   (void)input;

@@ -363,7 +363,7 @@ unit or tile, it needs the battle camera's matrices to place it (the native rend
 | # | Idea | What the video shows | SF3 today | Rough size |
 |---|------|----------------------|-----------|------------|
 | J | Turn number over each unit | A small number beside every unit's HP bar, matching its slot in the "Combat Timeline" down the left side | Portraits in turn order at the top left, but you must match faces to units | medium (overlay placed in 3D) |
-| K | Hit and damage forecast | Before confirming an attack, a panel with each side's hit chance and the damage (e.g. "100% / 173 Damage") | Light/Med/Hard on the wheel, no numbers seen | medium. The hit and damage formulas are already native (`sf3_rules.cpp`, `sf3_units.cpp`), so the numbers can be computed exactly |
+| K | Hit and damage forecast | Before confirming an attack, a panel with each side's hit chance and the damage (e.g. "100% / 173 Damage") | The game's target panel gives the L/M/H hit chances, not the damage | **built** (2026-12-21), `sf3.damage_forecast`: see below |
 | L | Tile info under the cursor | "Height" and its value at the top right for the hovered tile | Not seen | small to medium (terrain height is in the tile, `Terrain_TileAt` +1). Could also show the move cost and the AP left |
 | M | Show units only ("Change Display") | One key darkens the terrain so only units, HP bars and numbers show, for crowded or hidden spots | Not seen | medium to large (needs the draw order of terrain vs units). The native renderer may make it easier |
 | N | Top-down "Tactical View" | Shift switches to a bird's-eye camera to read positions and heights. Orders aren't given from it | Camera is fixed per stage as far as seen | large (camera override) |
@@ -376,6 +376,24 @@ unit or tile, it needs the battle camera's matrices to place it (the native rend
 | U | Keyboard prompts that match the keys | The footer shows the actual keys ("F/Enter Move Here", "Esc Cancel") | The wheel shows pad buttons | small to medium: swap the button glyphs for key names when the keyboard was last used (the launcher already has controller glyphs) |
 | V | View Battlefield | One key frees the camera to look round the whole map | B Cursor already roams the map | none |
 
+### K. Damage forecast (built)
+
+**Built** (2026-12-21), setting `sf3.damage_forecast`, on by default. While the attack wheel is up
+on an enemy, a panel under the game's target panel (which already shows the L/M/H hit chances)
+gives the damage of each attack, a heavy attack's critical damage and chance, a middle attack's
+element extra and chance, the target's dodge chance, and "KO" when the damage reaches its HP.
+
+**How.** The panel's pair of units is at 825E2020 (+0 attacker, +4 target), the same pair the
+game's own chances come from (TargetPanel_Refresh, 820F3E40). Each battle frame (after the tile
+highlight's update), if the wheel's A reads "Light", `sf3::rules::ForecastAttack` works the numbers
+out from the native rules (`AttackDamage`, shared with `AttackResult`, which rolls nothing), and an
+ImGui overlay draws them in the game's picture. Not shown: an ally's damage (assists), specials,
+and the counter-attack.
+
+**Checked.** In POW Rescue with battle_driver attacking at random: 10 of 10 attacks (light, middle,
+heavy) dealt exactly the forecast. In an earlier run the target's hits-in-a-row count (+2B0, which
+raises the damage) changed between the forecast and the hit, and the forecast follows it each frame.
+
 ## 4. Settings
 
 Put the options in one "Battle" group (in the Game tab, or a new tab between Controls and
@@ -386,6 +404,7 @@ Achievements), saved in `sf3.toml`:
 - `sf3.click_to_move` (built)
 - `sf3.fast_walk` (built)
 - `sf3.fast_ai_turns` (built)
+- `sf3.damage_forecast` (built)
 - `sf3.step_on_first_press`
 - `sf3.battle_speed` and `sf3.battle_speed_mode`
 - `hid.keybind_threat` for idea F
