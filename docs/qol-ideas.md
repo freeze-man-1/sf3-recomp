@@ -191,6 +191,9 @@ white where a click would walk and red where it wouldn't, using the game's own t
 layers. It goes while the cursor is on a unit, while a window is open, and after the pointer rests
 4 seconds.
 
+**Path preview built** (2026-12-21): the tiles the walk would cross are lit amber between the unit
+and the hovered tile. The AP left on arrival (the rest of idea G) isn't shown yet.
+
 
 **For the player.** Open the cursor (B on the move wheel, or move the mouse). Put it on a tile in
 range and press A (or click). The unit walks there by the shortest path and the move wheel comes

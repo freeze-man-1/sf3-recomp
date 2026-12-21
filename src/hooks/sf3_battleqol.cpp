@@ -18,7 +18,8 @@
 // tile's top is projected with the last of those; the nearest tile whose top holds the pointer wins.
 // The tile under the pointer gets a layer of the game's tile highlight (battle +20: up to five
 // layers, added by 8217BFF0 and taken away by 8217C2E8, as the cursor marks its own tile): white
-// where a click walks, red where it doesn't. It goes once the move wheel and the cursor stop running
+// where a click walks, red where it doesn't; a second layer lights, in amber, the tiles the walk
+// would cross on the way (the same FindPath the walk follows). It goes once the move wheel and the cursor stop running
 // (checked from the highlight's per-frame update, 8217C350), or the pointer rests for 4 seconds.
 //
 // Who is the player's unit: the move state's enter (82105760) records it; the AI's walk enter
@@ -344,36 +345,65 @@ bool Clicked() {
 // ------------------------------------------------------------------------------------------------
 
 constexpr uint32_t kHoverWalk = 0xC0FFFFFFu, kHoverNo = 0xC0FF2020u;  // ARGB, as the game's
+constexpr uint32_t kHoverPath = 0xA0FFE040u;                           // the steps on the way
+constexpr size_t kPathMax = 64;                                        // tiles in the path layer
+
+// A layer of the battle's tile highlight this added.
+struct Layer {
+  uint32_t addr = 0, colour = 0, count = 0;
+};
 
 struct Hover {
-  uint32_t highlight = 0, layer = 0, colour = 0;  // the layer shown, 0 for none
-  Tile tile{}, from{};                             // its tile, and where the unit stood
-  bool seen = false;                               // a move or cursor update asked for it
-  int missed = 0;                                  // highlight updates without that
-  float px = -1, py = -1;                          // the pointer, to see it rest
+  uint32_t highlight = 0;
+  Layer target, path;     // the hovered tile; the tiles between the unit and it
+  Tile tile{}, from{};    // the hovered tile, and where the unit stood
+  bool seen = false;      // a move or cursor update asked for it
+  int missed = 0;         // highlight updates without that
+  float px = -1, py = -1; // the pointer, to see it rest
   std::chrono::steady_clock::time_point moved;
+  bool Shown() const { return target.addr != 0 || path.addr != 0; }
 };
 Hover g_hover;
 
-// Is the layer still the one this added: in use, one tile, this colour (the battle may have ended
-// and its highlight been freed or rebuilt).
-bool HoverLayerValid(const u8* base) {
-  const uint32_t h = g_hover.highlight, l = g_hover.layer;
+// Is the layer still the one this added: in use, as many tiles, this colour (the battle may have
+// ended and its highlight been freed or rebuilt).
+bool LayerValid(const u8* base, const Layer& layer) {
+  const uint32_t h = g_hover.highlight, l = layer.addr;
   if (h == 0 || l == 0 || Battle(base) == 0 || Load32(base, Battle(base) + 0x20) != h) return false;
   if (l < h + 16 || l >= h + 16 + 5 * 32 || (l - h - 16) % 32 != 0) return false;
-  return Load32(base, l) == 1 && Load32(base, l + 12) == g_hover.colour && Load32(base, l + 20) == 1;
+  return Load32(base, l) == 1 && Load32(base, l + 12) == layer.colour && Load32(base, l + 20) == layer.count;
+}
+
+void RemoveLayer(PPCContext& ctx, u8* base, Layer& layer) {
+  if (layer.addr != 0 && LayerValid(base, layer)) {
+    Frame frame(ctx, base, 64);
+    Call(sub_8217C2E8, ctx, base, g_hover.highlight, layer.addr);
+  }
+  layer = {};
 }
 
 void HideHover(PPCContext& ctx, u8* base) {
-  if (g_hover.layer != 0 && HoverLayerValid(base)) {
-    Frame frame(ctx, base, 64);
-    Call(sub_8217C2E8, ctx, base, g_hover.highlight, g_hover.layer);
-  }
-  g_hover.layer = g_hover.highlight = g_hover.colour = 0;
+  RemoveLayer(ctx, base, g_hover.path);
+  RemoveLayer(ctx, base, g_hover.target);
+  g_hover.highlight = 0;
 }
 
-// Shows the tile under the pointer, or nothing. Called each frame by the move wheel and the cursor
-// with whether the grid is the player's unit's (so a click there would mean something).
+// Adds a layer of these tiles; an empty layer if the highlight is full (five layers, 512 tiles).
+Layer AddLayer(PPCContext& ctx, u8* base, uint32_t highlight, const std::vector<Tile>& tiles, uint32_t colour) {
+  if (tiles.empty() || tiles.size() > kPathMax) return {};
+  Frame frame(ctx, base, 64 + 2 * kPathMax);
+  const uint32_t buf = frame.At(48);
+  for (size_t i = 0; i < tiles.size(); ++i) {
+    Store8(base, buf + uint32_t(2 * i), uint8_t(tiles[i].row));
+    Store8(base, buf + uint32_t(2 * i + 1), uint8_t(tiles[i].col));
+  }
+  const uint32_t addr = uint32_t(Call(sub_8217BFF0, ctx, base, highlight, uint32_t(tiles.size()), 0, colour, buf));
+  if (addr == 0) return {};
+  return {addr, colour, uint32_t(tiles.size())};
+}
+
+// Shows the tile under the pointer and the way there, or nothing. Called each frame by the move
+// wheel and the cursor with whether the grid is the player's unit's (so a click would mean something).
 void UpdateHover(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
   g_hover.seen = true;
   float px = 0, py = 0;
@@ -391,23 +421,29 @@ void UpdateHover(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
     return;
   }
   const Tile from = TileAt(base, unit + 0x10);
-  if (g_hover.layer != 0 && !HoverLayerValid(base)) g_hover.layer = 0;  // gone with the battle
-  if (g_hover.layer != 0 && g_hover.tile == tile && g_hover.from == from) return;
-  const uint32_t colour = CanWalkTo(base, unit, tile) ? kHoverWalk : kHoverNo;
+  // Gone with the battle, or taken by the game: forget it, and draw both again.
+  if ((g_hover.target.addr != 0 && !LayerValid(base, g_hover.target)) ||
+      (g_hover.path.addr != 0 && !LayerValid(base, g_hover.path))) {
+    g_hover.target = g_hover.path = {};
+  }
+  if (g_hover.target.addr != 0 && g_hover.tile == tile && g_hover.from == from) return;
   HideHover(ctx, base);
   const uint32_t highlight = Load32(base, Battle(base) + 0x20);
   if (highlight == 0) return;
-  Frame frame(ctx, base, 64);
-  const uint32_t tiles = frame.At(48);
-  Store8(base, tiles, uint8_t(tile.row));
-  Store8(base, tiles + 1, uint8_t(tile.col));
-  const uint32_t layer = uint32_t(Call(sub_8217BFF0, ctx, base, highlight, 1, 0, colour, tiles));
-  if (layer == 0) return;  // all five layers or 512 tiles in use
+  const bool walk = CanWalkTo(base, unit, tile);
   g_hover.highlight = highlight;
-  g_hover.layer = layer;
-  g_hover.colour = colour;
   g_hover.tile = tile;
   g_hover.from = from;
+  if (walk) {
+    // The walk takes this path (FindPath); light the steps between, not the unit's tile or the end.
+    std::vector<Tile> path = FindPath(base, from, tile);
+    if (path.size() > 2) {
+      std::vector<Tile> steps(path.begin() + 1, path.end() - 1);
+      g_hover.path = AddLayer(ctx, base, highlight, steps, kHoverPath);
+    }
+  }
+  g_hover.target = AddLayer(ctx, base, highlight, {tile}, walk ? kHoverWalk : kHoverNo);
+  if (!g_hover.Shown()) g_hover.highlight = 0;
 }
 
 // The grid for the player's unit again, from where its move started, as the move state sets it up
@@ -608,7 +644,7 @@ REX_HOOK_RAW(sub_82102010) {
 // The highlight's per-frame update: the hover goes once neither the move wheel nor the cursor ran
 // for two of them.
 REX_HOOK_RAW(sub_8217C350) {
-  if (g_hover.layer != 0 && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
+  if (g_hover.Shown() && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
     g_hover.missed = g_hover.seen ? 0 : g_hover.missed + 1;
     g_hover.seen = false;
     if (g_hover.missed >= 2) {

@@ -429,6 +429,12 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   Cassius's tile and on the grass past the wall, gone after 4 s and back on a nudge, none in the
   turn-start cursor; clicks still walk; 5 minutes of battle_driver to turn 6 with the pointer over
   the field, no crash. Alpha 0xC0: at 0x90 white barely showed on the teal range tiles.
+- Path preview (2026-12-21): when the hovered tile is walkable, a second layer (amber, 0xA0FFE040)
+  lights the tiles between the unit and it, from the same FindPath the walk follows (walking
+  through allies included). Two of the highlight's five layers; if it is full, the path or the tile
+  is simply not drawn. Play-test: a straight path ahead, a path through Cassius's tile (the click
+  then walked exactly that way), Dragan's path on turn 5 beside an enemy; 5 more minutes of
+  battle_driver, no crash.
   the turn before a step's first move could reach.
 
 Battle AI helpers (src/hooks/sf3_battleai.cpp, retail only, addresses in
