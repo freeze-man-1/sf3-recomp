@@ -29,8 +29,10 @@ ordinary PC program.
   of the Xbox 360 GPU is there too, under Renderer).
 - **Better picture:** internal resolution up to 3x (4K), 4x MSAA for 3D battles, anisotropic texture filtering,
   VSync and a frame-rate target.
-- **Launcher and menu:** a settings launcher before the game (graphics, audio, controls, game folder) and an in-game
-  menu (Escape, or the controller's Guide button).
+- **Launcher and menu:** a themed, tabbed settings launcher before the game (game, display, audio, controls,
+  achievements) and the same tabs in an in-game menu (Escape, or the controller's Guide button), usable with a
+  controller alone.
+- **Your own controls:** change any controller button or key; the game and its menus follow.
 - **Saves kept safe:** saves live in your user folder with their last 5 backups.
 - **Achievements:** the game's 40 achievements (1000 gamerscore) unlock as you play, with a notification, and are
   kept on your PC. See [the list](docs/ACHIEVEMENTS.md).
@@ -55,7 +57,7 @@ ordinary PC program.
    renderer's shaders from its effect files, and checks that every file is exactly the one the release was made
    with. It takes about 10 minutes and up to 2 GB of memory per processor core. Run it again after an update (it
    says "Already built" when nothing changed).
-4. Start `spectralforce3`. The game's launcher opens: pick your disc on the Game page and press **Play**.
+4. Start `spectralforce3`. The game's launcher opens: pick your disc on the Game tab and press **Play**.
 
 ### Requirements
 
@@ -74,10 +76,13 @@ Xbox controllers and other gamepads work out of the box. On the keyboard:
 | Shift + arrow keys | D-pad |
 | Space / Backspace | A / B |
 | Enter or X | Start |
-| Escape, or Guide (Back + Start) on a controller | menu: settings, achievements, back to launcher, quit |
+| Escape, or Guide (Back + Start) on a controller | menu: resume, settings, achievements, back to launcher, quit |
 | F7 | the achievements list |
 
-Every key can be changed on the launcher's Controls page.
+Every key and every controller button can be changed on the **Controls** tab of the launcher or the in-game menu:
+choose an action, press the new button or key, and the action that had it takes the old one. There are presets
+(A and B swapped; arrow keys). The launcher and the menu work with a controller alone: A chooses, B goes back,
+LB / RB switch tabs, and Start plays.
 
 ### Where things are kept
 

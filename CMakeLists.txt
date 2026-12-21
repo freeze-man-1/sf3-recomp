@@ -38,7 +38,11 @@ option(SF3_PE_STAMP "Set the PDB GUID of Windows programs from their bytes (need
 # Host sources. src/main.cpp stays on the executable.
 set(SF3_HOST_SOURCES src/hooks/sf3_hooks.cpp src/hooks/sf3_bgm.cpp src/hooks/sf3_imports.cpp src/hooks/sf3_crt.cpp src/hooks/sf3_xmp.cpp src/hooks/sf3_d3dx_codec.cpp src/hooks/sf3_xapi.cpp src/hooks/sf3_heap.cpp src/hooks/sf3_sound.cpp src/hooks/sf3_sfx.cpp src/hooks/sf3_xaudio.cpp src/hooks/sf3_movie.cpp src/hooks/sf3_present.cpp src/hooks/sf3_render.cpp src/hooks/sf3_d3dcount.cpp src/hooks/sf3_crt_runtime.cpp src/hooks/sf3_tables.cpp src/hooks/sf3_rules.cpp src/hooks/sf3_units.cpp src/hooks/sf3_skillplay.cpp src/hooks/sf3_battlemap.cpp src/hooks/sf3_movegrid.cpp src/hooks/sf3_battleai.cpp src/hooks/sf3_teststate.cpp src/hooks/sf3_stageobj.cpp src/hooks/sf3_engine.cpp src/hooks/sf3_leaf.cpp src/sf3_launcher.cpp src/sf3_saves.cpp src/sf3_achievements.cpp src/native/sf3_native_gpu.cpp src/native/sf3_native_textures.cpp src/native/sf3_native_draws.cpp src/native/sf3_native_d3d.cpp src/native/sf3_native_driver.cpp
                      third_party/imgui_vulkan/imgui_impl_vulkan.cpp
-                     src/sf3_menu.cpp src/sf3_disc.cpp)
+                     src/sf3_menu.cpp src/sf3_disc.cpp src/sf3_pad.cpp src/sf3_ui.cpp
+                     src/sf3_settings_view.cpp)
+
+# The menus' fonts, compiled in (src/sf3_ui.cpp).
+include(cmake/sf3_fonts.cmake)
 
 # The movie decoder (src/hooks/sf3_movie.cpp) uses FFmpeg, built from source by default.
 include(cmake/sf3_ffmpeg.cmake)
@@ -75,9 +79,11 @@ macro (sf3_add_build exe manifest_name output_dir)
   # The native renderer's textures use the SDK's Xenos texture layouts (rex::xenos, static).
   target_link_libraries(${exe}_common PRIVATE rex::xenos)
   target_include_directories(${exe}_common PRIVATE ${SF3_VULKAN_INCLUDE}
-                             ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui_vulkan)
+                             ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui_vulkan ${SF3_FONTS_DIR})
   # ImGui's Vulkan backend loads its functions through ImGui_ImplVulkan_LoadFunctions.
   target_compile_definitions(${exe}_common PRIVATE IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+  # The launcher's About tab names the release.
+  set_property(SOURCE src/sf3_settings_view.cpp APPEND PROPERTY COMPILE_DEFINITIONS SF3_VERSION="${SF3_VERSION}")
   if (TARGET sf3_ffmpeg_build)
     add_dependencies(${exe}_common sf3_ffmpeg_build)
   endif ()

@@ -123,17 +123,44 @@ ignored.
 - Launch defaults (src/main.cpp OnConfigure, title layer): title.game_root = $SF3_DISC or
   /run/media/local-admin/SF3 (SF3_DEFAULT_DISC in main.cpp), hid.mnk_mode = true.
   The bare binary runs with no arguments; command-line flags and the config file still override.
-- Launcher (2026-12-13): src/sf3_launcher.cpp, an ImGui screen shown by Sf3Main (REX_TITLE_APP_MAIN)
-  before LaunchTitle. Pages: Home, Graphics, Audio, Controls (key capture), Game, Advanced. Edits are
-  staged; Save writes live settings at the runtime layer + SettingsRegistry::Save(sf3.toml), and
-  patches init-only (frozen) settings into the TOML directly. If anything only applies on start, Play
-  restarts the process with SF3_AUTOPLAY=1, which skips the launcher once. sf3.skip_launcher skips it
-  always; sf3.music_volume scales the BGM.
-  Testing without a mouse: SF3_LAUNCHER_PAGE=<0-5> opens a page; SF3_LAUNCHER_TEST="a.b=v;...;play"
-  stages values and presses save/play/quit. Screenshots: run with --ui.sdl.video_driver=x11 and
+- Launcher (2026-12-13, redesigned 2026-12-20 for 0.1.3): src/sf3_launcher.cpp, an ImGui screen shown by Sf3Main
+  (REX_TITLE_APP_MAIN) before LaunchTitle. Tabs: Game (Play, game file, language, skip launcher, folders), then the
+  tabs of src/sf3_settings_view.cpp, which the in-game menu shows too: Display, Audio, Controls, Achievements, About.
+  The look is src/sf3_ui.cpp (palette, gold frame, spaced capitals, slide toggles, controller glyphs, all ImGui
+  primitives); fonts are Noto Serif Display Bold and Noto Sans (OFL, third_party/fonts) compiled in by
+  cmake/sf3_fonts.cmake and added to ReXGlue's atlas in Sf3Main (sf3::ui::LoadFonts). Every change is written at
+  once (staged, then Save in Tick outside the frame: live settings at the runtime layer + SettingsRegistry::Save,
+  frozen init-only ones patched into the TOML); a slider writes when let go. If anything only applies on start,
+  Play restarts the process with SF3_AUTOPLAY=1, which skips the launcher once. The "... by default" lines come from
+  the settings' defaults (ShownDefault: hid.mnk_mode and gpu.driver are set at the title layer in main.cpp).
+  Controller: the launcher reads pads straight from SDL (sf3::pad::ReadPhysical) and feeds ImGui nav; LB/RB, Q/E or
+  PageUp/PageDown switch tabs, Start plays.
+  Testing without a mouse: SF3_LAUNCHER_PAGE=<0-5> opens a tab; SF3_LAUNCHER_TEST="a.b=v;pad:A=B;key:0=K;save|play|quit"
+  sets values, remaps (pad:<game's button>=<controller button>, key:<action row>=<key>) and presses save/play/quit.
+  Screenshots: run with --ui.sdl.video_driver=x11 and
   `ffmpeg -f x11grab -window_id <id from xwininfo -root -tree> -i :0 -frames:v 1 out.png`.
-- In-game menu (src/sf3_menu.cpp): Escape (ui.bind.menu) opens Resume / Settings (the SDK F4 overlay) /
-  Back to launcher (restart with SF3_SHOW_LAUNCHER=1) / Quit, with a confirm for the last two. Added
+  Clicking and pressing in tests, away from the desktop (2026-12-21): a private rootful X server,
+  `Xwayland :7 -geometry 1280x800 -decorate`, the game with DISPLAY=:7, and libXtst's XTestFake* calls through
+  python ctypes on :7 (no xdotool needed). Add --gpu.vsync=false: a window the compositor hides (another window
+  over it, a blanked screen) presents once a second with VSync, and ImGui's navigation then sees almost no frames.
+  ImGui pitfalls met here (1.92.5): InvisibleButton leaves out keyboard / pad navigation unless it gets
+  ImGuiButtonFlags_EnableNav (every sf3_ui widget is one); and while a menu is open ReXGlue hands the keys to ImGui
+  and not to its input system, so IKeyCapture sees nothing: the key capture reads ImGui's keys
+  (kImGuiKeys in sf3_settings_view.cpp, the reverse of ReXGlue's table in src/ui/imgui_host.cpp). The test pad
+  (SF3_MENU_TEST=press:) taps for 120 ms: ImGui repeats a nav move held past about 0.2 s.
+- Controller remapping (2026-12-20, src/sf3_pad.cpp): an input driver named "sdl3" that wraps ReXGlue's SDL3 driver
+  (the pattern of the native GPU driver): main.cpp registers its module and loads rexhid-sdl3, which ReXGlue would
+  skip because a connected module already serves "sdl3". GetDeviceState and TakeDevicePresses remap the pad before
+  InputSystem (and so XInputGetState, the game's menus and the keystroke queue) sees it: the game's button N reads
+  the controller button sf3.pad_<n> names (16 settings, a permutation: assigning swaps). Triggers map to buttons
+  (pressed above 30) and back (255). The map is one packed atomic, reloaded after a save. The keyboard is not a
+  driver (ReXGlue's keyboard pad uses hid.keybind_*), so the Controls tab edits those keys directly and swaps keys on
+  a conflict. Our menus read SDL directly, unmapped: they always choose with A and go back with B.
+  SF3_PAD_LOG=1 logs each button change as the pad has it and as the game gets it.
+- In-game menu (src/sf3_menu.cpp): Escape (ui.bind.menu) opens the launcher's panel over the game (since 0.1.3):
+  Game tab with Resume / Back to launcher (restart with SF3_SHOW_LAUNCHER=1) / Quit, with a confirm for the last
+  two, then the settings tabs of Sf3SettingsView (one view for the process; its saves are posted to the UI thread).
+  About opens the SDK F4 overlay, Achievements the SDK F7 list; SF3_MENU_TEST=open:<tab> opens it at a tab. Added
   only after the launcher closes so Escape stays free there. The game keeps running behind it.
   Quit through RequestShutdown exits cleanly (exit 0, no GPU assert; that assert came from SIGINT/kill).
   Controller: Guide, or Back+Start together, toggles it. The SDK hides pads while a menu holds the

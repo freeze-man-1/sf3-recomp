@@ -3,6 +3,8 @@
 
 #include <rex/setting.h>
 
+#include <string>
+
 class Sf3Settings : public rex::SettingOwner {
  public:
   Sf3Settings() : SettingOwner("sf3") {}
@@ -13,6 +15,23 @@ class Sf3Settings : public rex::SettingOwner {
   REX_SETTING(bool, show_fps, false, "Show the game's frame rate in the top right corner");
   REX_SETTING(bool, battle_msaa, false,
               "Draw battles with the game's 4x MSAA (four tiled passes; about 20% slower)");
+  // Controller mapping (sf3_pad.h): the controller button that does the game's <name> button's job.
+  REX_SETTING(std::string, pad_a, "A", "Controller button for the game's A");
+  REX_SETTING(std::string, pad_b, "B", "Controller button for the game's B");
+  REX_SETTING(std::string, pad_x, "X", "Controller button for the game's X");
+  REX_SETTING(std::string, pad_y, "Y", "Controller button for the game's Y");
+  REX_SETTING(std::string, pad_lb, "LB", "Controller button for the game's LB");
+  REX_SETTING(std::string, pad_rb, "RB", "Controller button for the game's RB");
+  REX_SETTING(std::string, pad_lt, "LT", "Controller button for the game's LT");
+  REX_SETTING(std::string, pad_rt, "RT", "Controller button for the game's RT");
+  REX_SETTING(std::string, pad_start, "Start", "Controller button for the game's Start");
+  REX_SETTING(std::string, pad_back, "Back", "Controller button for the game's Back");
+  REX_SETTING(std::string, pad_ls, "LS", "Controller button for the game's LS");
+  REX_SETTING(std::string, pad_rs, "RS", "Controller button for the game's RS");
+  REX_SETTING(std::string, pad_up, "Up", "Controller button for the game's Up");
+  REX_SETTING(std::string, pad_down, "Down", "Controller button for the game's Down");
+  REX_SETTING(std::string, pad_left, "Left", "Controller button for the game's Left");
+  REX_SETTING(std::string, pad_right, "Right", "Controller button for the game's Right");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

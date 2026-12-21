@@ -28,7 +28,10 @@
 #include <rex/path_settings.h>
 #include <rex/xam/achievement_manager.h>
 
+#include <algorithm>
 #include <atomic>
+#include <filesystem>
+#include <fstream>
 #include <chrono>
 #include <cstdlib>
 #include <mutex>
@@ -139,6 +142,34 @@ Count Counted() {
       ++count.unlocked;
       count.gamerscore += a.gamerscore;
     }
+  }
+  return count;
+}
+
+std::vector<Entry> List() {
+  std::lock_guard lock(g_mutex);
+  if (!g_manager) return {};
+  std::vector<Entry> out;
+  for (const auto& a : g_manager->ListAchievements()) {
+    Entry e;
+    e.id = a.id;
+    e.name = a.label;
+    e.unlocked = g_manager->IsUnlocked(a.id);
+    e.description = e.unlocked || a.unachieved_description.empty() ? a.description
+                                                                    : a.unachieved_description;
+    e.gamerscore = a.gamerscore;
+    out.push_back(std::move(e));
+  }
+  std::sort(out.begin(), out.end(), [](const Entry& a, const Entry& b) { return a.id < b.id; });
+  return out;
+}
+
+size_t CountSaved(const std::string& user_root) {
+  // ReXGlue writes one "[unlocked.<id>]" table an unlock.
+  std::ifstream in(std::filesystem::path(user_root) / "achievements" / "415407D3.toml");
+  size_t count = 0;
+  for (std::string line; std::getline(in, line);) {
+    if (line.rfind("[unlocked.", 0) == 0) ++count;
   }
   return count;
 }

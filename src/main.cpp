@@ -20,8 +20,10 @@
 #include "sf3_disc.h"
 #include "sf3_launcher.h"
 #include "sf3_menu.h"
+#include "sf3_pad.h"
 #include "sf3_saves.h"
 #include "sf3_settings.h"
+#include "sf3_ui.h"
 #include "native/sf3_native_driver.h"
 #include "native/sf3_native_gpu.h"
 #include "hooks/sf3_bgm.h"
@@ -110,21 +112,29 @@ class Sf3App : public rex::app::TitleApp {
   // what would otherwise be left to static teardown after they are gone: first what reads guest
   // memory or outlives the game in SDL, then the game (TitleApp::OnStop), then what belongs to its
   // file system.
-#ifdef SF3_RETAIL
-  // The native renderer's graphics driver (src/native/sf3_native_driver.cpp) wraps ReXGlue's null
-  // driver and adds the GPU interrupts of Direct3D direct mode. It serves the name "null", so it
-  // is what gpu.driver = "null" (the native renderer) picks; "any" means Vulkan. The modules load
-  // before the settings apply, so it is always registered.
+  // The controller mapping (src/sf3_pad.cpp) is an input driver named "sdl3" that wraps
+  // ReXGlue's SDL3 driver, so hid.drivers = "sdl3" picks it; ReXGlue then does not load the one it
+  // wraps by itself, so it is loaded here.
+  //
+  // The native renderer's graphics driver (src/native/sf3_native_driver.cpp, retail) wraps
+  // ReXGlue's null driver and adds the GPU interrupts of Direct3D direct mode. It serves the name
+  // "null", so it is what gpu.driver = "null" (the native renderer) picks; "any" means Vulkan. The
+  // modules load before the settings apply, so both are always registered.
   void OnModules(std::vector<std::string>& modules) override {
     TitleApp::OnModules(modules);
+    modules.push_back("rexhid-sdl3");
+#ifdef SF3_RETAIL
     // Ours serves the driver name "null", so the app would not load ReXGlue's: load it here.
     modules.push_back("rexgpu-xenos-null");
+#endif
   }
   void OnRegisterModules(std::vector<rex::IModule*>& modules) override {
     TitleApp::OnRegisterModules(modules);
+    modules.push_back(&sf3::pad::GetModule());
+#ifdef SF3_RETAIL
     modules.push_back(&sf3::native::driver::GetModule());
-  }
 #endif
+  }
 
   void OnStop() override {
     // Its present thread draws to the window and converts textures from guest memory, which goes
@@ -202,6 +212,8 @@ static int Sf3Main(Sf3App& app, const rex::CLIArgList& args) {
   if (app.Init(args)) {
     // The native renderer draws the window from here on, the launcher included.
     if (sf3::native::Enabled()) sf3::native::Attach(app.GetUI(), app.GetGraphics());
+    // The fonts of the launcher and the in-game menu.
+    sf3::ui::LoadFonts(app.GetUI());
     bool play = Sf3Config().skip_launcher.Get();
     if (const char* autoplay = std::getenv("SF3_AUTOPLAY"); autoplay && *autoplay == '1') {
       UnsetEnv("SF3_AUTOPLAY");

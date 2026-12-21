@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.3
+
+- **A new launcher and in-game menu**, in the colours of the game's own menus: a night-blue panel framed in gold,
+  titles in spaced capitals, and tabs: **Game, Display, Audio, Controls, Achievements, About**. Every setting of
+  0.1.2 is still there; on/off settings are slide switches, and each says in a line what it does and what it is by
+  default. Changes are saved to `sf3.toml` at once.
+- **The in-game menu has the same tabs** (Escape, or Guide / Back + Start on a controller): Resume, Back to the
+  launcher and Quit on its Game tab, and every setting while you play. The achievements are listed on their tab,
+  with your progress; ReXGlue's own lists (F4, F7) are still a button away.
+- **Controls you can change, for the controller too.** The Controls tab lists the game's actions, each with its
+  controller button and two keys. Choose one and press the new button or key; if another action had it, the two
+  swap. Presets: the Xbox 360's layout, or A and B swapped (confirm on the right); the default keys, or arrow
+  keys. The game and its menus follow the controller's new buttons. Saved in `sf3.toml` (`sf3.pad_*` and
+  `hid.keybind_*`).
+- **The menus work with a controller alone**: A chooses, B goes back, LB / RB switch tabs, Start plays from the
+  launcher. With a keyboard: arrows, Enter, Escape, Q / E for tabs. And with the mouse.
+- Fonts: Noto Serif Display and Noto Sans (SIL Open Font License 1.1), see THIRD_PARTY.md.
+
 ## 0.1.2
 
 - **Achievements:** the game's 40 achievements (25 gamerscore each, 1000 in all) unlock when the game awards them,

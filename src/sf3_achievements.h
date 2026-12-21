@@ -5,6 +5,8 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
+#include <vector>
 
 namespace rex::kernel {
 class TitleRuntime;
@@ -27,5 +29,18 @@ struct Count {
 
 /** The unlocked achievements so far; all zero before Attach. Any thread. */
 Count Counted();
+
+struct Entry {
+  unsigned id = 0;
+  std::string name;
+  std::string description;  // the unlocked text, or the locked one while locked
+  unsigned gamerscore = 0;
+  bool unlocked = false;
+};
+/** Every achievement in id order; empty before Attach. Any thread. */
+std::vector<Entry> List();
+
+/** The unlocks saved in a user folder (achievements/415407D3.toml), before the game runs. */
+size_t CountSaved(const std::string& user_root);
 
 }  // namespace sf3::achievements

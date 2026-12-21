@@ -16,6 +16,15 @@ later"). FFmpeg's source and license are at https://ffmpeg.org/ and in the downl
 FFmpeg is in this repository: set `SF3_FFMPEG_TARBALL` to another source tarball, or
 `SF3_SYSTEM_FFMPEG=ON` to use the system's shared libraries.
 
+## Noto fonts
+
+The launcher and the in-game menu draw their text with Noto Serif Display Bold (titles) and Noto Sans Regular
+and Bold (`third_party/fonts/*.ttf`), compiled into the game's programs by `cmake/sf3_fonts.cmake`. They are the
+unmodified files of the Noto project (Copyright 2010, 2012-2020 Google Inc. and Google LLC), as Debian and Ubuntu
+ship them in `fonts-noto-core` 20201225, and are licensed under the SIL Open Font License, Version 1.1, with no
+Reserved Font Name (`third_party/fonts/OFL.txt`). The menus' frame, toggles and button glyphs are drawn with Dear
+ImGui's primitives by our own code; no art or font of the game is used.
+
 ## Dear ImGui Vulkan backend
 
 `third_party/imgui_vulkan/imgui_impl_vulkan.cpp` and `.h` are Dear ImGui's Vulkan renderer
