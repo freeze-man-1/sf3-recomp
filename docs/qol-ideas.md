@@ -119,10 +119,10 @@ wheel); a free cursor with unit status; the attack range on the action wheel; HP
 | A | Walk through allies (never stop on one) | small to medium | yes, on by default |
 | B | Pick a tile with the cursor and the unit walks there | medium (pad), large (mouse) | yes |
 | C | Always walk fast | small | yes |
-| D | Step on the first press (no separate turn press) | small to medium | yes |
+| D | Step on the first press (no separate turn press) | **not needed**: the game already steps on the first press | no |
 | E | Battle fast-forward (hold or toggle) | medium | yes |
 | F | Enemy threat overlay ("danger zone") | **built** (2026-12-21) | `sf3.threat_range`, key `sf3.threat_key` (T) |
-| G | Path and AP preview under the cursor | medium (after B) | follows B |
+| G | Path and AP preview under the cursor | **built** (path, with B); AP: walking costs none | follows B |
 | H | Skip or shorten skill animations | large | yes |
 | I | Rewind turns / save in battle | large | not recommended now |
 
@@ -268,6 +268,11 @@ time.
 
 ### D. Step on the first press
 
+**Not needed** (checked 2026-12-21). From idle, `AgentMove_Update` (820F5D58) turns any
+direction into walking phase 1 on the next frame, and phase 1 (`AgentMove_Walking`, 820F5C38)
+steps at once (`AgentMove_Step`). In the first battle, an 80 ms tap in a new direction turned
+Begina and moved her a few pixels; a hold walks on. There is no turn-only press to remove.
+
 **For the player.** Pressing a new direction turns **and** steps, instead of needing two presses.
 
 **How.** In the walk's state machine (`AgentMove_Update`, states at +68), when the request comes from
@@ -341,6 +346,10 @@ zone and the tile markers in The Ivalice Chronicles.
 **Option:** the key, in Controls. The overlay itself is shown only while the key is held.
 
 ### G. Path and AP preview under the cursor
+
+**Built in effect** (2026-12-21): the path to the hovered tile is drawn (see B, `sf3.click_to_move`).
+The AP part is moot: walking does not seem to cost AP (the bar is full at the attack wheel after a
+walk; attacks spend it).
 
 **For the player.** In cursor mode, hovering a tile in range draws the path the unit would take and
 the AP left on arrival.
