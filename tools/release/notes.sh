@@ -5,7 +5,9 @@ v=$1
 cd "$(dirname "$0")/../.."
 echo "## What's new in $v"
 echo
-awk -v v="## $v" '$0 == v {on=1; next} on && /^## / {exit} on' CHANGELOG.md
+# Links to the repository's files work on the release page only as full links.
+awk -v v="## $v" '$0 == v {on=1; next} on && /^## / {exit} on' CHANGELOG.md |
+  sed -E 's#\]\(([A-Za-z0-9_./-]+\.md)\)#](https://github.com/freeze-man-1/sf3-recomp/blob/main/\1)#g'
 cat <<EOT
 
 Earlier changes: [CHANGELOG.md](https://github.com/freeze-man-1/sf3-recomp/blob/main/CHANGELOG.md)
