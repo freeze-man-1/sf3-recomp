@@ -23,6 +23,20 @@ SF3-Recomp turns the game's Xbox 360 machine code into C++ with ReXGlue's recomp
 The console's graphics, sound, file and controller parts are handled by native code, so the game runs as an
 ordinary PC program.
 
+## The launcher and in-game menu
+
+Every setting is in one menu, before the game and while you play (Escape, or Guide on a controller), in tabs:
+Game, Display, Audio, Controls, Achievements and About. The controller's buttons and the keys can be changed on the
+Controls tab, and it all works with a controller alone.
+
+<p align="center">
+  <img src="docs/screenshots/launcher-controls.png" alt="The Controls tab: the face buttons and the actions they do, with presets and keys" width="720">
+</p>
+<p align="center">
+  <img src="docs/screenshots/launcher-display.png" alt="The Display tab: renderer, display mode, window size, VSync, frame rate limit" width="356">
+  <img src="docs/screenshots/launcher-audio.png" alt="The Audio tab: volume sliders and slide switches" width="356">
+</p>
+
 ## Features
 
 - **Native renderer:** the game's Direct3D calls are drawn with the port's own Vulkan renderer (ReXGlue's emulation
