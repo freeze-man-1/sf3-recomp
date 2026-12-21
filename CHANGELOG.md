@@ -21,6 +21,7 @@
 - Escape closes the in-game menu as well as opening it; while you set a key it only cancels that.
 - A setting that applies at the next start (such as the renderer) keeps the value you chose last, even when you
   change it back in the same session or change other settings after it.
+- The sliders (volumes, dead zones, mouse sensitivity) show their value beside the bar, clear of the handle.
 - Fonts: Noto Serif Display and Noto Sans (SIL Open Font License 1.1), see THIRD_PARTY.md.
 
 ## 0.1.2

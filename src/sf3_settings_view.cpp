@@ -613,14 +613,26 @@ void Sf3SettingsView::SliderRow(const char* label, const std::string& name, floa
   ImGui::PushID(name.c_str());
   RowLabel(label, name);
   float value = static_cast<float>(std::atof(Value(name).c_str())) * display_scale;
-  ImGui::SetNextItemWidth(Px(340));
-  if (ImGui::SliderFloat("##v", &value, min * display_scale, max * display_scale, format)) {
+  // The value shows beside the bar, not in it, where the handle would cover it. The bar and the
+  // value together are as wide as the other controls.
+  const float value_width = Px(72);
+  const float gap = Px(12);
+  ImGui::SetNextItemWidth(Px(340) - value_width - gap);
+  if (ImGui::SliderFloat("##v", &value, min * display_scale, max * display_scale, "",
+                         ImGuiSliderFlags_NoInput)) {
     const double stored = std::round(value / display_scale * 1000.0) / 1000.0;
     char text[32];
     std::snprintf(text, sizeof(text), "%g", stored);
     Set(name, text, false);  // written when the slider is let go
   }
   if (ImGui::IsItemDeactivatedAfterEdit()) save_requested_ = true;
+  char shown[32];
+  std::snprintf(shown, sizeof(shown), format, value);
+  ImGui::SameLine(0, gap);
+  const float text_w = ImGui::CalcTextSize(shown).x;
+  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, value_width - text_w));
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(shown);
   char def[32];
   std::snprintf(def, sizeof(def), format,
                 static_cast<float>(std::atof(ShownDefault(name).c_str())) * display_scale);
