@@ -305,14 +305,20 @@ game's update (the move state gets it as f29) and multiply it there, in battle o
 
 ### F. Enemy threat overlay ("danger zone")
 
-**Built** (2026-12-21), settings `sf3.threat_range` (on) and `sf3.threat_key` (T). On your turn
-(the move wheel or the free cursor), holding T lights in red every tile an enemy could attack on its
-next turn; the game's own move range shows through, so overlapping tiles read as "in danger". For
-each enemy of your unit, `MoveGrid_MarkEnemies` and `MoveGrid_SetupRange` run on a private grid
-(allocated with 821DD698, freed after), and its normal attack range (`BattleUnit_AttackRange`) is
-added around each reachable tile; the result is one layer of the tile highlight (at most 400
-tiles). Skill ranges and height limits on attacks are not counted. The first battle: 13 enemies,
-212 tiles; the layer goes when the key is released or the state ends. A pad button is not bound.
+**Built** (2026-12-21), settings `sf3.threat_range` (on) and `sf3.threat_key` (T); on a pad, Back
+(keyboard Z or Tab). The stick presses are taken: the right one toggles the game's grid. On your turn (the move wheel or the free cursor), holding it
+lights every tile an enemy could attack on its next turn, with a caption that says so:
+- purple: a normal attack reaches it;
+- pale purple: only a special attack (Ex1, Ex2) reaches it. The AI uses those only when its gauge
+  allows, so they are shown apart.
+
+For each enemy of your unit, `MoveGrid_MarkEnemies` and `MoveGrid_SetupRange` run on a private grid
+(allocated with 821DD698, freed after). From each tile it can reach, the game's own range routine
+(AttackRange_Tiles, 82114188, as the AI plans with it) gives the tiles each attack hits, with the
+range's shape, reach and height rule. The colours are the port's own (the game uses red for an
+enemy's move range and green or cyan for yours). Not counted: skills from the skill table (magic),
+and units that cannot act. The first battle: 13 enemies, 175 tiles by attacks and 21 more by
+specials.
 
 **For the player.** A key shows every tile any enemy could attack next turn, like Fire Emblem's danger
 zone and the tile markers in The Ivalice Chronicles.

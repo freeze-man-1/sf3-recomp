@@ -26,9 +26,10 @@
 // turns while RT (input slot 9) is held. The first reads RT as held while the player's move state
 // updates; the second sets it after the input's update (820C7428) on the AI's turns.
 //
-// sf3.threat_range: on the player's turn, holding sf3.threat_key (T) lights every tile an enemy could
-// attack next turn: each enemy's reach on a private grid plus its normal attack range, one layer of
-// the tile highlight.
+// sf3.threat_range: on the player's turn, holding sf3.threat_key (T) or Back on the pad lights
+// every tile an enemy could attack next turn: each enemy's reach on a private grid, and from there
+// what its attacks hit (the game's AttackRange_Tiles); purple for normal attacks, pale purple for
+// specials only, with a caption.
 //
 // sf3.damage_forecast: while the attack wheel is up on an enemy, a panel under the game's target panel
 // (whose pair of units is at 825E2020) gives the damage of a light, middle and heavy attack (the game's panel gives
@@ -48,6 +49,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -57,6 +59,7 @@
 #include <vector>
 
 #include <rex/hid/input_system.h>
+#include <rex/hid/pad.h>
 #include <rex/input_keys.h>
 #include <rex/logging/log_category.h>
 #include <rex/ui/ui_system.h>
@@ -78,7 +81,10 @@ SF3_GUEST(sub_820F9BE0)  // MoveGrid_MarkEnemies
 SF3_GUEST(sub_820F9F28)  // MoveGrid_SetupRange
 SF3_GUEST(sub_8211CCC8)  // BattleUnit_IsAlly
 SF3_GUEST(sub_8211CD10)  // BattleUnit_IsEnemy(unit, other)
-SF3_GUEST(sub_8211F460)  // BattleUnit_AttackRange(unit): two bytes, the nearest and farthest
+SF3_GUEST(sub_8211F460)  // BattleUnit_AttackRange(unit): shape, reach, length, height rule (6 bytes)
+SF3_GUEST(sub_8211F468)  // BattleUnit_Ex1Range
+SF3_GUEST(sub_8211F470)  // BattleUnit_Ex2Range
+SF3_GUEST(sub_82114188)  // AttackRange_Tiles(object, tile, range, count in/out, tiles, 0, 0)
 SF3_GUEST(sub_821DD698)  // the engine's malloc
 SF3_GUEST(sub_821E88B8)  // and free
 SF3_GUEST(sub_821208E8)  // UnitArray_ActiveAt(units, x, y)
@@ -490,18 +496,26 @@ void UpdateHover(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
 // The enemies' threat range
 // ------------------------------------------------------------------------------------------------
 
-constexpr uint32_t kThreat = 0x90FF3018u;  // ARGB
-constexpr size_t kThreatMax = 400;         // tiles; the highlight holds 512 in all
+constexpr uint32_t kThreatAttack = 0xA0B030FFu;   // ARGB: a normal attack reaches (purple)
+constexpr uint32_t kThreatSpecial = 0x60B030FFu;  // only a special attack (Ex1, Ex2) reaches (pale)
+constexpr size_t kThreatMax = 400;                // tiles in both layers; the highlight holds 512
 
 struct Threat {
-  Layer layer;
+  Layer attack, special;
   bool seen = false;  // the cursor or move state ran since the last highlight update
   int missed = 0;
+  bool Shown() const { return attack.addr != 0 || special.addr != 0; }
 };
 Threat g_threat;
+// For the caption, drawn by the overlay: what is lit now.
+std::atomic<bool> g_threat_caption{false};
+std::atomic<int> g_threat_enemies{0};
 
+// The key, or Back on the pad (keyboard Z or Tab by default): the game reads no Back in battle (no
+// input slot changes with it), while the stick presses are taken (the right one toggles the grid).
 bool ThreatKeyDown() {
   if (g_input == nullptr || (g_ui != nullptr && g_ui->IsAnyOverlayVisible())) return false;
+  if (const auto pad = g_input->GetState(0); pad && (pad->state.buttons & rex::hid::kPadBack)) return true;
   static std::string text;
   static rex::VirtualKey key = rex::VirtualKey::kNone;
   const std::string now = Sf3Config().threat_key.Get();
@@ -512,79 +526,116 @@ bool ThreatKeyDown() {
   return key != rex::VirtualKey::kNone && g_input->IsKeyDown(key);
 }
 
-// Every tile an enemy of the unit could attack on its next turn: the tiles each one can reach (its
-// own move setup, MoveGrid_MarkEnemies and MoveGrid_SetupRange, on a grid of this function's) and,
-// around them, its normal attack's range. Skills that reach farther are not counted.
-std::vector<Tile> ThreatTiles(PPCContext& ctx, u8* base, uint32_t unit) {
+// The tiles an enemy of the unit could attack on its next turn: for each enemy, the tiles it can
+// reach (its own move setup, MoveGrid_MarkEnemies and MoveGrid_SetupRange, on a grid of this
+// function's), and from each of them the tiles its attack hits, from the game's own range routine
+// (AttackRange_Tiles, 82114188: shape, reach and the height rule, as the AI plans with it). Tier 0:
+// its normal attack; tier 1: only its special attacks (Ex1, Ex2), which need the gauge.
+struct ThreatMap {
+  std::vector<Tile> attack, special;
+  int enemies = 0;
+};
+ThreatMap ThreatTiles(PPCContext& ctx, u8* base, uint32_t unit) {
+  ThreatMap out;
   const uint32_t battle = Battle(base), live = Grid(base), map = Terrain(base), units = Load32(base, battle + 0x58);
-  if (live == 0 || map == 0 || units == 0) return {};
+  if (live == 0 || map == 0 || units == 0) return out;
   const int32_t rows = LoadS32(base, live + 4), cols = LoadS32(base, live + 8);
-  if (rows <= 0 || cols <= 0 || rows > 128 || cols > 128) return {};
+  if (rows <= 0 || cols <= 0 || rows > 128 || cols > 128) return out;
   const uint32_t cells = uint32_t(rows * cols);
-  const uint32_t raw = uint32_t(Call(sub_821DD698, ctx, base, 0x200 + cells * 12 + 0x100));
-  if (raw == 0) return {};
-  const uint32_t grid = (raw + 0xFF) & ~0xFFu;
+  // One block: the range routine's object (+0, 0x100), a tile (+100), a range (+108), a count
+  // (+110), its tiles (+200, 128 of them), and the grid (+400, its cells after).
+  const uint32_t raw = uint32_t(Call(sub_821DD698, ctx, base, 0x600 + cells * 12 + 0x100));
+  if (raw == 0) return out;
+  const uint32_t block = (raw + 0xFF) & ~0xFFu;
+  std::memset(base + block, 0, 0x400);
+  const uint32_t calc = block, from = block + 0x100, range = block + 0x108, count = block + 0x110,
+                 hits = block + 0x200, grid = block + 0x400;
   std::memcpy(base + grid, base + live, 0x1D0);
   Store32(base, grid + 0xC, grid + 0x200);
   Store32(base, grid + 0x10, grid + 0x200 + cells * 8);
-  std::vector<uint8_t> marked(cells, 0);
-  int enemies = 0;
+  std::vector<uint8_t> tier(cells, 0xFF);
   const uint32_t first = Load32(base, units + 0xC), last = first + Load32(base, units + 8) * 0x310;
   for (uint32_t enemy = first; enemy < last; enemy += 0x310) {
     if (Load32(base, enemy + 0x30) != 0 || enemy == unit) continue;
     if (Call(sub_8211CD10, ctx, base, unit, enemy) == 0) continue;
-    ++enemies;
+    ++out.enemies;
     Call(sub_820F9BE0, ctx, base, grid, enemy, enemy + 0x10);
     Call(sub_820F9F28, ctx, base, grid, enemy, enemy + 0x10, 0, 1);
-    const uint32_t range = uint32_t(Call(sub_8211F460, ctx, base, enemy));
-    const int32_t a = Load8(base, range), b = Load8(base, range + 1);
-    const int32_t near = std::max(std::min(a, b), 1), far = std::min(std::max(a, b), 16);
-    for (int32_t r = LoadS8(base, grid + 0x15); r <= LoadS8(base, grid + 0x17); ++r) {
-      for (int32_t c = LoadS8(base, grid + 0x14); c <= LoadS8(base, grid + 0x16); ++c) {
-        const uint32_t cell = Cell8(base, grid, {r, c});
-        if (cell == 0 || !(Load8(base, cell + 3) & 0x80)) continue;
-        for (int32_t dr = -far; dr <= far; ++dr) {
-          for (int32_t dc = -far; dc <= far; ++dc) {
-            const int32_t d = std::abs(dr) + std::abs(dc), tr = r + dr, tc = c + dc;
-            if (d < near || d > far || tr < 0 || tc < 0 || tr >= rows || tc >= cols) continue;
-            marked[size_t(tr * cols + tc)] = 1;
-          }
+    std::vector<Tile> reach;
+    for (int32_t r = LoadS8(base, grid + 0x15); r <= LoadS8(base, grid + 0x17); ++r)
+      for (int32_t c = LoadS8(base, grid + 0x14); c <= LoadS8(base, grid + 0x16); ++c)
+        if (const uint32_t cell = Cell8(base, grid, {r, c}); cell != 0 && (Load8(base, cell + 3) & 0x80))
+          reach.push_back({r, c});
+    const auto ranges = {std::pair{sub_8211F460, uint8_t(0)}, std::pair{sub_8211F468, uint8_t(1)},
+                         std::pair{sub_8211F470, uint8_t(1)}};
+    for (const auto& [of, level] : ranges) {
+      std::memcpy(base + range, base + uint32_t(Call(of, ctx, base, enemy)), 6);
+      const uint8_t shape = Load8(base, range);
+      if (shape < 1 || shape > 4) continue;
+      // As the AI does: a ranged attack with no reach reaches its length.
+      if (shape == 4 && Load8(base, range + 1) == 0) {
+        Store8(base, range + 1, Load8(base, range + 2));
+        Store8(base, range + 2, 0);
+      }
+      for (const Tile& t : reach) {
+        Store8(base, from, uint8_t(t.row));
+        Store8(base, from + 1, uint8_t(t.col));
+        Store32(base, count, 128);
+        ctx.r9.u64 = 0;  // the seventh argument; Call sets r3 to r8
+        Call(sub_82114188, ctx, base, calc, from, range, count, hits, 0);
+        const uint32_t n = std::min<uint32_t>(Load32(base, count), 128);
+        for (uint32_t k = 0; k < n; ++k) {
+          const int32_t hr = LoadS8(base, hits + 2 * k), hc = LoadS8(base, hits + 2 * k + 1);
+          if (hr < 0 || hc < 0 || hr >= rows || hc >= cols) continue;
+          uint8_t& at = tier[size_t(hr * cols + hc)];
+          at = std::min(at, level);
         }
       }
     }
   }
   Call(sub_821E88B8, ctx, base, raw);
-  std::vector<Tile> tiles;
   for (int32_t r = 0; r < rows; ++r) {
     for (int32_t c = 0; c < cols; ++c) {
-      if (!marked[size_t(r * cols + c)]) continue;
+      const uint8_t t = tier[size_t(r * cols + c)];
+      if (t == 0xFF) continue;
       const uint32_t tile = TerrainTile(base, map, {r, c});
-      if (tile != 0 && (Load8(base, tile) & 0x80)) tiles.push_back({r, c});
+      if (tile == 0 || !(Load8(base, tile) & 0x80)) continue;
+      (t == 0 ? out.attack : out.special).push_back({r, c});
     }
   }
-  REXLOG_INFO("[sf3 battleqol] threat range: {} enemies, {} tiles", enemies, tiles.size());
-  if (tiles.size() > kThreatMax) tiles.resize(kThreatMax);
-  return tiles;
+  REXLOG_INFO("[sf3 battleqol] threat range: {} enemies, {} tiles by attacks, {} more by specials", out.enemies,
+              out.attack.size(), out.special.size());
+  if (out.attack.size() > kThreatMax) out.attack.resize(kThreatMax);
+  if (out.attack.size() + out.special.size() > kThreatMax) out.special.resize(kThreatMax - out.attack.size());
+  return out;
 }
 
-void HideThreat(PPCContext& ctx, u8* base) { RemoveLayer(ctx, base, g_threat.layer); }
+void HideThreat(PPCContext& ctx, u8* base) {
+  RemoveLayer(ctx, base, g_threat.special);
+  RemoveLayer(ctx, base, g_threat.attack);
+  g_threat_caption = false;
+}
 
 // Each frame of the player's cursor or move state: the threat range while the key is held.
 void UpdateThreat(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
   g_threat.seen = true;
   if (!allowed || unit == 0 || !Sf3Config().threat_range.Get() || !ThreatKeyDown()) {
-    HideThreat(ctx, base);
+    if (g_threat.Shown() || g_threat_caption) HideThreat(ctx, base);
     return;
   }
-  if (g_threat.layer.addr != 0) {
-    if (LayerValid(base, g_threat.layer)) return;
-    g_threat.layer = {};
+  if (g_threat_caption) {
+    if ((g_threat.attack.addr == 0 || LayerValid(base, g_threat.attack)) &&
+        (g_threat.special.addr == 0 || LayerValid(base, g_threat.special)))
+      return;
+    HideThreat(ctx, base);  // gone with the highlight: draw it again
   }
   const uint32_t highlight = Load32(base, Battle(base) + 0x20);
   if (highlight == 0) return;
-  const std::vector<Tile> tiles = ThreatTiles(ctx, base, unit);
-  g_threat.layer = AddLayer(ctx, base, highlight, tiles, kThreat, kThreatMax);
-  if (g_threat.layer.addr == 0) g_threat.layer.highlight = 0;
+  const ThreatMap threat = ThreatTiles(ctx, base, unit);
+  g_threat.special = AddLayer(ctx, base, highlight, threat.special, kThreatSpecial, kThreatMax);
+  g_threat.attack = AddLayer(ctx, base, highlight, threat.attack, kThreatAttack, kThreatMax);
+  g_threat_enemies = threat.enemies;
+  g_threat_caption = true;
 }
 
 // The grid for the player's unit again, from where its move started, as the move state sets it up
@@ -811,7 +862,7 @@ REX_HOOK_RAW(sub_8217C350) {
       ctx.f1.f64 = dt;
     }
   }
-  if (g_threat.layer.addr != 0 && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
+  if ((g_threat.Shown() || g_threat_caption) && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
     g_threat.missed = g_threat.seen ? 0 : g_threat.missed + 1;
     g_threat.seen = false;
     if (g_threat.missed >= 2) {
@@ -894,9 +945,34 @@ void UpdateForecast(PPCContext& ctx, u8* base) {
 
 // Draws the forecast under the game's target panel (x 895 to 1210 and y 165 to 315 of its 1280x720
 // picture), in the game's picture fitted to the window as the pointer is.
+// While the threat range is lit: what the colours mean, at the top of the game's picture.
+void DrawThreatCaption(ImGuiIO& io) {
+  float w = io.DisplaySize.x, h = w * 9.0f / 16.0f;
+  if (h > io.DisplaySize.y) {
+    h = io.DisplaySize.y;
+    w = h * 16.0f / 9.0f;
+  }
+  const float scale = w / 1280.0f, x0 = (io.DisplaySize.x - w) / 2, y0 = (io.DisplaySize.y - h) / 2;
+  ImGui::SetNextWindowPos({x0 + 640 * scale, y0 + 175 * scale}, ImGuiCond_Always, {0.5f, 0});
+  ImGui::SetNextWindowBgAlpha(0.8f);
+  ImGui::Begin("##sf3_threat", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
+                   ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize);
+  ImGui::SetWindowFontScale(std::max(scale * 1.6f, 1.0f));
+  ImGui::Text("Enemy threat: where %d enemies could attack next turn", g_threat_enemies.load());
+  ImGui::TextColored({0.75f, 0.35f, 1.0f, 1}, "Purple");
+  ImGui::SameLine();
+  ImGui::Text("a normal attack reaches");
+  ImGui::TextColored({0.85f, 0.7f, 1.0f, 1}, "Pale purple");
+  ImGui::SameLine();
+  ImGui::Text("only a special attack reaches");
+  ImGui::End();
+}
+
 class ForecastPanel final : public rex::ui::DialogBase {
  public:
   bool Draw(ImGuiIO& io) override {
+    if (g_threat_caption && (g_ui == nullptr || !g_ui->IsAnyOverlayVisible())) DrawThreatCaption(io);
     Forecast f;
     {
       std::lock_guard lock(g_forecast_mutex);

@@ -456,12 +456,16 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   ImGui panel shows the damage under the game's panel (x 895, y 320 of the 1280x720 picture). 10 of
   10 attacks in a run of battle_driver matched; SF3_NATIVE_RULES=check still shows 0 differences
   after AttackResult was split.
-- Enemy threat range (`sf3.threat_range`, key `sf3.threat_key`, T): while the move or cursor
-  state runs and the key is held, each enemy's reach is set up on a private grid (MarkEnemies and
-  SetupRange take the grid as an argument; Sf3AfterSetupRange ignores units other than the
-  player's), its attack range added around the reachable tiles, and the union drawn as one red
-  layer (TileHighlight_Add). The layer goes on release, or two highlight updates after neither
-  state ran. First battle: 13 enemies, 212 tiles.
+- Enemy threat range (`sf3.threat_range`, key `sf3.threat_key` T, or Back on the pad, read from the host
+  input: the game reads no Back in battle; slot 11 is the right stick press, which toggles the grid,
+  slot 10 the left): while the move or cursor state runs and it is held, each
+  enemy's reach is set up on a private grid (MarkEnemies and SetupRange take the grid as an
+  argument; Sf3AfterSetupRange ignores units other than the player's). From every reachable tile,
+  AttackRange_Tiles (82114188) gives what its attack range (6 bytes: shape 1 CROSS, 2 MELEE2,
+  3 MELEE3, 4 RANGED, 5 RECT; reach; length; height rule 0 SAME, 1 DIFF1, 2 RAY, 3 NONE) hits,
+  for AttackRange, Ex1Range and Ex2Range (a RANGED range with reach 0 takes its length, as the AI
+  does). Two layers: purple for attacks, pale for specials only, and an ImGui caption. First
+  battle: 13 enemies, 175 + 21 tiles.
 - Not it: 821078F8 is a flow state machine whose states 5 and 8 run the turn at dt x 3, but it
   never runs in POW Rescue (a hook on it never fired), and the frame time the battle gets does
   not change with RT held.

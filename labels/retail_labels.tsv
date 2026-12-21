@@ -313,6 +313,7 @@ address	name	status	evidence	source
 820F60A0	MoveSlots_Get	confirmed	Native version gives the same results as the original	claude
 820F60B8	MoveSlots_Set	confirmed	Native version gives the same results as the original	claude
 820F671C	EmptyFunction	confirmed	Single blr	claude
+820F6720	AttackRange_Show	probable	(origin tile, range, colour) AttackRange_Tiles with the battle's object (+4C), then a layer of the tile highlight (TileHighlight_Add)	claude
 820F6D90	TilePos_Copy	confirmed	Native version gives the same results as the original	claude
 820F8A10	MoveGrid_Cell8	confirmed	Native version gives the same results as the original	claude
 820F8A58	MoveGrid_Cell4	confirmed	Native version gives the same results as the original	claude
@@ -375,7 +376,11 @@ address	name	status	evidence	source
 8210BEC0	AiTarget_CanSee	confirmed	Native version gives the same results as the original	claude
 8210C020	AiPlan_Init	confirmed	Native version gives the same results as the original	claude
 8210C0C0	AiPlan_DistanceSum	confirmed	Native version gives the same results as the original	claude
+8210C5D0	AiPlan_Actions	probable	The AI's attack planning: AttackRange_Tiles for its attack, Ex1 and Ex2 ranges (Ex1 behind a gauge check, Ex2 behind an air flag at range +4), targets and results (Rules_ActionResult)	claude
 821116B8	AiPlan_Moves	probable	The AI's move planning: sets the grid up for its units (MoveGrid_MarkEnemies, MoveGrid_SetupRange far)	claude
+82113078	AttackRange_RangedTiles	probable	AttackRange_Tiles for RANGED ranges	claude
+82113AB0	AttackRange_CrossTiles	probable	AttackRange_Tiles for CROSS, MELEE2 and MELEE3 ranges	claude
+82114188	AttackRange_Tiles	confirmed	(object, origin tile, range (6 bytes: shape, reach, length, height rule), count in/out, tiles out, r8, r9): the tiles an attack from the origin hits; CROSS and MELEE shapes by 82113AB0, RANGED by 82113078, RECT gives none. The AI plans with it (object = battle +4C); the port's threat range calls it with its own object	claude
 82114DD8	Battle_MoraleLevel	probable	0, 1 or 2 from a 0 to 150 value, mirrored for side 2	claude
 82115BD0	Battle_Rank	probable	Adds up battle counters into a score and returns 0 to 4	claude
 821194B4	EmptyFunction	confirmed	Single blr	claude
