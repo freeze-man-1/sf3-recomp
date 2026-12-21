@@ -50,7 +50,7 @@ cmake --build sdk-build
 rm -rf sdk
 cmake --install sdk-build >/dev/null
 # The code generator: the SDK installs it only from a Release build (CMakeLists.txt, SF3_REXGLUE_TOOL).
-tool=$(find sdk-build -name rexgluerd -type f -perm -u+x | head -n 1)
+tool=$(find rexglue-sdk/out sdk-build -name rexgluerd -type f -perm -u+x | head -n 1)
 [ -n "$tool" ] || { echo "The SDK build made no rexgluerd" >&2; exit 1; }
 mkdir -p sdk/bin
 cp "$tool" sdk/bin/rexglue
