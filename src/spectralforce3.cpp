@@ -830,7 +830,7 @@ int Prepare(const Release& r, const fs::path& game_copy) {
                                                       : nullptr;
   if (!variant)
     return WrongInput("This is another game, or another release of Spectral Force 3. It needs "
-                      "the retail disc, Spectral Force 3 (USA, Japan).");
+                      "the retail disc, Spectral Force 3 [North America], AT-2003 (415407D3).");
   if (AlreadyBuilt(*variant, r.game)) {
     Progress(1, "Already built");
     return 0;

@@ -5,7 +5,7 @@ PDB `c:\AG_Project\Xp007en\ReleaseXBOXNDTool\XP007EN_XBOX.pdb` (not on disc). XD
 Image base 0x82000000, entry 0x821431E0, .text 0x82080000-0x824D3E54 + 7 .embsec_* code sections.
 
 ## Two game builds (2026-12-13)
-The devkit disc and the retail disc ("Spectral Force 3 (USA, Japan)", redump) carry different
+The devkit disc and the retail disc ("Spectral Force 3 [North America]", AT-2003, title ID 415407D3; redump calls it "Spectral Force 3 (USA, Japan)") carry different
 default.xex builds; game data is ~99% the same (47 of 3,684 shared files differ, mostly small text
 fixes, rebuilt shader .obj files and the voice bank; retail adds IMAGES/ gamer pictures).
 | | devkit (assets/default.xex) | retail (assets/retail/default.xex) |

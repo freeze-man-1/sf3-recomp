@@ -7,7 +7,7 @@
     {
       "id": "game",
       "label": "Your copy of Spectral Force 3 for Xbox 360: its disc image (.iso), or its folder with default.xex.",
-      "help": "The retail disc, Spectral Force 3 (USA, Japan). A devkit disc works too.",
+      "help": "The retail disc, Spectral Force 3 [North America], AT-2003 (415407D3). A devkit disc works too.",
       "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }, { "type": "folder" }],
       "check": { "ids": ["415407D3"] }
     }

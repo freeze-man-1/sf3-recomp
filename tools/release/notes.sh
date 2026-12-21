@@ -10,7 +10,7 @@ cat <<EOT
 
 Earlier changes: [CHANGELOG.md](https://github.com/freeze-man-1/sf3-recomp/blob/main/CHANGELOG.md)
 
-Nothing of the game is included: you need your own copy of Spectral Force 3 (USA, Japan) for Xbox 360, as a disc image
+Nothing of the game is included: you need your own copy of Spectral Force 3 [North America] (AT-2003, 415407D3) for Xbox 360, as a disc image
 (.iso) or a folder. In RecompLauncher, add the game and run Easy Setup; by hand, unpack the release and run
 \`spectralforce3 --prepare --game=<your .iso or folder>\` once (about 10 minutes), then start \`spectralforce3\`. See
 the README.

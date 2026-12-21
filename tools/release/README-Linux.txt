@@ -6,8 +6,9 @@ folder: the game is built on your PC from your own copy of the game.
 
 Needs: 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or newer), a
 graphics driver with Vulkan (Mesa or NVIDIA), about 3 GB of free disk space, and your copy of
-Spectral Force 3 (USA, Japan) for Xbox 360: a disc image (.iso) or a folder with the disc's files
-(default.xex and the rest). Nothing else has to be installed: the compiler is in tools/build.
+Spectral Force 3 [North America] (AT-2003, title ID 415407D3) for Xbox 360: a disc image (.iso) or a
+folder with the disc's files (default.xex and the rest). Nothing else has to be installed: the
+compiler is in tools/build.
 
 With RecompLauncher (easiest)
 -----------------------------
@@ -18,7 +19,7 @@ By hand
 -------
 1. Unpack the whole folder somewhere you can write to (the AppImage needs no unpacking).
 2. Build the game once, from a terminal in this folder:
-     ./spectralforce3 --prepare --game="$HOME/Games/Spectral Force 3 (USA, Japan).iso"
+     ./spectralforce3 --prepare --game="$HOME/Games/Spectral Force 3 [North America].iso"
    It recompiles the game's code from your disc and builds it with the compiler, CMake and sources
    in tools/build. It takes a while (about 10 minutes on a 4-core PC; up to 2 GB of memory per
    core) and prints its progress. The game goes to the game/ folder (from the AppImage, to

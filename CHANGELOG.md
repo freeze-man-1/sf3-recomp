@@ -13,7 +13,7 @@
 
 The first release, for Windows (x64) and Linux (x64).
 
-- Plays the retail disc, Spectral Force 3 (USA, Japan); the devkit disc works too.
+- Plays the retail disc, Spectral Force 3 [North America], AT-2003 (415407D3); the devkit disc works too.
 - The game is built on your PC from your own disc (`spectralforce3 --prepare`, or RecompLauncher's Easy Setup). The
   release carries no game code or data, and every file the build makes is checked against ours.
 - Native Vulkan renderer, with internal resolution up to 3x, 4x MSAA in battles, anisotropic filtering, VSync and a

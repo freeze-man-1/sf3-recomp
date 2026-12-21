@@ -5,9 +5,9 @@ An unofficial, fan-made PC port of Spectral Force 3 (Xbox 360). No game code or 
 folder: the game is built on your PC from your own copy of the game.
 
 Needs: Windows 10 or 11, 64-bit, a graphics driver with Vulkan (any recent NVIDIA, AMD or Intel
-driver), about 2 GB of free disk space, and your copy of Spectral Force 3 (USA, Japan) for Xbox
-360: a disc image (.iso) or a folder with the disc's files (default.xex and the rest). Nothing
-else has to be installed.
+driver), about 2 GB of free disk space, and your copy of Spectral Force 3 [North America] (AT-2003,
+title ID 415407D3) for Xbox 360: a disc image (.iso) or a folder with the disc's files (default.xex
+and the rest). Nothing else has to be installed.
 
 With RecompLauncher (easiest)
 -----------------------------
@@ -19,7 +19,7 @@ By hand
 1. Unzip the whole folder somewhere you can write to, for example your Documents folder (not
    inside Program Files).
 2. Build the game once, from a command prompt in this folder:
-     spectralforce3.exe --prepare --game="D:\Games\Spectral Force 3 (USA, Japan).iso"
+     spectralforce3.exe --prepare --game="D:\Games\Spectral Force 3 [North America].iso"
    It recompiles the game's code from your disc and builds it with the compiler, CMake and
    sources in tools\build. It takes a while (about 10 minutes on a 4-core PC; up to 2 GB of
    memory per core) and prints its progress. The game goes to the

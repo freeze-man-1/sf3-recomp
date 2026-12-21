@@ -38,7 +38,7 @@ ordinary PC program.
 
 ## Quick start
 
-1. Get your own copy of **Spectral Force 3** for Xbox 360 (USA, Japan), as a disc image (`.iso`) or a folder with
+1. Get your own copy of **Spectral Force 3 [North America]** for Xbox 360 (AT-2003, title ID 415407D3), as a disc image (`.iso`) or a folder with
    the disc's files (`default.xex` and the rest). A devkit disc works too.
 2. **With RecompLauncher (easiest):** add Spectral Force 3, run Easy Setup and choose your disc. Done.
 3. **By hand:** download the [latest release](https://github.com/freeze-man-1/sf3-recomp/releases/latest) for
@@ -88,7 +88,7 @@ Under RecompLauncher all of these go to the game's `recompdata` folder instead (
 
 ## FAQ
 
-**Which copy of the game works?** The retail disc, Spectral Force 3 (USA, Japan), title ID 415407D3. The devkit disc
+**Which copy of the game works?** The retail disc, Spectral Force 3 [North America], AT-2003 (title ID 415407D3). The devkit disc
 works as well. Other games, and the Japanese-only release, do not.
 
 **Do I need an emulator or an Xbox 360?** No. The game runs as a normal PC program; you need only your own copy.
