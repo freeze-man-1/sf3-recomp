@@ -12,7 +12,7 @@ wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
 bash /tmp/llvm.sh 20
 apt-get install -y -q clang-20 lld-20 g++-13 libstdc++-13-dev ninja-build nasm patchelf ccache \
   make pkg-config git curl unzip xz-utils file \
-  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+  libx11-dev libx11-xcb-dev libxcb1-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
   libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libgles-dev \
   libdrm-dev libgbm-dev libpulse-dev libasound2-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev \
   libibus-1.0-dev libusb-1.0-0-dev

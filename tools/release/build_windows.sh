@@ -20,6 +20,8 @@ work=${WORK:-$root/out/ci-windows}
 name=SF3Recomp-$version-Windows-x64
 mkdir -p "$work"
 cd "$work"
+# unzip exits 1 on warnings (DXC's zip has backslashes in its paths); 2 and up are errors.
+unz() { unzip -q -o "$@" || [ $? -eq 1 ]; }
 launcher=()
 if command -v ccache >/dev/null; then
   launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
@@ -98,7 +100,7 @@ cp llvm-mingw/x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt "$s
 # The shader tools.
 cp xenos-win/xenos_hlsl.exe XenosRecomp/XenosRecomp/shader_common.h "$stage/tools/"
 cp XenosRecomp/LICENSE.md "$stage/tools/licenses/XenosRecomp.md"
-unzip -q -o dxc-windows.zip -d unpack/dxc
+unz dxc-windows.zip -d unpack/dxc
 cp unpack/dxc/bin/x64/dxc.exe unpack/dxc/bin/x64/dxcompiler.dll "$stage/tools/dxc/"
 cp unpack/dxc/LICENSE-LLVM.txt "$stage/tools/licenses/DXC.txt"
 cp "$root"/src/native/shaders/* "$stage/tools/native_shaders/"
@@ -118,19 +120,19 @@ cp rexglue-sdk-win/thirdparty/Vulkan-Headers/LICENSE.md "$kit/vulkan/" 2>/dev/nu
 cp "$here/toolchain-windows.cmake" "$kit/toolchain.cmake"
 
 # llvm-mingw for Windows, x86-64 only.
-unzip -q -o llvm-mingw-windows.zip -d unpack/llvm
+unz llvm-mingw-windows.zip -d unpack/llvm
 mv unpack/llvm/llvm-mingw-*-ucrt-x86_64 "$kit/llvm"
 (cd "$kit/llvm" && rm -rf aarch64-w64-mingw32 armv7-w64-mingw32 i686-w64-mingw32 python share/man \
    include/lldb lib/python* bin/aarch64-* bin/armv7-* bin/i686-* bin/arm64ec-* bin/lldb* bin/clangd* \
    bin/clang-tidy* bin/clang-format* bin/clang-scan-deps* bin/liblldb* bin/python* bin/*-lldb*)
 # CMake and Ninja.
-unzip -q -o cmake-windows.zip -d unpack/cmake
+unz cmake-windows.zip -d unpack/cmake
 mv unpack/cmake/cmake-"$CMAKE_VERSION"-windows-x86_64 "$kit/cmake"
 (cd "$kit/cmake" && rm -rf man share/aclocal share/bash-completion share/emacs share/vim bin/cmake-gui.exe \
    bin/cpack.exe bin/ctest.exe bin/cmcldeps.exe)
 find "$kit/cmake/doc" -mindepth 2 ! -name 'Copyright.txt' -delete 2>/dev/null || true
 mkdir -p "$kit/ninja"
-unzip -q -o ninja-win.zip -d "$kit/ninja"
+unz ninja-win.zip -d "$kit/ninja"
 echo "Ninja $(basename "$NINJA_BASE_URL"): Apache License 2.0, https://github.com/ninja-build/ninja" \
   > "$kit/ninja/LICENSE.txt"
 rm -rf unpack
