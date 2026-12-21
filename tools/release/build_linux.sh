@@ -119,7 +119,7 @@ cp dxc/LICENSE-LLVM.txt "$stage/tools/licenses/DXC.txt"
 kit=$stage/tools/build
 # This project's sources, as in git (and new files not ignored).
 mkdir -p "$kit/source"
-(cd "$root" && git ls-files -co --exclude-standard -z | xargs -0 cp -P --parents -t "$kit/source")
+(cd "$root" && git ls-files -z | xargs -0 cp -P --parents -t "$kit/source")
 # The SDK, its libraries replaced by links to the release's own.
 cp -a sdk "$kit/sdk"
 for f in "$kit"/sdk/lib/*.so*; do

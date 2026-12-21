@@ -107,7 +107,7 @@ cp "$root"/src/native/shaders/* "$stage/tools/native_shaders/"
 
 kit=$stage/tools/build
 mkdir -p "$kit/source"
-(cd "$root" && git ls-files -co --exclude-standard -z | xargs -0 cp -P --parents -t "$kit/source")
+(cd "$root" && git ls-files -z | xargs -0 cp -P --parents -t "$kit/source")
 # The SDK as installed (its CMake files name the DLLs in bin/), without the debug information.
 cp -a sdk-win "$kit/sdk"
 rm -f "$kit"/sdk/bin/*.pdb

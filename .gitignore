@@ -14,3 +14,4 @@
 *.log
 *.out
 gdb_*.txt
+/.ccache/
