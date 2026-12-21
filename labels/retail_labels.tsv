@@ -74,9 +74,10 @@ address	name	status	evidence	source
 820C5530	StateTraitTableSet_Destroy	confirmed	Destructor, then free; called for the state trait tables	claude
 820C5578	GlobalManager_DestroyAll	confirmed	Destroys and clears the fields GlobalManager_CreateAll sets	claude
 820C631C	EmptyFunction	confirmed	Single blr	claude
-820C70E0	Input_IsPressed	probable	(input, button index, player bit): a button's new-press state; the move state asks it for A, B, Y, X and the others to pick a command wheel slot	claude
-820C7170	Input_IsHeld	probable	(input, button index, player bit): a button's held state; the move state reads the d-pad (12-15) and a speed button (9) with it	claude
+820C70E0	Input_IsPressed	probable	(input, button index, player bit): a button's new-press state (its slot is 1, or the repeat timer at slot +4 is 0); the move state asks it for A, B, Y, X and the others to pick a command wheel slot	claude
+820C7170	Input_IsHeld	confirmed	(input, button index, player bit): 1 when the button's slot (input +0x20 + index*8) is 2, held; the move state reads the d-pad (12-15) and RT (9, its fast walk) with it	claude
 820C71C8	Input_StickDirection	probable	The left stick as a direction vector for the move state (zero while the input is blocked)	claude
+820C7428	Input_Update	confirmed	(input, dt in f1, ...): per frame, each button's slot from the pad: 0 up, 1 pressed, 2 held. Buttons: 0 A, 6 LB, 7 RB, 8 LT, 9 RT, 12-15 d-pad (keys held on the window, slots read back)	claude
 820C8758	swprintf	confirmed	PowerPC varargs wrapper: saves r5..r10 to stack and calls vswprintf (8220A7D0), 345 callers	gemini
 820C94F8	Tables_FindSkillText	confirmed	FindById of SKILL.DSP	claude
 820C9AB8	Tables_FindAbility	confirmed	FindById of the ability table	claude

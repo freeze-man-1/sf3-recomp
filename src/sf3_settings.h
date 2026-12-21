@@ -38,6 +38,10 @@ class Sf3Settings : public rex::SettingOwner {
               "In battle, A on a tile in the free cursor (B) walks the unit there");
   REX_SETTING(bool, click_to_move, true,
               "In battle, a left click on a tile in range walks the unit there; the tile under the pointer is lit");
+  REX_SETTING(bool, fast_walk, true,
+              "In battle, your units always walk at the fast speed (as if RT were held)");
+  REX_SETTING(bool, fast_ai_turns, true,
+              "In battle, the AI's turns play at the game's fast-forward speed (as if RT were held)");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

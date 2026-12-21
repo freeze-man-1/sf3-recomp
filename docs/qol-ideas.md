@@ -253,6 +253,9 @@ the mouse.
 
 ### C. Always walk fast
 
+**Built** (2026-12-21), setting `sf3.fast_walk`, on by default: the speed button is RT (input slot
+9), read as held while the player's move state runs. Walks take half the time.
+
 **For the player.** Units walk at the fast speed without holding a button, so moving takes half the
 time.
 
@@ -277,6 +280,11 @@ done, this matters less for long moves but still helps short ones.
 **Option:** "Step on first press", on by default.
 
 ### E. Battle fast-forward
+
+**Built for the AI's turns** (2026-12-21), setting `sf3.fast_ai_turns`, on by default. The game
+already fast-forwards the AI's turns while RT is held (the user pointed this out); the setting
+holds it for you on the AI's turns. Not done: fast-forwarding your own units' attack animations, or
+a speed choice.
 
 **For the player.** Hold a key (or toggle it) for 2x or 3x speed in battle, as in The Ivalice
 Chronicles (hold) and Tactics Ogre: Reborn (toggle). This is mostly for enemy turns and long skill
@@ -373,10 +381,11 @@ unit or tile, it needs the battle camera's matrices to place it (the native rend
 Put the options in one "Battle" group (in the Game tab, or a new tab between Controls and
 Achievements), saved in `sf3.toml`:
 
-- `sf3.walk_through_allies`
-- `sf3.cursor_walk`
+- `sf3.walk_through_allies` (built)
+- `sf3.cursor_walk` (built)
 - `sf3.click_to_move` (built)
-- `sf3.fast_walk`
+- `sf3.fast_walk` (built)
+- `sf3.fast_ai_turns` (built)
 - `sf3.step_on_first_press`
 - `sf3.battle_speed` and `sf3.battle_speed_mode`
 - `hid.keybind_threat` for idea F

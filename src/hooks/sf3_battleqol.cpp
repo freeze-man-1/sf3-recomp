@@ -22,6 +22,10 @@
 // would cross on the way (the same FindPath the walk follows). It goes once the move wheel and the cursor stop running
 // (checked from the highlight's per-frame update, 8217C350), or the pointer rests for 4 seconds.
 //
+// sf3.fast_walk and sf3.fast_ai_turns: the game walks at its fast speed and fast-forwards the AI's
+// turns while RT (input slot 9) is held. The first reads RT as held while the player's move state
+// updates; the second sets it after the input's update (820C7428) on the AI's turns.
+//
 // Who is the player's unit: the move state's enter (82105760) records it; the AI's walk enter
 // (8210A7D8) clears it, and the AI's planning (821116B8) never gets either change.
 //
@@ -76,6 +80,7 @@ SF3_HOOKED(sub_820F5D58)  // AgentMove_Update
 SF3_HOOKED(sub_82102010)  // BSCursor_Update
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
 SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
+SF3_HOOKED(sub_820C7428)  // Input_Update(input, dt in f1, ...): each button's state
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
 SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 #undef SF3_HOOKED
@@ -160,6 +165,25 @@ void GreyTileCommands(u8* base) {
     if (i < 6 && Load32(base, wheel + 0x28 + i * 0x1C + 4) == command) Store32(base, wheel + 0x28 + i * 0x1C + 4, 0);
   }
 }
+
+// ------------------------------------------------------------------------------------------------
+// The speed button (RT, input slot 9): the game walks fast and fast-forwards while it is held
+// ------------------------------------------------------------------------------------------------
+
+constexpr uint32_t kInput = 0x825E16E0;  // GlobalManager (820C0038) +0: the input
+constexpr int kButtonSpeed = 9;          // RT; a slot is 8 bytes from +0x20: 0 up, 1 pressed, 2 held
+
+uint32_t SpeedSlot(const u8* base) {
+  const uint32_t input = Load32(base, kInput);
+  return input == 0 ? 0 : input + 0x20 + kButtonSpeed * 8;
+}
+
+// The AI's turn: from its planning (821116B8) or walk (8210A7D8) until the player's cursor or move
+// state runs again.
+bool g_ai_turn = false;
+// The last battle frame (the tile highlight's update, 8217C350, runs every battle frame and only then):
+// nothing is forced once the battle is gone, even if it ended on the AI's turn.
+std::chrono::steady_clock::time_point g_battle_frame;
 
 // ------------------------------------------------------------------------------------------------
 // Walking to a picked tile
@@ -509,6 +533,7 @@ REX_HOOK_RAW(sub_82105760) {
   }
   g_unit = unit;
   g_move_state = state;
+  g_ai_turn = false;
   t_move_state = state;
   __imp__sub_82105760(ctx, base);
   t_move_state = 0;
@@ -516,6 +541,7 @@ REX_HOOK_RAW(sub_82105760) {
 
 // The AI walks a unit: none of this applies.
 REX_HOOK_RAW(sub_8210A7D8) {
+  g_ai_turn = true;
   g_unit = 0;
   g_move_state = 0;
   g_pass.clear();
@@ -526,6 +552,7 @@ REX_HOOK_RAW(sub_8210A7D8) {
 REX_HOOK_RAW(sub_821116B8) {
   const bool was = t_ai_planning;
   t_ai_planning = true;
+  g_ai_turn = true;
   __imp__sub_821116B8(ctx, base);
   t_ai_planning = was;
 }
@@ -545,9 +572,15 @@ REX_HOOK_RAW(sub_821052B8) {
     Tile target;
     if (TileUnderPointer(base, target)) StartWalk(base, unit, target, "click walk");
   }
+  g_ai_turn = false;
+  // Always walk fast: the update reads RT held (Input_IsHeld, slot 9) and picks the fast speed.
+  const uint32_t slot = Sf3Config().fast_walk.Get() ? SpeedSlot(base) : 0;
+  const uint32_t was = slot != 0 ? Load32(base, slot) : 0;
+  if (slot != 0) Store32(base, slot, 2);
   t_move_state = state;
   __imp__sub_821052B8(ctx, base);
   t_move_state = 0;
+  if (slot != 0) Store32(base, slot, was);
   UpdateHover(ctx, base, unit, unit == g_unit && state == g_move_state);
 }
 
@@ -612,6 +645,7 @@ REX_HOOK_RAW(sub_820F5D58) {
 // The free cursor: A on a tile the unit can reach, or a click on one, walks it there.
 REX_HOOK_RAW(sub_82102010) {
   const uint32_t state = ctx.r3.u32;
+  g_ai_turn = false;
   __imp__sub_82102010(ctx, base);
   const bool click = Clicked();
   const bool by_a = Sf3Config().cursor_walk.Get(), by_click = Sf3Config().click_to_move.Get();
@@ -644,6 +678,7 @@ REX_HOOK_RAW(sub_82102010) {
 // The highlight's per-frame update: the hover goes once neither the move wheel nor the cursor ran
 // for two of them.
 REX_HOOK_RAW(sub_8217C350) {
+  if (Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) g_battle_frame = std::chrono::steady_clock::now();
   if (g_hover.Shown() && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
     g_hover.missed = g_hover.seen ? 0 : g_hover.missed + 1;
     g_hover.seen = false;
@@ -656,6 +691,29 @@ REX_HOOK_RAW(sub_8217C350) {
     }
   }
   __imp__sub_8217C350(ctx, base);
+}
+
+// The input's per-frame update: on the AI's turn, RT reads held, so the game fast-forwards as it does
+// while the player holds it. The update recomputes every slot from the pad each frame (a held slot
+// with the button up goes back to 0), so this lasts one frame at a time.
+REX_HOOK_RAW(sub_820C7428) {
+  const uint32_t input = ctx.r3.u32;
+  __imp__sub_820C7428(ctx, base);
+  {  // How long the AI's turns take.
+    static bool was = false;
+    static std::chrono::steady_clock::time_point since;
+    const auto now = std::chrono::steady_clock::now();
+    if (g_ai_turn != was) {
+      if (was)
+        REXLOG_INFO("[sf3 battleqol] the AI's turn took {:.1f} s (fast-forward {})",
+                    std::chrono::duration<double>(now - since).count(), Sf3Config().fast_ai_turns.Get() ? "on" : "off");
+      was = g_ai_turn;
+      since = now;
+    }
+  }
+  if (!g_ai_turn || !Sf3Config().fast_ai_turns.Get() || input != Load32(base, kInput) || Battle(base) == 0) return;
+  if (std::chrono::steady_clock::now() - g_battle_frame > std::chrono::milliseconds(250)) return;
+  Store32(base, input + 0x20 + kButtonSpeed * 8, 2);
 }
 
 // The camera, from a model's draw: c4 its view x projection, then c8 its view.

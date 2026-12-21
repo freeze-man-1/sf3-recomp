@@ -435,6 +435,23 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   is simply not drawn. Play-test: a straight path ahead, a path through Cassius's tile (the click
   then walked exactly that way), Dragan's path on turn 5 beside an enemy; 5 more minutes of
   battle_driver, no crash.
+- The speed button is RT: the input (825E16E0 +0) keeps a slot per button from +0x20, 8 bytes each,
+  0 up, 1 pressed, 2 held, recomputed from the pad every frame by Input_Update (820C7428). Slots,
+  from keys held on the window: 0 A, 6 LB, 7 RB, 8 LT, 9 RT. The move state walks at 3.0 or 2.0
+  instead of 1.5 or 1.0 while RT is held (+64 remembers it), the free cursor moves faster, and the
+  AI's turns fast-forward (the reader of that one wasn't found; forcing the slot works).
+- Always walk fast (`sf3.fast_walk`, on by default): slot 9 reads 2 only while the player's move
+  state updates, then goes back. A click walk of 4 tiles to (3, 13): 0.97 s before, 0.49 s after.
+- Fast-forward the AI's turns (`sf3.fast_ai_turns`, on by default): after Input_Update, slot 9 is
+  set to 2 from the AI's planning (821116B8) or walk (8210A7D8) until the player's cursor or move
+  state runs, and only while battle frames still come (the tile highlight's update in the last
+  250 ms). Holding RT yourself still works; IsPressed never sees a press from this (it wants 1).
+  The log line "the AI's turn took" gives each stretch. 4 minutes of battle_driver from the first
+  turn: off, 40 actions and AI stretches of 1.9-2.5 s and 19-22 s; on, 60 actions, 0.3-0.4 s and
+  5-15 s. No crash in either.
+- Not it: 821078F8 is a flow state machine whose states 5 and 8 run the turn at dt x 3, but it
+  never runs in POW Rescue (a hook on it never fired), and the frame time the battle gets does
+  not change with RT held.
   the turn before a step's first move could reach.
 
 Battle AI helpers (src/hooks/sf3_battleai.cpp, retail only, addresses in
