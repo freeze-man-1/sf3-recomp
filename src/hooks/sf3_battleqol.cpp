@@ -16,6 +16,10 @@
 // wheel or from the free cursor. The tile under the mouse comes from the battle camera: a model's
 // draw (821E4048) passes the vertex shader its view (c8) and view x projection (c4), and every
 // tile's top is projected with the last of those; the nearest tile whose top holds the pointer wins.
+// The tile under the pointer gets a layer of the game's tile highlight (battle +20: up to five
+// layers, added by 8217BFF0 and taken away by 8217C2E8, as the cursor marks its own tile): white
+// where a click walks, red where it doesn't. It goes once the move wheel and the cursor stop running
+// (checked from the highlight's per-frame update, 8217C350), or the pointer rests for 4 seconds.
 //
 // Who is the player's unit: the move state's enter (82105760) records it; the AI's walk enter
 // (8210A7D8) clears it, and the AI's planning (821116B8) never gets either change.
@@ -56,6 +60,8 @@ SF3_GUEST(sub_820F8F08)  // MoveGrid_SpreadReach
 SF3_GUEST(sub_820F9BE0)  // MoveGrid_MarkEnemies
 SF3_GUEST(sub_820F9F28)  // MoveGrid_SetupRange
 SF3_GUEST(sub_8211CCC8)  // BattleUnit_IsAlly
+SF3_GUEST(sub_8217BFF0)  // TileHighlight_Add(highlight, count, 0, colour, tiles): the layer
+SF3_GUEST(sub_8217C2E8)  // TileHighlight_Remove(highlight, layer)
 #undef SF3_GUEST
 #define SF3_HOOKED(symbol)                                       \
   extern "C" void __imp__##symbol(PPCContext& __restrict, u8*); \
@@ -68,7 +74,9 @@ SF3_HOOKED(sub_821116B8)  // AiPlan_Moves
 SF3_HOOKED(sub_820F5D58)  // AgentMove_Update
 SF3_HOOKED(sub_82102010)  // BSCursor_Update
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
+SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
+SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 #undef SF3_HOOKED
 
 namespace {
@@ -331,6 +339,77 @@ bool Clicked() {
   return click && !(g_ui != nullptr && g_ui->IsAnyOverlayVisible());
 }
 
+// ------------------------------------------------------------------------------------------------
+// The highlight under the pointer
+// ------------------------------------------------------------------------------------------------
+
+constexpr uint32_t kHoverWalk = 0xC0FFFFFFu, kHoverNo = 0xC0FF2020u;  // ARGB, as the game's
+
+struct Hover {
+  uint32_t highlight = 0, layer = 0, colour = 0;  // the layer shown, 0 for none
+  Tile tile{}, from{};                             // its tile, and where the unit stood
+  bool seen = false;                               // a move or cursor update asked for it
+  int missed = 0;                                  // highlight updates without that
+  float px = -1, py = -1;                          // the pointer, to see it rest
+  std::chrono::steady_clock::time_point moved;
+};
+Hover g_hover;
+
+// Is the layer still the one this added: in use, one tile, this colour (the battle may have ended
+// and its highlight been freed or rebuilt).
+bool HoverLayerValid(const u8* base) {
+  const uint32_t h = g_hover.highlight, l = g_hover.layer;
+  if (h == 0 || l == 0 || Battle(base) == 0 || Load32(base, Battle(base) + 0x20) != h) return false;
+  if (l < h + 16 || l >= h + 16 + 5 * 32 || (l - h - 16) % 32 != 0) return false;
+  return Load32(base, l) == 1 && Load32(base, l + 12) == g_hover.colour && Load32(base, l + 20) == 1;
+}
+
+void HideHover(PPCContext& ctx, u8* base) {
+  if (g_hover.layer != 0 && HoverLayerValid(base)) {
+    Frame frame(ctx, base, 64);
+    Call(sub_8217C2E8, ctx, base, g_hover.highlight, g_hover.layer);
+  }
+  g_hover.layer = g_hover.highlight = g_hover.colour = 0;
+}
+
+// Shows the tile under the pointer, or nothing. Called each frame by the move wheel and the cursor
+// with whether the grid is the player's unit's (so a click there would mean something).
+void UpdateHover(PPCContext& ctx, u8* base, uint32_t unit, bool allowed) {
+  g_hover.seen = true;
+  float px = 0, py = 0;
+  const bool pointer = PointerNdc(px, py);
+  const auto now = std::chrono::steady_clock::now();
+  if (px != g_hover.px || py != g_hover.py || g_mouse_down) {
+    g_hover.px = px;
+    g_hover.py = py;
+    g_hover.moved = now;
+  }
+  Tile tile;
+  if (!allowed || !pointer || !Sf3Config().click_to_move.Get() || now - g_hover.moved > std::chrono::seconds(4) ||
+      (g_ui != nullptr && g_ui->IsAnyOverlayVisible()) || !TileUnderPointer(base, tile)) {
+    HideHover(ctx, base);
+    return;
+  }
+  const Tile from = TileAt(base, unit + 0x10);
+  if (g_hover.layer != 0 && !HoverLayerValid(base)) g_hover.layer = 0;  // gone with the battle
+  if (g_hover.layer != 0 && g_hover.tile == tile && g_hover.from == from) return;
+  const uint32_t colour = CanWalkTo(base, unit, tile) ? kHoverWalk : kHoverNo;
+  HideHover(ctx, base);
+  const uint32_t highlight = Load32(base, Battle(base) + 0x20);
+  if (highlight == 0) return;
+  Frame frame(ctx, base, 64);
+  const uint32_t tiles = frame.At(48);
+  Store8(base, tiles, uint8_t(tile.row));
+  Store8(base, tiles + 1, uint8_t(tile.col));
+  const uint32_t layer = uint32_t(Call(sub_8217BFF0, ctx, base, highlight, 1, 0, colour, tiles));
+  if (layer == 0) return;  // all five layers or 512 tiles in use
+  g_hover.highlight = highlight;
+  g_hover.layer = layer;
+  g_hover.colour = colour;
+  g_hover.tile = tile;
+  g_hover.from = from;
+}
+
 // The grid for the player's unit again, from where its move started, as the move state sets it up
 // when it comes back: the cursor may have shown another unit's range on the shared grid.
 void ResetGrid(PPCContext& ctx, u8* base, uint32_t unit) {
@@ -433,6 +512,7 @@ REX_HOOK_RAW(sub_821052B8) {
   t_move_state = state;
   __imp__sub_821052B8(ctx, base);
   t_move_state = 0;
+  UpdateHover(ctx, base, unit, unit == g_unit && state == g_move_state);
 }
 
 // The walk, from the player's move state: (agent, dt in f1, direction in world space).
@@ -499,12 +579,14 @@ REX_HOOK_RAW(sub_82102010) {
   __imp__sub_82102010(ctx, base);
   const bool click = Clicked();
   const bool by_a = Sf3Config().cursor_walk.Get(), by_click = Sf3Config().click_to_move.Get();
-  if ((!by_a && !by_click) || g_move_state == 0 || Load32(base, state + 0x40) != g_move_state) return;
-  if (Load32(base, state + 0x10) == 2 || Load32(base, state + 0x14) == 2) return;  // leaving already
   const uint32_t ui = Ui(base);
-  if (Load32(base, ui + 0x1FCC) != 0) return;  // a window over the cursor
-  const uint32_t unit = Load32(base, g_move_state + 0x10);
-  if (unit != g_unit) return;
+  const uint32_t unit = g_move_state != 0 ? Load32(base, g_move_state + 0x10) : 0;
+  const bool ours = g_move_state != 0 && Load32(base, state + 0x40) == g_move_state && unit == g_unit &&
+                    Load32(base, state + 0x10) != 2 && Load32(base, state + 0x14) != 2 &&  // not leaving
+                    Load32(base, ui + 0x1FCC) == 0;  // no window over the cursor
+  // Over a unit the cursor shows that unit's range on the shared grid: no hover then.
+  UpdateHover(ctx, base, unit, ours && Load32(base, state + 0x44) == 0);
+  if ((!by_a && !by_click) || !ours) return;
   Frame frame(ctx, base, 128);
   Tile target;
   const char* how;
@@ -521,6 +603,23 @@ REX_HOOK_RAW(sub_82102010) {
   // Leave the cursor as B does.
   Call(sub_820E4FF8, ctx, base, ui + 0x1FBC, 1, 1);
   Store32(base, state + 0x14, 2);
+}
+
+// The highlight's per-frame update: the hover goes once neither the move wheel nor the cursor ran
+// for two of them.
+REX_HOOK_RAW(sub_8217C350) {
+  if (g_hover.layer != 0 && Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20)) {
+    g_hover.missed = g_hover.seen ? 0 : g_hover.missed + 1;
+    g_hover.seen = false;
+    if (g_hover.missed >= 2) {
+      const double dt = ctx.f1.f64;
+      const uint32_t highlight = ctx.r3.u32;
+      HideHover(ctx, base);
+      ctx.r3.u32 = highlight;
+      ctx.f1.f64 = dt;
+    }
+  }
+  __imp__sub_8217C350(ctx, base);
 }
 
 // The camera, from a model's draw: c4 its view x projection, then c8 its view.

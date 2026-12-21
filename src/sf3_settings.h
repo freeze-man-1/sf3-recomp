@@ -37,7 +37,7 @@ class Sf3Settings : public rex::SettingOwner {
   REX_SETTING(bool, cursor_walk, true,
               "In battle, A on a tile in the free cursor (B) walks the unit there");
   REX_SETTING(bool, click_to_move, true,
-              "In battle, a left click on a tile in range walks the unit there");
+              "In battle, a left click on a tile in range walks the unit there; the tile under the pointer is lit");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

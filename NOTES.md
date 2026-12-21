@@ -420,6 +420,15 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   drawn and walked there; the stone wall and an ally's tile were refused. A click in the cursor the
   turn starts with (before the move wheel) does nothing, as A doesn't there. Not tried: a window
   that is not 16:9, fullscreen, a click while walking (it starts again from where the unit is).
+- Hover highlight (part of `sf3.click_to_move`): while the move wheel or the free cursor runs, the
+  tile under the pointer gets a one-tile layer of the game's tile highlight (8217BFF0 adds a layer,
+  8217C2E8 removes it): white where a click walks, red where it doesn't (an ally, a wall, out of
+  range). Nothing while the cursor is on a unit, a window is open, or the pointer has rested 4 s.
+  The highlight's per-frame update (8217C350) removes the layer once neither state has run for two
+  frames, so it doesn't outlive the move. Play-test (2026-12-21): white on reachable tiles, red on
+  Cassius's tile and on the grass past the wall, gone after 4 s and back on a nudge, none in the
+  turn-start cursor; clicks still walk; 5 minutes of battle_driver to turn 6 with the pointer over
+  the field, no crash. Alpha 0xC0: at 0x90 white barely showed on the teal range tiles.
   the turn before a step's first move could reach.
 
 Battle AI helpers (src/hooks/sf3_battleai.cpp, retail only, addresses in

@@ -184,8 +184,12 @@ is taken, since the tile is already known to be in range.
 
 **Mouse clicks built** (2026-12-21), setting `sf3.click_to_move`, on by default: a left click on a tile
 in range walks there, from the move wheel or the free cursor. The camera is read from the vertex
-shader matrices the model draws set (NOTES.md), not from the camera object. No hover highlight
-yet: the tiles in range are already drawn, and a hovered tile is idea G's territory.
+shader matrices the model draws set (NOTES.md), not from the camera object.
+
+**Hover highlight built** (2026-12-21), part of the same setting: the tile under the pointer is lit
+white where a click would walk and red where it wouldn't, using the game's own tile highlight
+layers. It goes while the cursor is on a unit, while a window is open, and after the pointer rests
+4 seconds.
 
 
 **For the player.** Open the cursor (B on the move wheel, or move the mouse). Put it on a tile in
