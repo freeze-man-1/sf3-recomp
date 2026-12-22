@@ -208,6 +208,7 @@ void W_WSCharDetail_Update(std::vector<Range>& w, const PPCContext& c, const u8*
   w.push_back({s + 0x18EA4, 4});
   w.push_back({s + 0x18EAC, 4});
   w.push_back({s + 0x18F58, 0x10});
+  w.push_back({s + 0x18F70, 0x10});  // the model, the unit: leaving the screen gives the model back
   w.push_back({s + 0x19008, 4});
   w.push_back({s + 0x19030, 4});
   w.push_back({s + 0x1903C, 4});

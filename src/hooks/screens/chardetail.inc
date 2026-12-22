@@ -699,8 +699,14 @@ void Native_WSCharDetail_Draw(PPCContext& ctx, u8* base) {
 // resources (+18 with the resource manager's slot 3C, skipped when the screen shows a battle unit
 // (+18F74); +1C with slot 34) released and its block freed in the game's pool (GlobalManager +8).
 // The mesh is unset from the model with ActorRef_Set.
-void W_WSCharDetail_FreeModelResources(std::vector<Range>& w, const PPCContext& c, const u8*) {
+void W_WSCharDetail_FreeModelResources(std::vector<Range>& w, const PPCContext& c, const u8* base) {
   w.push_back({c.r3.u32 + 0x18F70, 8});
+  // The calls clear the model's mesh and animations and the freed blocks' resources.
+  if (const uint32_t model = Load32(base, c.r3.u32 + 0x18F70); model != 0) {
+    w.push_back({model + 0x90, 0xC});
+    for (uint32_t field : {0x90u, 0x94u, 0x98u})
+      if (const uint32_t block = Load32(base, model + field); block != 0) w.push_back({block + 0x18, 8});
+  }
 }
 void Native_WSCharDetail_FreeModelResources(PPCContext& ctx, u8* base) {
   const uint32_t screen = ctx.r3.u32;
