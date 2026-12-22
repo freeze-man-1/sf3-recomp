@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - **A QoL tab** in the launcher and the in-game menu, for the battle options below. Each is on by default and can
   be turned off there.
@@ -16,7 +16,8 @@
 - **Enemy threat range:** on your turn, hold T (or Back on a controller) to light every tile an enemy could attack
   next turn. The key can be changed on the QoL tab.
 - **Items from broken boxes** are collected at once, as from a chest, with no orb to walk onto.
-- More of the game is native code: battle movement, the move range, the attack ranges and the save block.
+- More of the game is native code: battle movement, the move range, the attack ranges, the save block and some
+  of the menus.
 
 ## 0.1.3
 
