@@ -30,3 +30,20 @@ SF3_MOVE(AgentMove_CollectBlocks, sub_820F4CD8, Int, Lists)
 
 // The pad as the move state reads it.
 SF3_MOVE(Input_StickDirection, sub_820C71C8, Void, Stick)
+
+// Every unit's tile from its position.
+SF3_MOVE(UnitArray_UpdateTiles, sub_82120890, Void, UnitArray)
+
+// The tiles an attack reaches: the setup and the two shapes (the threat range and the target picker).
+SF3_MOVE(AttackRange_Tiles, sub_82114188, Void, SearchSetup)
+SF3_MOVE(AttackRange_RangedTiles, sub_82113078, Void, Search)
+SF3_MOVE(AttackRange_CrossTiles, sub_82113AB0, Void, Search)
+
+// The pad object's reset.
+SF3_MOVE(Input_Reset, sub_820C7018, Void, Input)
+
+// The save's progress block ([GlobalManager+C4]): its id list, and the event and mission lists
+// written into it before a save.
+SF3_MOVE(Progress_FindEntry, sub_820CB010, Int, None)
+SF3_MOVE(Events_StoreToProgress, sub_8212FFF0, Void, Events)
+SF3_MOVE(Missions_StoreToProgress, sub_82131060, Void, Missions)

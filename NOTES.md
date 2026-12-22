@@ -359,7 +359,7 @@ boss distance spread and the path search.
 - `SF3_NATIVE_MOVEGRID=off` runs only the originals.
 
 Moving a unit in battle (src/hooks/sf3_battlemove.cpp, retail only, addresses in
-src/sites/retail/battlemove_sites.h): 12 functions. Native are the tile and position conversions
+src/sites/retail/battlemove_sites.h): 20 functions (12 first, 8 added below). Native are the tile and position conversions
 (820F2530 tile to world; 820F2D40, 820F2DE8 and 820F26A0 world to tile, floor as ints or bytes and
 toward zero as bytes), the grid setup for one unit (820F9BE0 enemies taken and zone-of-control cost;
 820F9F28 tiles in range, costs, every other unit taken, reach; 820FA400 the AI's distances), the range
@@ -380,6 +380,25 @@ describes how they fit together.
   were covered only through those.
 - A native play-test (the same battle from a save, walking by hand, then the driver to victory)
   called 10 of the 12, with no crash.
+- Added later (2026-12-21), with the same check: every unit's tile 82120890; the tiles an attack
+  reaches (82114188 the setup, 82113078 the diamond, 82113AB0 the cross through 82113180), which the
+  threat range and the target picker use; the pad object's reset 820C7018; and three of the save's
+  progress block (820CB010 the id list, 8212FFF0 the events and 82131060 the missions written into
+  the block). The generator also took up ten that this branch's files only call (Input_IsPressed
+  820C70E0, Cursor_Position 820E3C30, CursorPanel_SetState 820E4FF8, Inventory_AddItem 820CA4F0,
+  the four table lookups 820C94F8/820C9AB8/820C9B10/820C9C60, 820C8EC8, the morale 8211D8B0).
+  Check run (all of SF3_NATIVE_LEAF, _BATTLEMOVE and _RULES on check, POW Rescue from a save, T held
+  for the threat range, then tools/battle_driver.py until the battle was lost): leaf self-test
+  470,916 cases, 0 differ; 2,600 functions called in play, 0 differences; battlemove 32,768 calls,
+  0 differences, all eight new ones called (82113AB0 and 82120890 only from inside other checked
+  functions); rules 200,000 calls, 0 differences; no crash.
+  Native run (the same battle, T held, the driver for about 7 minutes): all eight called, no crash.
+- Left recompiled on purpose: the states with many calls and vtables (the move, cursor, target,
+  pickup and victory states, BattleFlow_*, AiMove_*, AiPlan_*, AgentMove_Update and its steps,
+  BattleAttack_HitObject, ItemGet_*), MapObject_RollItems (the game's random numbers), Save_Update
+  and Storage_ReadFile/WriteFile (file I/O through the kernel), the vector math of Shader_SetVsMatrix,
+  Shader_SetVsMatrices4x3, Model_SetShaderCamera and Camera_StickToWorld (VMX, where the recompiler's
+  rounding is the reference), operator_new and Engine_FrameStep (the engine), and TileHighlight_*.
 - `SF3_NATIVE_BATTLEMOVE=off` runs only the originals.
 
 Walk through allies and walk to the cursor (src/hooks/sf3_battleqol.cpp, retail only; settings
@@ -530,7 +549,9 @@ expressions (folded when used once, named when used more), compares become plain
 are taken before later stores and calls, and every access uses the recompiler's physical address
 offset. A function with calls, a frame or saved registers sets every register it changed before each
 call and at its end, so ctx is exactly as the original leaves it; after a call the scratch registers
-are read back from ctx. It leaves out functions already native or named anywhere in src/, those in
+are read back from ctx. It leaves out functions already native or named anywhere in src/ (a hook source with the line
+`leafgen: calls only` keeps out only the functions it defines, hooks or wraps, so the ones it only
+calls can still be generated: sf3_battleqol.cpp, sf3_battlemove.cpp and sf3_rules.cpp), those in
 the recompiler's MMIO list, those with loops, vector or 64-bit rotate instructions, calls to OS
 imports or other helpers, and those whose calls or jumps differ from the recompiled code (17, switch
 tables). The build regenerates it (cmake/sf3_leaf.cmake, needs analysis/retail.pe); a player's build

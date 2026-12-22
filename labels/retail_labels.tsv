@@ -326,6 +326,7 @@ address	name	status	evidence	source
 820E0CA4	EmptyFunction	confirmed	Single blr	claude
 820E3990	Cursor_Update	probable	A battle cursor object's per-frame update (dt in f1); while RT (input slot 9) is held and +90 is set, dt is doubled (2.0 at 82001664)	claude
 820E3C30	Cursor_Position	probable	The battle cursor object's position (a vector)	claude
+820E4FF8	CursorPanel_SetState	probable	(panel, mode, show): +8 the mode (0x7FFFFFFF: from +4, 1 or 0), +14 = !show; with show 0 goes on to 820E4EC8. The battle UI's cursor panel is at +1FBC; the move-to-cursor option calls it as B leaves the cursor	claude
 820E52B0	EmptyFunction	confirmed	Single blr	claude
 820E8298	TargetPanel_SetChances	probable	(unit, three floats or 0) the target panel's L/M/H percentages (none for an ally)	claude
 820E84B0	Wheel_ClearButton	probable	(button): an empty wheel button	claude
@@ -425,7 +426,9 @@ address	name	status	evidence	source
 8210C0C0	AiPlan_DistanceSum	confirmed	Native version gives the same results as the original	claude
 8210C5D0	AiPlan_Actions	probable	The AI's attack planning: AttackRange_Tiles for its attack, Ex1 and Ex2 ranges (Ex1 behind a gauge check, Ex2 behind an air flag at range +4), targets and results (Rules_ActionResult)	claude
 821116B8	AiPlan_Moves	probable	The AI's move planning: sets the grid up for its units (MoveGrid_MarkEnemies, MoveGrid_SetupRange far)	claude
+82112CA0	AttackRange_AddTile	probable	Adds a tile to the attack search's list (+20, count +18) and to the direction's list (+24/+28 by +38), counted at +3C+4*direction	claude
 82113078	AttackRange_RangedTiles	probable	AttackRange_Tiles for RANGED ranges	claude
+82113180	AttackRange_CrossStep	probable	One tile of a cross arm (search, row, column, far, first): checks the tile and its height against +2C/+34, adds it with AttackRange_AddTile; nonzero when the arm stops	claude
 82113AB0	AttackRange_CrossTiles	probable	AttackRange_Tiles for CROSS, MELEE2 and MELEE3 ranges	claude
 82114188	AttackRange_Tiles	confirmed	(object, origin tile, range (6 bytes: shape, reach, length, height rule), count in/out, tiles out, r8, r9): the tiles an attack from the origin hits; CROSS and MELEE shapes by 82113AB0, RANGED by 82113078, RECT gives none. The AI plans with it (object = battle +4C); the port's threat range calls it with its own object	claude
 82114DD8	Battle_MoraleLevel	probable	0, 1 or 2 from a 0 to 150 value, mirrored for side 2	claude
@@ -435,6 +438,7 @@ address	name	status	evidence	source
 82119B54	EmptyFunction	confirmed	Single blr	claude
 8211AAA0	EmptyFunction	confirmed	Single blr	claude
 8211B61C	EmptyFunction	confirmed	Single blr	claude
+8211C740	BattleUnit_UpdateTile	probable	The unit's tile (+4C) from its position (+10) on the terrain (820F2EA0)	claude
 8211CA90	Model_SetMotion	probable	(model, motion, blend in f1) starts a motion by index	claude
 8211CC58	BattleObject_Init	probable	Native version gives the same results; the name is read from how the game uses it	claude
 8211CC70	BattleUnit_OnTileList	confirmed	Native version gives the same results as the original	claude
@@ -579,6 +583,7 @@ address	name	status	evidence	source
 82120220	EmptyFunction	confirmed	Single blr	claude
 82120228	Sort_ByLow29Bits	probable	Native version gives the same results; the name is read from how the game uses it	claude
 82120260	Sort_ByWord	probable	Native version gives the same results; the name is read from how the game uses it	claude
+82120890	UnitArray_UpdateTiles	confirmed	BattleUnit_UpdateTile on every unit of the array (+8 count, +C first, 0x310 bytes each); native version gives the same results	claude
 821208E8	UnitArray_ActiveAt	confirmed	Native version gives the same results as the original	claude
 82120940	UnitArray_AllInAction	confirmed	Native version gives the same results as the original	claude
 82120E90	Motion_FrameValue	probable	Native version gives the same results; the name is read from how the game uses it	claude
@@ -723,6 +728,7 @@ address	name	status	evidence	source
 82173FEC	EmptyFunction	confirmed	Single blr	claude
 82174204	EmptyFunction	confirmed	Single blr	claude
 82174234	EmptyFunction	confirmed	Single blr	claude
+82174618	Tile_Distance	confirmed	|r5-r3| + |r6-r4|, the tile distance attack ranges use	claude
 82174778	Weights_PickRandom	confirmed	Random index in proportion to integer weights, -1 if none	claude
 82174808	Weights_Normalize	confirmed	Divides the positive floats by their sum	claude
 82174870	Array_AddUnique	confirmed	Appends a value unless present or full	claude
