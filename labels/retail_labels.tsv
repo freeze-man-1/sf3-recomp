@@ -247,6 +247,7 @@ address	name	status	evidence	source
 820C82A0	LensFlareXml_ReadSpot	probable	Child callback for L"Spot": L"Pos" and L"Size" floats, L"Color" (82123B50, byte-swapped ARGB), then LensFlareSpots_Add with the current texture	claude
 820C8388	LensFlareXml_ReadTexture	probable	Child callback for L"Texture": L"ID" to ICON\FLARE\%07d.PNG, loads it (resource manager vtable +0x40) and walks its Spot children with LensFlareXml_ReadSpot	claude
 820C8450	LensFlare_Free	probable	Releases every texture (resource manager vtable +0x44), frees the texture array (+4) and the spot set (+0x10, LensFlareSpots_Free)	claude
+820C84E8	LensFlareSet_Draw	probable	Gets the screen width and height from two display objects (vtable +0x18/+0x14), converts to int and calls LensFlareSpots_Draw on +0x10	claude
 820C8560	LensFlare_ReadXml	probable	Element callback for L"LensFlare": frees, counts L"Texture" children and L"Spot" descendants, allocates both, walks the textures, reads L"Pos" (vector), L"IntensityMax"/L"IntensityMin" (through 82173D50) and L"BorderSize" into +0x10..+0x18	claude
 820C86F8	LensFlareXml_ReadEntryThunk	probable	Swaps r3/r4 and tail-calls LensFlare_ReadXml (the walker passes (node, context))	claude
 820C8708	LensFlare_LoadXml	probable	(flare, node): walks the node's children with LensFlareXml_ReadEntryThunk; returns 1, or 0 for no node	claude
