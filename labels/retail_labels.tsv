@@ -332,22 +332,469 @@ address	name	status	evidence	source
 820D9E78	MissionTextTable_ReadRow	confirmed	Native version reads every row of the disc's files the same; fields named by the file's column captions	claude
 820D9FD0	MissionTextTable_Load	confirmed	Loads MISSION\MissionD.txt; the natively loaded table is identical	claude
 820D9FE0	MissionTextTable_Destructor	confirmed	Frees the descriptions, then the records	claude
+820E0010	UIAnchoredNumber_Layout	probable	Slot [1] of vtable 8200286C: builds a zeroed temp (vtable 82001FC0), fills it from 820DFDD0, transforms it by the anchor node's (+84) vtable[1] result via 82201888, copies the rect into +14..+34, then renders through UINumber_Render (820E0108)	claude
+820E0108	UINumber_Render	probable	Vtable 82001F98 slot [4]: temporarily sets [825E89E4]+9C to this+0xC (its colour/transform), calls the base node method 821FE118, then restores the old value	claude
+820E0158	UINumber_Attach	probable	(node, parent, a, b): UINode_LinkParentChild, then +10 = a and +18 = b (the digit count UINumber_Draw divides the width by); 11 callers in the battle UI builders (820EBFF0, 820ECB20, 820ECD00...)	claude
+820E0188	UINumber_Draw	probable	Vtable 82001F98 slot [1]: if the node's image (+48) is set draws the value +C as digit images (820DBF00, width / +18 digits), else formats +C with swprintf "%d" and draws it as text (820DC770)	claude
+820E02C8	Stage_ctor	probable	Base constructor of every stage: vtable 82001FC8 (abstract, purecall slots), +4 = 0; called from BattleStage_ctor and the logo, title, world map, party select stages' constructors	claude
+820E02E0	Stage_dtor	probable	Resets the vtable to the Stage base 82001FC8; called at the end of every stage destructor (LogoStage::dtor 821591E0, BattleStage_dtor...)	claude
+820E02F0	Stage_DeletingDtor	probable	Slot [0] of the Stage base vtable 82001FC8: vtable reset, operator_delete when flag bit 0 is set	claude
+820E0338	FileTable_dtor	probable	Destructor body of a table class with vtable 82000C24: FileTable_FreeData then the TableRecords base destructor 820CB250; used for the battle's map object, layout and unit tables	claude
+820E0388	IdRange_Count	probable	Virtual (82001F80 slots 24/32/38): returns +14 - +10 + 1, the number of ids between the table's lowest and highest id	claude
+820E03A0	IdRange_IndexOf	probable	Virtual (82001F80 slots 25/33/39): returns id - +10, the slot of an id in an id-range table	claude
+820E03B0	IdRangeTable_dtor	probable	Destructor body of a table with vtable 82001FE0 (slots IdRange_Count, IdRange_IndexOf): FileTable_FreeData then base destructor 820CB508	claude
+820E0400	Battle_SnapToTile	probable	Cursor move callback (position, out height, out tile centre, out tile bytes): Terrain_WorldToTile on the battle's terrain ([g_Battle]+10); if on the map, Terrain_TileToWorld for the centre, 820F27B8 for the ground height, row/column bytes; returns whether on the map. Passed by Cursor_UpdateSnap	claude
+820E0488	MoveGrid_DeletingDtor	probable	Vtable 82001FEC slot [0]: destructor 820F9B40 (MoveGrid, the battle's +24 object, size 0x1C8) and operator_delete on flag bit 0	claude
+820E04D8	BattleStage_Load	probable	BattleStage vtable 82002044 slot [1]: locks GlobalManager+FC (82179A48), loads everything with BattleStage_LoadAll (820E3570), unlocks; for mission id 0x76ADF1 (7777777) copies 0x3798 bytes of progress (GM+C4 to GM+C0); sets [825E2118]+54 = 1	claude
+820E0598	BattleStage_Field68At	probable	(battle, i): returns the word at battle+0x68 + 4*i for i = 0 only, else 0 (array of one at +68); read by BSActionWheel_Update and three other battle states through g_Battle	claude
+820E05C0	Battle_ChooseNextStage	probable	After a battle: GM+BC 82131668; next stage 6 if GM+C0 +37A4 is set, 2 (world map) if no mission, 1 for mission 7777777 else 5; stores it in g_AppFlow+C (82174418) and sets this+4 = 1. Called by 82158A38 (vtable 82005848 slot 28)	claude
+820E0678	Battle_LeaveToNextStage	probable	Stops something via 8217ADF0/8217BA58(0,0,0), clears the mission state (82131638), progress GM+C0 +0 = 1, then asks g_AppFlow for stage 1 (mission 7777777) or 5 through 82174420; called from two battle-end states (820FEE50, 820FF960)	claude
+820E06F8	Battle_LeaveToTitle	probable	Same start as Battle_LeaveToNextStage, then g_AppFlow stage 4 (title) through 82174420; called from 820FEEC8 and 820FF9E8 (the End Game choices)	claude
+820E0748	BattleStage_SelectTerrain	probable	(battle, which): 1 = the map terrain +14, 2 = the IMPULSE.MAP terrain +18; calls 820F2868 on it, makes it current (+10) and copies its size words into the move grid (+24)+4/+8	claude
+820E07D0	BattleSingleton1FC8_Get	probable	Singleton.h getter: creates the 0x1A8-byte object (ctor 820E9728, vtable 8200251C) in [825E1FC8] on first use and returns it; BattleStage_Init stores it at +28 and BattleStage_UpdateEffects updates it (820E9510)	claude
+820E0840	FileTable_FreeData	probable	Frees the loaded data buffer at +C (82175498), clears +C and the record count +8	claude
+820E0890	BattleStage_DestroyInstance	probable	BattleStage vtable slot [5]: Sf3_ReleaseAndFree on g_Battle [825E1FC4] and clears it	claude
+820E08D0	BattleStage_RefreshBillboards	probable	For each unit record (battle+58, 0x310 bytes): shows its UI billboard (820E85E0) per the display mode +8C (0 all living units, 1 only units with +44 == 2, 2 none) unless +94 hides all; units flagged 0x80000000 or 0x20000000 at +30, or with +44 == 0, are hidden	claude
+820E09A0	BattleUI_Delete	probable	Destructor 820E7E48 of the battle UI (battle+84, 0x289C bytes) then the heap free at [825C8DB0]+4	claude
+820E09E8	Battle34Obj_Delete	probable	Destructor 82119AA0 of the battle's +34 object (0xA40 bytes, ctor 82119F48) then heap free	claude
+820E0A30	Cursor_Delete	probable	Cursor_dtor (820E3F38) on the battle cursor (battle+2C) then heap free	claude
+820E0A78	Battle60Obj_Delete	probable	Destructor 820F67B0 of the battle's +60 object (0x51C bytes) then heap free	claude
+820E0AC0	BattleCamera_Delete	probable	Destructor 820DB5F8 of the battle's +80 object (0x4C bytes, vtables 82001BAC/82001BA8, updated with dt by 820DB3D8, the camera as far as seen) then heap free	claude
+820E0B08	Battle40Obj_Delete	probable	Destructor 820FBDE8 of the battle's +40 object (0x1430 bytes, ctor 820FC360) then heap free	claude
+820E0B50	IndicatorTable_Delete	probable	Destructor 8212EDE0 of the battle's +48 object (loaded from the .CPN file by 8212EF00, which looks for "Indicator") then heap free	claude
+820E0B98	UnitArray_Delete	probable	Destructor 82120210 of the battle's +54 object (8 bytes, filled by 821204E8 from the placed actors) then heap free	claude
+820E0BE0	BoostPointTable_InitBase	probable	(table, skip vbase setup): virtual-base part of the BoostPoint table's constructor: vtables 82003C7C/82001B00 unless r4 is 0, then 82001FF0 into the virtual base and record size 0xC	claude
+820E0C58	BattleStage_CycleBillboardMode	probable	Steps the billboard display mode +8C 0 -> 2 -> 1 -> 0 and refreshes (BattleStage_RefreshBillboards); the battle update calls it when input slot 3 is pressed	claude
+820E0C90	BattleStage_SetBillboardsHidden	probable	(battle, hide): sets +94 when it changes and refreshes the unit billboards; called from 820F6538/6580/6610	claude
 820E0CA4	EmptyFunction	confirmed	Single blr	claude
-820E3990	Cursor_Update	probable	A battle cursor object's per-frame update (dt in f1); while RT (input slot 9) is held and +90 is set, dt is doubled (2.0 at 82001664)	claude
+820E0CA8	BoostPointTable_ctor	probable	Constructor of the battle's +78 table (0x24 bytes, records of 0xC loaded from the .MLF file by 82112470: "BoostPoint", "Column", "Type"); vtable 82000C1C, virtual base 82001B00, final vtable 82001FF8	claude
+820E0D18	BoostPoint_Id	probable	Vtable 82001FF8 slot [0]: a record's id is the signed byte at +2	claude
+820E0D28	BoostPointTable_FindById	probable	Adjusting thunk: this - 8, then TableLinear_FindById	claude
+820E0D30	MapEvents_dtor	probable	Destructor body of the battle's +50 object (vtable 82002000; MapEvents_Load fills it): 82129650, the +70 sub-table (vtable 82001FE0) through 820CB508, then IdRangeTable_dtor	claude
+820E0D88	UnitTable_RecordId	probable	Vtable slot of the unit table (82002014, records 0x310): a record's id is BattleUnit_RecordCharId	claude
+820E0D90	FileTable_Delete	probable	FileTable_dtor then heap free; used on the battle's +30 (map objects), +44 (map layout) and +58 (units) tables	claude
+820E0DD8	UnitList_Delete	probable	Resets vtable 82000C24, base destructor 820CB250, heap free; used on the battle's +3C UnitList	claude
+820E0E28	MapEvents_Delete	probable	MapEvents_dtor then heap free (battle+50)	claude
+820E0E70	RandomItemTableSet_FreeTables	probable	Walks the 32 tables of 0x28 bytes from +500 backwards, resets each one's virtual base to 82001B00 and TableRecords_Free	claude
+820E0EC0	BattleStage_Init	probable	Asserts in .\Stage\Battle\BattleStage.cpp (lines 0xDD..0x108): allocates every member: +8, +C (0xA50), +14/+18 terrains (0xCC0), +1C scene, +20 tile highlight (8217BF70), +24 move grid, +28 singleton, +2C cursor (Cursor_Init), +30 map objects, +34, +38, +3C UnitList, +40, +44 layout, +48, +4C, +50 map events, +54, +58 units, +5C RandomItemTableSet, +60..+7C, +80 camera, +84 battle UI (820E7DB8), +68	claude
+820E1638	RandomItemTableSet_dtor	probable	(set, flags): RandomItemTableSet_FreeTables on +C, operator_delete on flag bit 0	claude
+820E1698	BattleStage_ctor	probable	Stage_ctor, vtable 82002044 (vt_BattleStage), +9C = 0, BattleStage_Init, 820FE370 (BSBattleFlow.cpp), and an audio mode switch (Sf3Audio_SetMode2) when the audio manager's state is 2	claude
+820E1730	RandomItemTableSet_Delete	probable	RandomItemTableSet_dtor(set, 0) then heap free (battle+5C)	claude
+820E1778	BattleStage_CreateInstance	probable	Allocates 0xA0 bytes (assert BattleStage.cpp line 0x91), BattleStage_ctor, stores g_Battle [825E1FC4] if not yet made; called from g_AppFlow's vtable (820066F4 slot 17, 821742D0)	claude
+820E17E8	BattleStage_Release	probable	Frees all members made by BattleStage_Init (battle UI, units, tables, cursor, camera, terrains, scene...), releases the 825E1FC8 singleton through its vtable[0], 82126330, 82174C40	claude
+820E1B18	BattleStage_dtor	probable	Sets vt_BattleStage, calls g_BSBattleFlow's vtable[1], BattleStage_Release, then Stage_dtor	claude
+820E1B78	BattleStage_DeletingDtor	probable	vt_BattleStage slot [0]: BattleStage_dtor, operator_delete on flag bit 0	claude
+820E1BC8	BattleStage_LoadCpn	probable	Opens <mission>.CPN (8200208C): PlacedActors_Load into GM+B4, copies a mission field into it (+6C), 821295B8, MapEvents_Load (+50), the indicator table (+48, 8212EF00), closes the file	claude
+820E1C88	BattleStage_LoadMlf	probable	Opens <map>.MLF (82002094; second path through 82173CF8 if the first is missing): MapLayout_Load (+44) and the boost point table (+78, 82112470)	claude
+820E1D58	BattleStage_InitView	probable	[825E2118] 8212FFD0 then sets its floats +8/+C/+10/+40 and +48 = 0; sets up the move grid (+24) with the current terrain's size (820F9B50); GM+C8 and GM+CC 820C6D58 with 0xC8 and 0x40	claude
+820E1DF8	BattleStage_DrawSkybox	probable	Draws the scenes GM+18 and battle+1C (the .SCN "SkyBox" scenes) with 820C7F98; called first in BattleStage_Draw	claude
+820E1E48	BattleStage_DrawOverlays	probable	GM+1C 820C84E8 and, when set, GM+DC 820D4328; called at the end of the normal BattleStage_Draw path	claude
+820E1E98	BattleStage_Draw2D	probable	vt_BattleStage slot [4]: the battle UI's draw (820E7F80) unless +9C == 1, then GM+F0 820D55E8, GM+F8 820D8A90 and the camera (+80) 820DB8F8	claude
+820E1F00	BattleStage_UpdateCamera	probable	(battle, dt): GM+F8 820D8A30(dt), the camera +80 820DB3D8(dt), and when input slot 11 (right stick press) is pressed toggles the current terrain's grid flag +CB0	claude
+820E1F98	BattleStage_UpdateObjects	probable	(battle, dt): units (+58) 82120A70, map objects (+30) 82122170(dt), and while [825E2110]+BEC is set the effect object [825E1808] 820D41D8(dt), clearing the flag when that returns 0	claude
+820E2028	BattleStage_UpdateEffects	probable	(dt) on g_Battle: TileHighlight_Update (+20), the 825E1FC8 singleton (+28, 820E9510), +34 (8211A6D8) and +40 (820FB6D8), each with dt	claude
+820E20A8	BattleStage_UpdateFlow	probable	(dt): GM+F0 vtable[7](dt), then g_BSBattleFlow vtable[4](dt) (BSBattleFlow_Update), which runs the battle's state nodes	claude
+820E2108	BattleStage_UpdateBoostPoints	probable	(battle, dt): the boost point table (+78) 821128C8(dt), GM+8 82123430, GM+C 820D7498(dt)	claude
+820E2180	BattleStage_UpdateLate	probable	(battle, dt): UnitList (+3C) 8211D450, GM+20 8212E670, the effect manager [825E1804] 820CCDD8, Fade_Update on GM+24, then the battle UI's vtable[7](dt)	claude
+820E2240	BattleStage_LoadMap	probable	Collects item-drop table ids (id / 100000 == 22) from the placed actors and loads "RANDITEM\%d.RIT" into the RandomItemTableSet (+5C); Cursor_PreloadEffects; opens "%05d.xaf"; loads <map>.MAP/.XXM into terrain +14, the .SCN skybox, ICON\ETC\ IMPULSE.MAP into +18, and scene 0x68718 .SCN into +1C	claude
+820E25E8	BattleStage_LoadUnits	probable	Builds the unit array (+54, 821204E8) and the unit table (+58, 821209D0), adds every unit record to the UnitList (+3C), collects the units' char ids (BattleUnit_CharId, Array_AddUnique) and passes them to the battle UI (820E8408)	claude
+820E26F8	BattleStage_LoadUiAndSounds	probable	Opens the "Battle" UI archive (GM+E8), loads the battle UI (820E8078); gathers sound cue ids from the units' data, the item tables and fixed ids, loads each "%07d" cue and fixed cues 1714740.. 5020010 into [825E2834]; THING.xaf; loads map objects (+30, 82122558) and adds them to the UnitList; +34 and +48 setup	claude
+820E2B40	BattleStage_PreloadEffects	probable	Preloads effect ids into the effect manager [825E1804] (820CD160): a fixed table of (id, count) pairs, ids from item tables 0x12D..0x12F, each unit's Bone4 and attack effects (record +2A0 data +64..+74, more copies for ranged kinds 2/3), and items' effects	claude
+820E3220	BattleStage_PlaceUnits	probable	For each placed actor (0x34 bytes) and each map object record (0x14 bytes): finds its record (IdValueList_Find), picks a random tile in its layout area (Map_PickRandomTile), sets position (Terrain_TileToWorld, 8211CD68) and facing (821286F0, 8211CFA8), or a default position; then AiPlan_MarkDone([825E1FCC])	claude
+820E3448	BattleStage_ClearObjectTileFlags	probable	UnitList 8211D398; for each map object (+30) with +74 == 0, clears bit 0x40 of the terrain tile under it (+14, 820F2728)	claude
+820E34D8	BattleStage_StartBattle	probable	Last load step: RefreshBillboards, boost points 82112738, BSBattleFlow setup 820FD468 with a value from 8217BB80 stored in [g_BSBattleFlow]+48 and [825E1FD0]+1C, +40 820FBDF0, and 82176268 with the mission's +74 (BGM, as it seems)	claude
+820E3570	BattleStage_LoadAll	probable	Sets +90 = 1, waits for the loader (8217A780), Progress_ClearRuntime, then in order LoadCpn, LoadMlf, LoadMap, InitView, LoadUnits, LoadUiAndSounds, PreloadEffects, effect manager finish, Sf3Audio_LoadSfxWav, +C 82118408, PlaceUnits, ClearObjectTileFlags, StartBattle; marks itself in [825E89E0]+224/+228 while it runs	claude
+820E36E0	BattleStage_DrawMap	probable	Terrain draw (+10, 820F31D0); if units (+58): blend 6/7 on the normal map or 6/0 on the impulse map, units draw 82120AD8; effects [825E1808] 820D3E10 while [825E2110]+BEC; map objects (+30) 82122450	claude
+820E37A0	BattleStage_Draw	probable	vt_BattleStage slot [3]: Z enable/write, blend 6/7; unless +9C: on the normal map DrawSkybox, 82174F10, +40 820FAA30, tile highlight 8217C3D0, DrawMap, +40 820FB498, DrawOverlays; on the impulse map DrawSkybox, DrawMap, GM+20 8212E740 and the effects [825E1804] 820CD668	claude
+820E38C0	TimeScaleTrack_Value	probable	(track, out): while active (+4), calls the current entry's (+0 array, index +10) function with elapsed (+4) / duration (+8), or 1.0 when duration <= 0; else writes +8. The battle update multiplies dt by it (battle+98)	claude
+820E3928	TimeScaleTrack_Advance	probable	(track, dt): adds dt to the current entry's elapsed time; past its duration moves to the next entry (+10), past the last (+C) stops (+4 = 0)	claude
+820E3990	BattleStage_Update	probable	slot [2] of the BattleStage vtable 82002044 (dt in f1): dt doubled (82001664) while RT (slot 9) is held and +90 is set, slot 3 cycles the billboards, dt scaled by the time track at +98, then the input, scenes, camera, units, effects, the battle flow and the UI in turn	claude
+820E3B38	Cursor_UpdateHighlight	probable	(cursor, remove old, new tile): removes the cursor's tile highlight (+28) if asked, then adds one at the new tile (TileHighlight_Add), colour 7F00FF00 or 7FFF0000 by the tile's flag bit 0x80	claude
+820E3BE0	Cursor_PreloadEffects	probable	Preloads effects 0xA3098 and 0xA30FC into [825E1804] (820CD160); those are the two effects Cursor_SetVisible creates	claude
 820E3C30	Cursor_Position	probable	The battle cursor object's position (a vector)	claude
+820E3CA0	Cursor_Init	probable	Constructor of the battle cursor (0x80 bytes at battle+2C): Cursor_Clear, +28 (highlight) = 0, tile +2C = (0,0), +40/+44 = 0, +70 = 0, zero vectors at +30/+50/+60	claude
+820E3D50	Cursor_UpdateEffects	probable	Moves the cursor's effects: +20 to the cursor's raw position (its vtable +20), +24 to the tile centre (Cursor_Position)	claude
+820E3DE0	Cursor_SetVisible	probable	(cursor, visible, callback, arg): when +10 changes, creates (820CCFA8 with 0xA3098, 0xA30FC, flags +148 = 1) or removes (vtable +2C) the two cursor effects and adds or removes the tile highlight, then callback(tile, ..., arg); called by BSCursor_Enter/Exit	claude
+820E3F38	Cursor_dtor	probable	Cursor_SetVisible(0) and Cursor_ClearMode; used by Cursor_Delete	claude
+820E3F78	Cursor_SetPosition	probable	(cursor, position, tile centre, tile): stores the raw position (+0) and centre (+30), the tile bytes (+2C/+2D), sets +44 = 1, +40 = 0 (start the snap ease) and updates the effects	claude
+820E3FE0	Cursor_TryMove	probable	(cursor, position, validate fn, on-tile-change fn, arg): stores arg (+74), validate(position, &height, &centre, &tile); if it accepts, Cursor_SetPosition and, while visible and the tile changed (82173858), Cursor_UpdateHighlight and on-tile-change(new, old, arg); always Cursor_UpdateEffects; returns the validator's result	claude
+820E40B8	Cursor_MoveBy	probable	(cursor, delta, validate, on-change, arg, ...): tries cursor + delta with Cursor_TryMove; if refused, compares tiles (Terrain_WorldToTile, 820F25C8) and retries along each axis with the step size GM+C0 +3824 up to +3828 times, then up to 2 more candidates; called by BSCursor_Move	claude
+820E4438	Cursor_UpdateSnap	probable	(cursor, dt): while a snap is pending (+44), on the first frame stores the start (Cursor_Position, +50, +40 = 1, +70 = 0); adds dt to +70, eases position from +50 to +60 (or ends at +60 and clears +44 at 1.0), moving with Cursor_TryMove and Battle_SnapToTile; called by BSCursor_Move	claude
+820E4580	Cursor_SetVisibleFlag	probable	Sets +10 (the visible flag Cursor_SetVisible tests) when it differs	claude
+820E4598	Cursor_Clear	probable	+10 = 0 and clears the cursor's position vectors (VMX stores of zero); called by Cursor_Init	claude
+820E45F0	Cursor_ClearVisibleFlag	probable	Clears +10 if set; called by Cursor_dtor	claude
+820E4608	Icons_Lookup	probable	(kind, id, out): GM+114 820DCF08(kind, id, out, 0); kind 0 with a char id gives the unit's face (CursorPanelRow_SetUnit), kind 1 with an element its icon (TargetInfo_DrawUnit); 9 callers	claude
+820E4648	SkillMenu_DrawEntry	probable	(x, y, entry, ..., colour, flag): draws the entry's name (820C9488 on byte +1, font GM+4, 821788B8), a label text (0x27CD if +14 bit 0x10000000 else 0x2728) with its value +8 as "%d", and the description (820C94C0); 8 callers incl. the Skill.uia menus (820EAEC8, 820F0008)	claude
+820E4860	TargetInfo_DrawUnit	probable	(x, y, unit): unit name (820C9368 on BattleUnit_CharId), element icon (BattleUnit_Element, Icons_Lookup kind 1) in a temporary node, labels 0x2726/0x2727/0x2728 as "%s\r\n%s\r\n%s" and "%d\r\n%d/%d\r\n%d/%d" with BattleUnit_Level, +4, +278, +194, +27C (level, HP, SP)	claude
+820E4A98	CursorPanelRow_SetUnit	probable	(row, unit): the row node's image becomes the unit's face (Icons_Lookup kind 0 with BattleUnit_CharId, 821FE270) or none; row+4 = unit	claude
+820E4B08	CursorPanelRow_Draw	probable	Draw callback of each Cursor.uia row node (set in CursorPanel_Load): only if the row has a unit; a selected row (+8) is drawn scaled about its centre (sizes +44/+48 times a constant), else drawn plainly (node vtable +3C)	claude
+820E4BF8	TargetInfo_DrawCallback	probable	Draw callback of node 0_DUMMY_TargetInfo (set in CursorPanel_Load): TargetInfo_DrawUnit at the node's position (+1C, +20) for the panel's target unit (+408)	claude
+820E4C08	CursorPanel_ctor	probable	Base ctor 821DDD10, vtable 820021D8; clears two 0x10 entries at +24, 60 row entries at +44 (2 lists x 30), +404 = 1, +408 = 0, +40C/+410 = -1; built at battle UI +1FBC by 820E7DB8	claude
+820E4CA8	CursorPanel_dtor	probable	Resets vtable 820021D8; called by the battle UI destructor 820E7E48 for UI+1FBC	claude
+820E4CB8	CursorPanel_Slot6	probable	CursorPanel vtable [6]: forwards to 820EBCB0 (through 820F0118) on the battle UI's +624 object	claude
+820E4CD0	CursorPanel_Draw	probable	Called by the battle UI draw (820E7F80): 820F0120 on UI+624, marks the selected row of each list (index +40C/+410), shows the lists unless +4 == 1, draws the layout (UINode_GetRootAndDispatch) and sends three button hints (texts 0x3F0, 0x27C8, 0x2748) to [825E1FBC] 820DE2B0	claude
+820E4E00	CursorPanel_FillList	probable	(panel, list, units, count): sets the 30 rows of list (+44 + list*0x1E0) to the given units, the rest to none (CursorPanelRow_SetUnit)	claude
+820E4E78	CursorPanel_SetTarget	probable	(panel, unit, selected in list 0, selected in list 1): when the unit changes stores it (+408), 820F0248 on UI+624, and the two selections (+40C, +410); called by 820E83D8	claude
+820E4EC8	CursorPanel_SeekAnim	probable	(panel, mode): mode 0 puts the layout's (+18) animation at its end time (layout+770 +14), otherwise at 0 (82201E30), then 82201DF8(0); used by CursorPanel_SetState and CursorPanel_Load	claude
+820E4F38	CursorPanel_IsZero	probable	CursorPanel vtable [2] and [3]: returns (r4 == 0)	claude
+820E4F48	CursorPanel_AnimForward	probable	CursorPanel vtable [4](dt): 820EBCB0 on UI+624, then the layout's animation 82201DF8(dt)	claude
+820E4FA0	CursorPanel_AnimBackward	probable	CursorPanel vtable [5](dt): 820EBCB0 on UI+624, then the layout's animation 82201E18(dt)	claude
 820E4FF8	CursorPanel_SetState	probable	(panel, mode, show): +8 the mode (0x7FFFFFFF: from +4, 1 or 0), +14 = !show; with show 0 goes on to 820E4EC8. The battle UI's cursor panel is at +1FBC; the move-to-cursor option calls it as B leaves the cursor	claude
+820E5048	CursorPanel_Load	probable	Loads "Battle" page "0000001" Cursor.uia into +18; +1C a root child; 0_DUMMY_TargetInfo into +20 with draw callback TargetInfo_DrawCallback; 2 x 30 row nodes (path list+1, 0, i) with CursorPanelRow_Draw, rows {node, unit, selected, list 0 flag}; mode +8 = 0, hidden +14 = 1, CursorPanel_SeekAnim(0); called by the battle UI load 820E8078	claude
+820E5180	CursorPanel_SetLists	probable	(panel, units A, count A, units B, count B): CursorPanel_FillList for list 0 and list 1; called by 820E83B0	claude
+820E51C8	CursorPanel_SetRowCount	probable	(panel, n): shows the first n of the 30 row slots at node path (1, 1, i) and hides the rest (+25C); called by 820E8350	claude
+820E5240	BillboardEntry_ZeroOffset	probable	Vtable 82002220 slot [0] (the 0x70-byte entries of the billboard list): writes a zero 4-float vector to r4 and returns it	claude
+820E5260	UIOverlay_LoadBillboards	probable	(overlay): 820F05F0 on its +100 (UI+24D0, the per-unit billboards 820E85E0 shows); called by the battle UI load 820E8078 for UI+23D0	claude
+820E5268	UIOverlay_DrawMessage	probable	While +164 is set, draws the text at +168 centred (820DC578 at [825E89E4]+0 * 0.5, a fixed y)	claude
 820E52B0	EmptyFunction	confirmed	Single blr	claude
+820E52B8	UIOverlay_Draw	probable	The battle UI draw (820E7F80) calls it for UI+23D0 several times: base 82173FD0, +68 820F13D8, then UIOverlay_DrawMessage	claude
+820E52F8	UIOverlay_Update	probable	(overlay, dt): base 82173FB0, billboards (+100) 820F0EB8(dt); the message timer +160 counts up to a limit, then the message (+164 flag, +168 text) is cleared; called by the battle UI update 820E7EE0	claude
+820E5378	BillboardArray_Free	probable	Base destructor body of vtable 82002234: resets each 0x70-byte entry's vtable to 82002220, frees the array (+8) through [825C8DB0]+4, clears +8 and the count +10	claude
+820E5410	BillboardArray_DeletingDtor	probable	Vtable 82002234 slot [0]: BillboardArray_Free, operator_delete on flag bit 0	claude
+820E5468	BillboardList_dtor	probable	Destructor body of vtable 82002238: member +14 (vtable 82002B08) 82178860, then the base vtable 82002234 and BillboardArray_Free	claude
+820E54C8	BillboardList_DeletingDtor	probable	Vtable 82002238 slot [0]: BillboardList_dtor, operator_delete on flag bit 0	claude
+820E5518	BillboardLayer_dtorMembers	probable	Called by 820E5670: 820F1C58, member +10C (vtable 82002B08) 82178860, BillboardList_dtor on +D4, 820DFC80 on +1C, 820F0648 on +4	claude
+820E5580	BillboardSlot_ctor	probable	Vtable 8200223C, +30 = 1.0, +34 = 0, 820F1040 on +48; called by 820E5700 (an AGSTL.h vector fill)	claude
+820E55D8	BillboardList_InitEntry	probable	Vtable 82002238 slot [1]: 820F04D0 on the entry r4, returns it	claude
+820E5610	UiDrawList_ctor	probable	constructor of the draw list at UIOverlay+68 (UI+2438; chunk D draws it with UiDrawList_Draw 820F13D8): zeroes +8..+20, vtable 82002B08, inits +24 via 822017B8; called only by UIOverlay_ctor 820E5A38	claude
+820E5670	BillboardSlotArray_Clear	probable	if +8 array: for each of +10 count 0x1B0-byte entries destroys +48 (820E5518) and sets vtable 82002220, frees the array through the heap [825C8DB0]+4, zeroes +8/+10	claude
+820E5700	BillboardSlotArray_Resize	probable	(this, n): BillboardSlotArray_Clear then allocates n*0x1B0 (AGSTL.h) into +8, constructs each entry with 820E5580, count at +10	claude
+820E5780	BillboardSlotArray_DeletingDtor	probable	sets vtable 82002248, BillboardSlotArray_Clear, operator_delete when flag bit 0; slot 0 of vtable 82002248	claude
+820E57D8	BillboardManager_dtor	probable	sets vtable 8200224C, destroys the +14 list (vtable 82002B08, 82178860), then base vtable 82002248 and BillboardSlotArray_Clear	claude
+820E5838	BillboardManager_DeletingDtor	probable	BillboardManager_dtor then operator_delete when flag bit 0; slot 0 of vtable 8200224C	claude
+820E5888	BillboardManager_Setup	probable	(this, n): BillboardSlotArray_Resize(n), +C = count, reserves n in the +14 pointer list (82175A10) and appends each 0x1B0 entry (822005B8); called by BillboardManager_ctor and BillboardManager_Init 820F10B0 (n=0x40)	claude
+820E58F8	UIOverlay_dtor	probable	destroys the UI+23D0 object: +138 list, +100 BillboardManager_dtor, +68 list (82201660, 82178860), then BattleUIProjectiveLayer_dtor 820E8E30; called by BattleUI_dtor	claude
+820E5950	BillboardManager_ctor	probable	(this, n): vtable 8200224C, zeroes the array/list fields +8..+34, +14 vtable 82002B08, BillboardManager_Setup when n != 0	claude
+820E59D0	BillboardManager_ctorDefault	probable	BillboardManager_ctor(this, 0) then zeroes a second list at +38..+5C (vtable 82002B08); constructs UIOverlay+100 = UI+24D0, the per-unit billboard manager that 820F0DC8 searches by unit	claude
+820E5A38	UIOverlay_ctor	probable	builds UI+23D0: BattleUIProjectiveLayer_ctor on itself, UiDrawList_ctor(+68) reserved to 150, BillboardManager_Init(+100), +15C = &+68, BillboardManager_Init 820F10B0(+100, 64); called by BattleUI_ctor	claude
+820E5A98	BattlePanels_ctor	probable	base 821DDD10, vtable 82002250; constructs the panels at +18 (unit HP list), +1F0 (turn bar), +288 (AP bar), +5A8 (target panel), +6F0, +880, +19F8 (command wheel), +1ACC, +1AE0 (skill menu), +1ECC, +1EDC (ability menu); it is UI+7C, made by BattleUI_ctor	claude
+820E5BA8	BattlePanels_Load	probable	calls each panel's layout loader: +18 820EBA58 (0_UH%02d), +1F0 (Mbar_arrow, num_turn), +288 (clip_apbarin, num_level), +5A8 (Group4), +6F0 (Group5), +880 (Group1), +19F8 820EC0B8 (Group_ButtonState), +1ACC (Group6), +1AE0 (Skill.uia), +1ECC (0_DUMMY9), +1EDC (Skill.uia ability menu); called by BattleUI_Load	claude
+820E5C28	BattlePanels_TickHud	probable	(this, f1 dt): ticks the always-on panels +18, +288, +5A8 (target panel), +6F0 (+1F0 tick is empty); called from BattlePanels_Tick	claude
+820E5C98	BattlePanels_DrawHud	probable	draws the always-on panels +1F0, +288, +18, +5A8, +6F0 (no dt); called from BattlePanels_Draw in every mode	claude
+820E5CE8	BattlePanels_Draw	probable	calls [825E2074] vtable +0x14 when [825E1FC4] is set, then by mode +4: 0 +880, HUD, +1ACC, wheel +19F8; 1 +880, HUD, skill menu +1AE0; 2 +880, HUD, ability menu +1EDC; 3 +880, +6F0; 5 HUD, +1ACC; called by BattleUI_Draw	claude
+820E5DE0	BattlePanels_Tick	probable	vtable 82002250 slot 6 (f1 dt): same mode switch on +4 as BattlePanels_Draw, ticking +880 and BattlePanels_TickHud	claude
+820E5ED0	BattlePanels_OpenSubMenu	probable	vtable 82002250 slot 2 (this, kind): kind 1 opens the skill menu +1AE0 (820EF7A8), kind 2 the ability menu +1EDC (820EA7E8); when opened gives the input focus to this (Input_SetField124) and keeps the previous holder at +1F3C	claude
+820E5F50	BattlePanels_ResumeSubMenu	probable	vtable 82002250 slot 3: same shape as BattlePanels_OpenSubMenu with the menus' other entry points (820EF7D0, 820EA878), also taking the input focus and saving the old one at +1F3C	claude
+820E5FD0	BattlePanels_UpdateSubMenu	probable	vtable 82002250 slots 4 and 5 (this, kind): runs the skill menu (820EF730) or ability menu (820EA8D8) update; when it returns 0 gives the input focus back to +1F3C; returns the menu's result	claude
+820E6048	RankBoard_ctor	probable	zeroes +C, +44..+64 (texture handles), +EC/+F0 (layouts), +F8, +100; the victory rank board at UI+275C, constructed by BattleUI_ctor	claude
+820E6090	RankBoard_FreeTextures	probable	releases the textures at +44, +48, +4C, +50 and five at +54..+64 through the texture manager [825E89E0] vtable +0x44 and zeroes them; called by BattleUI_dtor	claude
+820E6178	RankBoard_Reset	probable	state +0/+4/+8/+C = 0, +14 = 1.0, puts the five textures +54..+64 on layout +F4 nodes 0_DUMMY1, 0_DUMMY11, 0_DUMMY111, 0_DUMMY1111, 0_DUMMY; called by BSVictory_Update	claude
+820E62E8	RankBoard_Open	probable	(this, count +D4, list +C8, a +CC, b +D0): rank = Battle_Rank -> +A0, letter from "dcbas" loads ICON\RANK\rank_<c> (820DCDA0) into 0_DUMMY41/51, rank_ls/rank_la extra for ranks 3/4, copies battle result counters from [battle+C]+8E0 into +68..+80 and zeroes the shown counters +84..+9C, +D8..+E0; called by BSVictory_Update	claude
+820E65A0	RankBoard_Update	probable	(this, f1 dt) returns 1 when closed: state +0 0 waits for layout +F4's animation (82201DF8), 1/2 count the result counters up with cue 5020006, A (Input_IsPressed 0) skips the count (+D8..+E0 jump to final) or, once done (+8 = 3), plays cue 5020007 and returns 1; GroupRankBoard; called by BSVictory_Update	claude
+820E6E68	RankBoard_DrawRewards	probable	draws the reward lines with swprintf and the text drawer 82178B10: +D8 and +DC counted values, then up to +D4 item names from the +C8 list (820C95E0) as +E0 counts up; called by RankBoard_Draw	claude
+820E7218	RankBoard_DrawStats	probable	draws the seven counted battle statistics +84..+9C with swprintf next to the labels +108..+12C (82178B10), then 820DE2B0 with +10C; called by RankBoard_Draw	claude
+820E7788	RankBoard_Load	probable	builds the rank board from the BattlePage layout: nodes Group, 0_DUMMY*, 0_README*, textures ICON\RANK\rank_bg2 and ICON\WORD\win01.., layouts into +EC/+F0/+F4; called by BattleUI_Load for UI+275C	claude
+820E7C98	RankBoard_Draw	probable	unless +C: state +0 0 draws layout +F4; 1 layout +EC and RankBoard_DrawStats; 2 both and RankBoard_DrawRewards (each through UINode_GetRootAndDispatch); called by BattleUI_Draw mode 5	claude
+820E7D28	BattlePanels_dtor	probable	sets vtable 82002250 and destroys the panels in reverse order (+1EDC ability menu 820EA7E0 ... +1F0 820ECA08); called by BattleUI_dtor for UI+7C	claude
+820E7DB8	BattleUI_ctor	probable	base 821DDD10(0x7FFFFFFF), vtable 82002428; constructs +18, +48 (fight banner), +7C BattlePanels_ctor, +1FBC cursor panel 820E4C08, +23D0 UIOverlay_ctor, +275C RankBoard_ctor, zeroes the cut-in textures +288C..+2898; stored at battle+84 by 820E0EC0 (BattleStage.cpp)	claude
+820E7E48	BattleUI_dtor	probable	vtable 82002428; releases the four cut-in textures +288C..+2898 ([825E89E0] +0x44), RankBoard_FreeTextures, UIOverlay_dtor, cursor panel dtor 820E4CA8, BattlePanels_dtor, +48 dtor; called by 820E09A0 from the stage teardown	claude
+820E7EE0	BattleUI_Tick	probable	vtable 82002428 slot 6 (f1 dt): by mode +4: 0 ticks +76C (BattlePanels+6F0), 1 BattlePanels vtable +0x1C, 2 the cursor panel +1FBC vtable +0x1C; modes 0-3 and 6 then tick the float layer +23D0 (820E52F8), modes 4/5 nothing	claude
+820E7F80	BattleUI_Draw	probable	by mode +4: 0 float layer and +76C; 1 float layer and BattlePanels_Draw; 2 float layer and the cursor panel (820E4CD0); 3 [825E2074] vtable +0x14 and +18 (820EA798); 4 fight banner +48 (820EA790); 5 RankBoard_Draw; 6 float layer and +18; then GlobalManager+104 cut-in drawer 820DAC18 when active; called by 820E1E98	claude
+820E8078	BattleUI_Load	probable	opens layout Battle/0000002 BAction.uia, loads +18, BattlePanels_Load, cursor panel 820E5048 (Cursor.uia), float layer 820E5260, fight banner 820EA388, RankBoard_Load, 820FEF40 on [825E1FD4], and the cut-in textures ICON\CUTIN\fire_BG.png, fastline01.png, fastline02.png, light.png into +288C..+2898; called by 820E26F8	claude
+820E8200	BattleUI_SetTurnBarValue	probable	forwards to the turn bar at UI+26C (BattlePanels+1F0, Mbar_arrow/num_turn) 820ECA20: when the value changes formats it into +28 with swprintf and sets the arrow position to value/+24; callers 82117FE8, 82118408	claude
+820E8218	BattleUI_SetActiveUnit	probable	(unit, flag): passes unit to the AP bar UI+304 (820ECE00), skill menu UI+1B5C (820EFB40), ability menu UI+1F58 (820EAD78), and unit or 0 (flag 0) to the unit HP list UI+94 (820EB9F0); no direct callers	claude
 820E8298	TargetPanel_SetChances	probable	(unit, three floats or 0) the target panel's L/M/H percentages (none for an ally)	claude
+820E82B8	BattleUI_SetGuide	probable	forwards (a, b) to UI+1B48 (BattlePanels+1ACC, Group6 0_DUMMY7) 820F00D8, which stores a at +8 and b at +10 when a changes; called by BSActionWheel_Exit and five other wheel/turn states	claude
+820E82D8	BattleUI_SetGroup1Field564	probable	stores r3 at UI+8FC+564 (BattlePanels+880 panel, Group1 layout) via 820ED598; caller 82115D38	claude
+820E82F0	BattleUI_SetGroup1Field580	probable	stores r3 at UI+8FC+580 via 820ED5A8; caller 82114A40	claude
+820E8308	BattleUI_SetGroup1Field116C	probable	stores r3 at UI+8FC+116C via 820ED5A0; no direct callers	claude
+820E8320	BattleUI_SetGroup1Field1170	probable	stores r3 at UI+8FC+1170 via 820ED5B0; caller 82114A40	claude
+820E8338	BattleUI_SetTurnBarField88	probable	stores r3 at UI+26C+88 (turn bar) via 820ECAC0; caller 821180C0	claude
+820E8350	BattleUI_SetUnitHudAndCursor	probable	(a, b, c): unit HP list UI+94 820EB268(a, b) (0_UH01, 0_UHmask) and cursor panel UI+1FBC 820E51C8(c); caller 82114750	claude
+820E83B0	BattleUI_SetCursorPanelSlots	probable	forwards four args to the cursor panel UI+1FBC 820E5180, which calls 820E4E00 for slot 0 (a, b) and slot 1 (c, d); caller 82114750	claude
+820E83D8	BattleUI_SetHoveredUnit	probable	(unit, a, b), with unit 0 both become -1: cursor panel UI+1FBC 820E4E78 stores the unit at +408 when it changes, calls TargetPanel_SetChances(unit, 0) and keeps a, b at +40C/+410; caller BSCursor_SetHovered	claude
+820E8408	UIRes_SetIdList	probable	(ids, n): GlobalManager+114 820DCC40 copies n words to +100 and the count to +1A4; caller 820E25E8	claude
+820E8450	BattleUI_ResetAbilityMenu	probable	ability menu UI+1F58 820EAB50 (820DADF0 on its +3C, then 820EAAF0); caller BSTargetPicker_Update	claude
+820E8468	BattleUI_AbilityMenuChoice	probable	returns the word at UI+1FB0 (ability menu +58); caller BSTargetPicker_Update	claude
+820E8480	BattleUI_OpenAbilityMenu	probable	ability menu UI+1F58 820EAE40; caller BSTargetPicker_Enter	claude
+820E8498	Wheel_ClearAll	probable	command wheel UI+1A74 820EC1E0: zeroes the type word of all six 0x1C-byte button slots from +0x28; callers 82102D98, 82103220, 82103660, 821097F8	claude
 820E84B0	Wheel_ClearButton	probable	(button): an empty wheel button	claude
 820E84D0	Wheel_SetButton	probable	(button, command, label): command wheel button; command 0 shows it greyed	claude
+820E84F0	Wheel_SetButtonType3	probable	(slot, a, b, c) -> wheel 820EC248: writes slot record {type 3, +4 a, +8 b, +C c} (0x1C bytes at +0x28 + slot*0x1C); caller 82103660	claude
+820E8518	Wheel_SetButtonType5	probable	(slot, a, b, short, byte) -> wheel 820EC290: slot record {type 5, a, b, +0x10 short, +0x12 byte}; callers 82103660 (label, skill cost from the unit's skill entry)	claude
+820E8540	Wheel_SetButtonTypeC	probable	(slot, a, b, c, short, byte) -> wheel 820EC2E0: slot record {type 0xC, +4 a, +0x14 b, +0x18 c, +0x10 short, +0x12 byte}; caller 82102D98	claude
+820E8570	Wheel_SetButtonType8	probable	(slot, a, b, c) -> wheel 820EC338: slot record {type 8, a, +0x14 b, +0x18 c}; caller 82103220	claude
+820E8598	Wheel_SetFieldD0	probable	stores r3 at UI+1B44 (command wheel +0xD0); callers BSActionWheel_Exit, 82102D98, 82103220, 82103660, 821097F8	claude
+820E85B0	BattleUI_Group5StartA	probable	panel UI+76C (BattlePanels+6F0, Group5 of layout 0000005): 820DFD30 on its +20 with r3; callers 82116B80, 82116C60, 821181D0	claude
+820E85C8	BattleUI_Group5StartB	probable	panel UI+76C: 820DFD30 on its +D8 with r3; callers 82116B80, 82116C60, 821181D0	claude
+820E85E0	BattleUI_SetBillboardField60	probable	(unit, v): finds the unit's billboard in UI+24D0 (820F0DC8) and stores v at entry+60; callers 820E08D0, Model_SetMotion	claude
+820E8628	BattleUI_SetUnitShown	probable	(unit, v): unit's billboard +5C = v, and when unit+40 == 1 also sets the unit HP list node's +25C visible flag (820EB9B8); callers 820F7380, 82120988	claude
+820E8688	BattleUI_SnapAllBillboards	probable	UI+24D0 820F0DA0: walks the list at +44 and sets +1A0 = 1 on every entry; callers 821069E0, 821070E8	claude
+820E86A0	BattleUI_AddUnitFloat	probable	(unit, event*): copies a 12-byte {type, a, b} event and queues it on the unit's billboard (820F0DC8, then 820F05D8 into its +11C queue); 13 callers, the typed wrappers 820E8708..820E89C0	claude
+820E8708	BattleUI_FloatType1	probable	(unit, a, b, has): queues {1, a, b} or {0, 0, 0} when has == 0 with BattleUI_AddUnitFloat; callers BattleAttack_HitObject, SkillPlay_RunKey, 82108C68, 82115238	claude
+820E8758	BattleUI_FloatType2	probable	(unit, v): queues float {2, v, 0}; callers 82108400, 82115590	claude
+820E8790	BattleUI_FloatType3	probable	(unit, v): queues float {3, v, 0}; callers 820F3390, 82108400, 82111C28	claude
+820E87C8	BattleUI_FloatType4	probable	(unit, v): queues float {4, v, 0}; callers 820F3390, 82108400, 82111C28, 821154E8	claude
+820E8800	BattleUI_FloatType5	probable	(unit, v): queues float {5, v, 0}; callers 820F3390, 82111C28	claude
+820E8838	BattleUI_FloatType6	probable	(unit, v): queues float {6, v, 0}; caller ItemGet_StateUpdate	claude
+820E8870	BattleUI_FloatType7	probable	(unit): queues float {7, 0, 0}; callers 82108400, 82117BC0, 82117D38	claude
+820E88A8	BattleUI_FloatType8	probable	(unit): queues float {8, 0, 0}; callers 82117BC0, 82117D38	claude
+820E88E0	BattleUI_FloatType9	probable	(unit): queues float {9, 0, 0}; callers 82117BC0, 82117D38	claude
+820E8918	BattleUI_FloatType10	probable	(unit): queues float {0xA, 0, 0}; callers 82117BC0, 82117D38	claude
+820E8950	BattleUI_FloatType11	probable	(unit): queues float {0xB, 0, 0}; callers 82108400, 82117BC0, 82117D38	claude
+820E8988	BattleUI_FloatType12	probable	(unit): queues float {0xC, 0, 0}; callers 82108400, 82117BC0, 82117D38	claude
+820E89C0	BattleUI_FloatType13	probable	(unit): queues float {0xD, 0, 0}; callers 820F38C0, 821150B0	claude
+820E89F8	BattleUI_UnitBillboardBusy	probable	(unit): returns 1 when the unit's billboard (820F0DC8 on UI+24D0) has a non-zero +170; callers ItemGet_StateUpdate, BSNextUnit_Update	claude
+820E8A40	ProjSprite_CompareDepth	probable	qsort comparator used by BattleUIProjectiveLayer_SortSprites: compares the float at +4 of two {sprite, depth} pairs, returns 1 / 0 / -1 (larger depth first)	claude
+820E8A70	ProjSpritePool_Clear	probable	pool with +8 array of 0x80-byte elements, +10 count: calls each element's vtable slot 0 with 0 (destructor), frees the array ([825C8DB0]+4), zeroes +8/+10	claude
+820E8B00	ProjNumberPool_Clear	probable	same as ProjSpritePool_Clear for 0x40-byte elements (BattleUIProjectiveLayer+60)	claude
+820E8B90	ProjCounterPool_Clear	probable	same as ProjSpritePool_Clear for 0x48-byte elements (BattleUIProjectiveLayer+64)	claude
+820E8C20	ProjSpritePool_Resize	probable	(this, n): ProjSpritePool_Clear, allocates n*0x80 (AGSTL.h), constructs each with ProjSprite_ctor, count +10	claude
+820E8CB0	ProjNumberPool_Resize	probable	(this, n): ProjNumberPool_Clear, allocates n*0x40 (AGSTL.h), constructs each with ProjNumber_ctor	claude
+820E8D40	ProjCounterPool_Resize	probable	(this, n): ProjCounterPool_Clear, allocates n*0x48 (AGSTL.h), constructs each with ProjCounter_ctor	claude
+820E8DD0	BattleUIProjectiveLayer_Draw	probable	vtable 820024BC slot 3: sets the D3D blend states (D3DDevice_Set2E4CBit31 1, SrcBlend 6, DestBlend 7, i.e. alpha blending) on [825E86D8] and draws the children (82175F60)	claude
+820E8E30	BattleUIProjectiveLayer_dtor	probable	vtable 820024BC; unlinks the +5C sprite pool's elements and itself (82175C00), frees the pools +64, +60, +5C (Sf3_ReleaseAndFree), base dtor 82175DF0; called by UIOverlay_dtor and the deleting dtor	claude
+820E8EC0	BattleUIProjectiveLayer_SortSprites	probable	collects the active (+4 != 0) 0x80-byte sprites of pool +5C with their depth +78, qsort with ProjSprite_CompareDepth, unlinks the children and re-adds them in that order (82175B90); called by BattleUIProjectiveLayer_Update	claude
+820E8F78	ProjSpritePool_ctor	probable	(this, n): vtable 820024E4, zeroes +8/+C/+10, ProjSpritePool_Resize(n) and +C = count	claude
+820E8FD8	ProjSpritePool_DeletingDtor	probable	vtable 820024E4 (= 820024BC slot 10), ProjSpritePool_Clear, operator_delete when flag bit 0	claude
+820E9030	ProjNumberPool_ctor	probable	(this, n): vtable 820024E8, ProjNumberPool_Resize(n)	claude
+820E9090	ProjNumberPool_DeletingDtor	probable	vtable 820024E8 (820024BC slot 11), ProjNumberPool_Clear, operator_delete when flag bit 0	claude
+820E90E8	ProjCounterPool_ctor	probable	(this, n): vtable 820024EC, ProjCounterPool_Resize(n)	claude
+820E9148	ProjCounterPool_DeletingDtor	probable	vtable 820024EC (820024BC slot 12), ProjCounterPool_Clear, operator_delete when flag bit 0	claude
+820E91A0	BattleUIProjectiveLayer_ctor	probable	assert path .\Stage\Battle\BattleUIProjectiveLayer.cpp; base 82176008, vtable 820024BC; allocates +5C ProjSpritePool(30), +60 ProjNumberPool(50), +64 ProjCounterPool(30) with all elements inactive (+4 = 0), sprites capacity 30 (82175EE0); called by UIOverlay_ctor	claude
+820E9368	BattleUIProjectiveLayer_DeletingDtor	probable	vtable 820024BC slot 0: BattleUIProjectiveLayer_dtor then operator_delete when flag bit 0	claude
+820E93B8	BattleUIProjectiveLayer_Update	probable	vtable 820024BC slot 2: base updates 82175F18 and 82175FA0, then BattleUIProjectiveLayer_SortSprites	claude
+820E93F8	MarkerNodePool_Alloc	probable	(this, n): base init 82178860, allocates n*0x38 nodes (AGSTL.h) into +8, count +20; called by TargetMarker_ctor with 6	claude
+820E9468	TargetMarker_dtor	probable	vtable 8200251C, destroys the +178 node pool (vtable 820067C4, 82178860) and clears the singleton pointer [825E1FC8]	claude
+820E94C8	TargetMarker_DestroyAndFree	probable	TargetMarker_dtor then frees the object through the heap [825C8DB0]+4; called by TargetMarker_ReleaseInstance	claude
+820E9510	TargetMarker_Update	probable	(this, f1 dt): for each node of the list at +184 projects its world position (+C, plus a height offset) to the screen (82177C28) and stores x,y at node +10/+14; keeps a timer +1A4 with the largest dt in +19C, copied to +1A0 and reset each period; called each battle frame by 820E2028 for battle+28 (the target picker uses battle+28 +4/+174)	claude
+820E9678	MarkerNodePool_Reset	probable	clears the list heads +C..+1C and puts every 0x38-byte node of +8 into the free list +14 (List_InsertAfter); called by TargetMarker_ctor	claude
+820E96E8	TargetMarker_ReleaseInstance	probable	vtable 8200251C slot 0: if [825E1FC8] is set, TargetMarker_DestroyAndFree on it and clears it (singleton release)	claude
+820E9728	TargetMarker_ctor	probable	vtable 8200251C, screen origin +C/+10 from constants, node pool +178 (vtable 820067C4) MarkerNodePool_Alloc(6) and _Reset, eight corner points (origin + offsets) at +18/+1C stride 0x2C; made by 820E07D0 (.\Utility\Singleton.h) into [825E1FC8], stored at battle+28	claude
+820E9888	ProjNumber_ctor	probable	0x40-byte element of BattleUIProjectiveLayer+60: base ctor 821756D8, vtable 82002560; built by ProjNumberPool_Resize	claude
+820E98C8	ProjNumber_Update	probable	vtable 82002560 slot 2 (f1 dt): advances the timer +3C up to a constant, sets a rising offset (82175800) and a fading white colour (821738F8, 82175860), clears +4 (inactive) when the time is up, then the base update 82175688	claude
+820E99A8	ProjSprite_Update	probable	vtable 82002588 (82002560 slot 12) (f1 dt): copies the anchor +5C's position, adds a constant to the world position +60..+68, projects it to the screen (82177C28) into +70/+74, sets the position (82175800), runs the base updates 82175F18/82175FA0 and clears +4 when its animation ends (821759B0)	claude
+820E9A90	ProjCounter_ctor	probable	0x48-byte element of BattleUIProjectiveLayer+64: base ctor 821756D8, vtable 820025B0; built by ProjCounterPool_Resize	claude
+820E9AD0	ProjCounter_Update	probable	vtable 820025B0 (82002560 slot 22) (f1 dt): base update 82175688, inactive (+4 = 0) when the count +3C <= 0, and while the timer +44 is below a limit computes a pop-in scale curve into +40	claude
+820E9BB8	ProjNumber_DeletingDtor	probable	vtable 82002560 slot 0: sets vtable 82002560, base dtor 82175500, operator_delete when flag bit 0	claude
+820E9C10	ProjNumber_Draw	probable	vtable 82002560 slot 3: colour from +34 (82173910..82173940) into the text drawer [825E17FC] (82178720), then draws the number +38 at the screen position +20/+24 with 820DBE30, font GlobalManager+114 +2B8 when >= 0 or +2BC with the negated value when < 0 (damage vs recovery)	claude
+820E9CE0	ProjSprite_ctor	probable	0x80-byte element of BattleUIProjectiveLayer+5C: base ctor 82176008, vtable 82002588, zeroes the vectors at +60 and +70; built by ProjSpritePool_Resize	claude
+820E9D70	ProjSprite_DeletingDtor	probable	vtable 82002588 (82002560 slot 10): base dtor 82175DF0, operator_delete when flag bit 0	claude
+820E9DC8	ProjCounter_DeletingDtor	probable	vtable 820025B0 (82002560 slot 20): base dtor 82175500, operator_delete when flag bit 0	claude
+820E9E20	ProjCounter_Draw	probable	vtable 820025B0 (82002560 slot 23): when the count +3C > 0 sets the colour from +34 on the drawer [825E17FC] and draws the count with 82179268 (sprintf of the number) and a second part with 82178F28, both scaled by +40 at the screen position +20/+24	claude
+820E9F58	BattleNotice_Init	probable	Clears +0 (state) and +C (layout root) of the notice window at battle UI +18; called by the UI constructor 820E7DB8	claude
+820E9F68	BattleNotice_Build	probable	Looks up page 'BattlePage' and its layout, keeps root +C, 'Group'/'0_DUMMY' +10, 'Group2' +14, 'Group3' +18, '0_README' +1C, '0_README1' +20; called by the UI build 820E8078 for UI+18	claude
+820EA088	BattleNotice_Open	probable	(window, text1, text2, text3): saves Input +124 at +8, texts at +24/+28/+2C, state +0 = 0, saves the colour of [825E27D8] at +4 and sets F0F080, [825E1FB8] mode 5; called by BSConditions_Enter, BSPause_Update, MapEvents_Run	claude
+820EA108	BattleNotice_Update	probable	Holds the input gate; on A (Input_IsPressed 0) sets [825E1FB8] mode 4 and state +0 = 1; once closed restores Input +124 and the saved colour and returns 1; called by BSConditions_Update, BSPause_Update, MapEvents_Run	claude
+820EA1B8	BattleNotice_DrawText	probable	Draws the three texts +24/+28/+2C (821788B8) at the nodes +10 (scaled), +1C and +20, then string 0x2719 through [825E1FBC] (820DE2B0)	claude
+820EA308	FightBanner_Init	probable	Clears the ten texture words +0..+24 and the layout +30 of the start banner at battle UI +48	claude
+820EA330	FightBanner_ReleaseTextures	probable	Releases the ten textures +0..+24 through the texture manager [825E89E0] vtable +44 and clears them; called by the UI destructor 820E7E48	claude
+820EA388	FightBanner_Build	probable	Page 'BattlePage' layout at +30; loads ICON\WORD\fight01..04, fightlbg, Lfight01..04 into +0..+20 and puts them on nodes 0_DUMMY..0_DUMMY2111; loads 'BUIStart.uia'	claude
+820EA728	FightBanner_Play	probable	Starts the banner layout's (+30) timeline at time 0 (82201E30); called by BSBattleStart_Enter	claude
+820EA738	FightBanner_IsPastEnd	probable	Advances the banner timeline (82201DF8) and returns 1 while its time (+770 +18) is above a constant; called by BSBattleStart_Update	claude
+820EA790	FightBanner_Draw	probable	Draws the banner layout +30 (UINode_GetRootAndDispatch); called by the UI draw 820E7F80	claude
+820EA798	BattleNotice_Draw	probable	While state +0 is 0 draws the layout +C and the texts (BattleNotice_DrawText); called by the UI draw 820E7F80	claude
+820EA7E0	AbilityMenu_Destroy	probable	Destroys the ability list at +3C (820DB250); called by the inner UI destructor 820E7D28 for inner +1EDC	claude
+820EA7E8	AbilityMenu_Open	probable	State 0 -> 1: unless a fade plays saves the colour of [825E27D8] at +34, flashes the screen 64646464 (Fade_FlashScreen); returns 1 if opened; mode 2 of the inner UI's open 820E5ED0	claude
+820EA878	AbilityMenu_Close	probable	State 2 -> 3: flashes the screen back to the saved colour +34; mode 2 of the inner UI's close 820E5F50	claude
+820EA8D8	AbilityMenu_UpdateTransition	probable	State 1: when the layout +14 timeline stops -> state 2; state 3: when it ends (82201E18) -> state 0; returns 1 while busy; mode 2 of 820E5FD0	claude
+820EA950	AbilityMenu_Build	probable	Page 'Battle' layout '0000003' (+14) loads 'Skill.uia': Group1 +30, Group +2C, 0_DUMMY_AbilityMenu +18, 0_DUMMY_AbilityInfo +28, on_button01..03 +1C..+24 (hidden), 0_DUMMY_Text01 +4 with draw callback 820DCAC8 and string 0x2797 at +8	claude
+820EAAF0	AbilityMenu_RefreshSelected	probable	+5C = BattleUnit_ActiveAbility(unit +38, selected +58) when there is a unit and the list (+54 +14) has entries, else 0	claude
+820EAB50	AbilityMenu_MoveCursor	probable	Runs the ability list's input step (820DADF0 on +3C) then AbilityMenu_RefreshSelected; tail-called from 820E8450, which BSTargetPicker_Update calls	claude
+820EAB88	AbilityMenu_DrawList	probable	For each ability (BattleUnit_Ability): its name from the list row at AbilityMenu's position, 0x1D a row, grey (FF7F7F7F) when 82114B90 refuses it; shows on_button i when BattleUnit_HasCondition(unit, ability[1])	claude
+820EAD78	AbilityMenu_SetUnit	probable	(menu, unit): +38 = unit; refills the list +3C with the names (820C9488) of BattleUnit_ActiveAbility 0..BattleUnit_ActiveCount-1, selects the first; called by 820E8218 for UI+1F58	claude
+820EAE40	AbilityMenu_SelectFirstUsable	probable	Selects (820DADE8) the first ability that 82114B90 does not refuse, or the end; then refreshes; tail-called from 820E8480, which BSTargetPicker_Enter calls	claude
+820EAEC8	AbilityMenu_Draw	probable	With a unit: draws the layout +30, the list; in state 2 with a selected ability draws the info node +2C and 820E4648 (enough SP: unit +194 >= ability +8); draw mode 2 of the inner UI 820E5CE8	claude
+820EAF70	AbilityMenu_ctor	probable	Clears +4..+C, +10 = -1, list at +3C (vtables 82050430/82001BA8, 820DB210, 820DB350 3 columns), +48..+54 = 0, +58 = -1; the inner UI ctor 820E5A98 calls it for +1EDC	claude
+820EB018	UHBoard_Update	probable	(board, dt) while +AC (animating) is set: advances the '0_UHmask' timeline and each slot's '0_UH%02d'/mask timelines (821F7150 on +A0), flags at +184/+188/+1B0; clears +AC when all are done; inner UI update 820E5C28 for +18	claude
+820EB138	UIPanel_DrawRoot	probable	Draws the node held at +0 (UINode_GetRootAndDispatch); shared by many panels (UH board, MSOrganize_Draw and 9 more callers)	claude
+820EB140	UHBoard_IndexOfUnit	probable	(board, unit): index of the unit in the shown list +78 (count +130), -1 if absent or null	claude
+820EB188	UHBoard_SetFace	probable	(board, slot, unit): loads the unit's face (820E4608 with BattleUnit_CharId) into node +4+slot*4 (0_UH slot+1), or clears it for no unit	claude
+820EB1F8	UHBoard_ctor	probable	Two 0x10 records at +30 (0,0,0,-1), +74 = 0, swprintf(+60, "%d", 0); inner UI ctor 820E5A98 on +18	claude
+820EB268	UHBoard_SetOrder	probable	(board, units, count): up to 10 units; if changed stores them at +78, char ids at +D8 and record ids at +15C (old ones kept at +B0/+134), counts +128/+12C/+130, updates faces and starts the 0_UH01../0_UHmask timelines for entries that moved; called from 820E8350 (82114750)	claude
+820EB960	UHBoard_UnitNode	probable	(board, unit): child 'i' of child '0' of the root for the unit's index (UHBoard_IndexOfUnit), 0 if index < 1	claude
+820EB9B8	UHBoard_SetUnitMark	probable	(board, unit, flag): the unit's node +25C (visible) = flag; from 820E8628 when unit +40 is 1	claude
+820EB9F0	UHBoard_SetCurrentUnit	probable	(board, unit): face in slot 10 (0_UH11), +54 = string 0x278D for a unit or 0x278C for none; called by 820E8218	claude
+820EBA58	UHBoard_Build	probable	Page 'Battle' '0000002' 'Group' root at +0, 0_UH01..0_UH11 nodes at +4..+2C, layout +A4 and its timeline +A0, '0_UHmask' +A8, slot tables from +B0 = -1/1, children 1..9 hidden; inner UI build 820E5BA8	claude
+820EBBF8	UnitInfoPanel_SetUnit	probable	(panel, unit): if changed, +EC = unit and the two gauges (+8 HP +4 / +278, +34 SP +194 / +27C) jump to the unit's ratios (820F1F78 with 1); from StatusPanel_SetUnit and 820F0248 (target panel)	claude
+820EBCB0	UnitInfoPanel_Update	probable	(panel, dt): advances both gauges (820F1F28), retargets them, +6C = BattleUnit_Level, number fields +88/+A4/+C0/+DC = HP, max HP, SP, max SP capped at 9999; tail-called by 820F0118	claude
+820EBDE0	UnitInfoPanel_DrawLabels	probable	Draw callback set on the panel's node '0' (by UnitInfoPanel_Build): children 0..11 get name (820C9368 of CharId), strings 0x2726..0x2728, '/', level, HP, max HP, SP, max SP as "%d", child 1 the element icon (BattleUnit_Element, 820DCF08)	claude
+820EBFF0	UnitInfoPanel_Build	probable	(panel, root): +0 root, +4 child '0' with draw callback UnitInfoPanel_DrawLabels, gauges at +8/+34 on children 1, 2 (820F2120), five number text nodes at +60 from children 20..24; from StatusPanel_Build and 820F0138	claude
+820EC0B8	CommandWheel_Build	probable	Page 'Battle' '0000002' 'Group5' root +0; button nodes 0_DUMMY61112, 61111, 611, 6111, 6, 61 at +4..+18 (A, B, Y, X, LB, RB); 'Group_ButtonLR' +1C, 'Group_ButtonState' +20, '0_DUMMY_StateText' +24; for UI+1A74	claude
+820EC1E0	CommandWheel_ClearButtons	probable	Sets the type (+0) of the six 0x1C-byte button slots from +28 to 0; tail-called from 820E8498 (action wheel states)	claude
+820EC200	CommandWheel_SetTextButton	probable	(wheel, slot, command, label): slot = {type 1, +4 command (0 greyed), +8 UTF-16 label}; body of Wheel_SetButton 820E84D0	claude
+820EC248	CommandWheel_SetIconButton	probable	(wheel, slot, command, label, icon): type 3 (text + icon id +C); via 820E84F0 from 82103660	claude
+820EC290	CommandWheel_SetTextIconPairButton	probable	(wheel, slot, command, label, short, byte): type 5 (text + the +10/+12 icon pair drawn by 820DC280); via 820E8518 from 82103660	claude
+820EC2E0	CommandWheel_SetFaceIconPairButton	probable	(wheel, slot, command, short, byte, char id, flag): type 0xC (face +14/+18 and the +10/+12 icon pair); via 820E8540 from 82102D98	claude
+820EC338	CommandWheel_SetFaceButton	probable	(wheel, slot, command, char id, flag): type 8 (face +14, +18); via 820E8570 from 82103220	claude
+820EC380	CommandWheel_DrawButton	probable	(wheel, rect, slot): draws by type bits, recursing per bit: 1 text +8, 2 icon +C (820E4608 kind 1), 4 icon pair +10/+12 (820DC280), 8 face +14 (820E4608 kind 0); type 0 draws string 0x3E8; grey FF7F7F7F when +4 is 0	claude
+820EC6E8	CommandWheel_Reset	probable	State text +D0 = 0 and the six slot types cleared; inner UI ctor on +19F8 (= UI+1A74)	claude
+820EC710	CommandWheel_DrawButtons	probable	Draws the six slots at their nodes' rectangles (CommandWheel_DrawButton); LB/RB (4, 5) only while Group_ButtonLR (+1C) is visible	claude
+820EC7B8	CommandWheel_Draw	probable	With state text +D0 shows Group_ButtonState and hides Group_ButtonLR (else the reverse), draws root +0, the buttons, and the text +D0 at 0_DUMMY_StateText; draw mode 0 of 820E5CE8	claude
+820EC878	CounterPanel_Build	probable	Page 'Battle' '0000005' 'Group5' root +0; two rolling-number counters at +20 (child 0, font 0x11) and +D8 (child 1) set up with 820E0158; inner UI build for +6F0 (UI+76C)	claude
+820EC908	CounterPanel_Update	probable	(panel, dt): advances both counters +20 and +D8 (820DF6B0); from 820E5C28, 820E5DE0, 820E7EE0	claude
+820EC960	CounterPanel_Draw	probable	Draws root +0 only while +D4 is non-zero	claude
 820EC974	EmptyFunction	confirmed	Single blr	claude
+820EC978	CounterPanel_SetFirst	probable	(panel, value): first counter (+20) value (820DFD30); via 820E85B0 from 82116B80/82116C60/821181D0, which reset or set battle +A38	claude
+820EC980	CounterPanel_SetSecond	probable	(panel, value): second counter (+D8) value; via 820E85C8 alongside battle +A3C	claude
+820EC988	CounterPanel_dtor	probable	Destroys the two counters (820DFC80) at +D8 and +20; inner UI destructor 820E7D28	claude
+820EC9D0	CounterPanel_ctor	probable	Constructs the two 0xB8-byte counters at +20 and +D8 (820DFBE8); inner UI ctor	claude
+820ECA08	TurnPanel_dtor	probable	Resets the num_turn text node's vtable (+7C) to the base 82001F80; inner UI destructor for +1F0	claude
+820ECA18	TurnPanel_SetMaxTurns	probable	+24 = value (150 from the inner UI ctor); the divisor of the Mbar arrow position	claude
+820ECA20	TurnPanel_SetBarTurn	probable	(panel, turn): if changed, +20 = turn, swprintf(+28, "%d") and the Mbar_arrow (+74) x placed along Mbar_arrow_range (+78) at turn / +24 (821754C8); via 820E8200 from 82117FE8/82118408	claude
+820ECAC0	TurnPanel_SetTurnNumber	probable	+88 = value: the number of the num_turn text node at +7C (its +C); via 820E8338 from 821180C0	claude
+820ECAC8	TurnPanel_ctor	probable	Label records at +0/+10 (-1 terminated), +20 = -1, +7C text node vtable 82001F98 with -1 colour words; inner UI ctor for +1F0 (UI+26C)	claude
+820ECB20	TurnPanel_Build	probable	Page 'Battle' '0000002' 'Group3' root +70, 'Mbar_arrow' +74, 'Mbar_arrow_range' +78, '0_DUMMY4'/'0_DUMMY41' label nodes with string 0x2767 and the number buffer +28, SetBarTurn(0), 'num_turn' text node +7C	claude
+820ECC50	TurnPanel_Draw	probable	Draws root +70 then its two label records (820DC800 with 2); from 820E5C98	claude
+820ECC90	UnitInfoPanel_dtor	probable	Resets the five number text nodes (+60.., 0x1C each) to the base vtable 82001F80 and destroys the two gauges (820F2040)	claude
+820ECCF8	StatusPanel_SetApPerBar	probable	+F0 = value (7 from the inner UI ctor): AP per bar, the two clip_apbarin bars show unit +190 / (2 * +F0)	claude
+820ECD00	StatusPanel_Build	probable	Page 'Battle' '0000002' 'Group2' and 'Group7' (+100); clip_apbarin_01/02 bars at +114 (0xF8 each), 'num_level' text node +304, then UnitInfoPanel_Build on Group2; inner UI build for +288 (UI+304)	claude
+820ECE00	StatusPanel_SetUnit	probable	(panel, unit): UnitInfoPanel_SetUnit, then the AP gauge +104 jumps to unit +190 / (2 * +F0) (820DF038); called by 820E8218 for UI+304	claude
+820ECE78	StatusPanel_Update	probable	(panel, dt) with a unit: UnitInfoPanel_Update, AP gauge +104 target and step (820DF038, 820DF090)	claude
+820ECF18	StatusPanel_Draw	probable	Fills the two AP bars from the gauge value +108 (820DFE68, one bar a unit), +310 = BattleUnit_Level, draws Group2 (+0) and Group7 (+100); from 820E5C98	claude
+820ECFC8	UnitInfoPanel_ctor	probable	+0/+4 = 0, two gauges at +8/+34 (820F2350), five number text nodes at +60 (vtable 82001F98, -1 colours), +EC unit = 0; from StatusPanel_ctor and 820F01D8 (target panel)	claude
+820ED050	ClipBar_DeletingDtor	probable	Vtable 8200286C [0]: releases the timelines at +84 and +C (82201660), resets vtable to 82001F80, frees on flag bit 0; the 0xF8-byte bars (clip_apbarin, dragon pips)	claude
+820ED0B8	StatusPanel_dtor	probable	Resets text node +304, the two bars at +114 (82201660 on +84/+C), then UnitInfoPanel_dtor; inner UI destructor	claude
+820ED110	StatusPanel_ctor	probable	UnitInfoPanel_ctor, AP gauge +104 (820DF018), two bars at +114 (vtable 8200286C, 820DF230, timeline 822017B8), text node +304 (vtable 82001F98)	claude
+820ED198	DragonEffect_dtor	probable	Releases the timelines of the two nodes at +8C and +C and resets them to 82001F80; base of the 82002898 class, used at dragon gauge +24	claude
+820ED1F8	DragonEffect_Link	probable	(effect, node): links itself to node, child 0 to +C, child 1 to +8C (UINode_LinkParentChild); from DragonGauge_Build	claude
+820ED260	DragonGauge_dtor	probable	Releases the timelines of the gauge's nodes (+4B8, +438, four segments +238.., +1B8, +138), DragonEffect_dtor on +24, resets vtables; from DragonPanel_dtor and 820EDD40	claude
+820ED308	GlowNode_DeletingDtor	probable	Vtable 82002878 [0]: releases the timeline at +C, resets vtable 82001F80, frees on flag bit 0	claude
+820ED368	DragonGauge_LoadLevelParam	probable	sprintf 'RGDragonLevel_%d' with level +58C, looks it up in [825E89E4]+190 (821F6718) and keeps its +164 float at +598; clears +590/+594	claude
+820ED3D0	DragonGauge_DrawNode	probable	Vtable 820028A4 [1] (the gauge's node part at +18): tail call to the default node draw 821FE118	claude
+820ED3D8	DragonPips_dtor	probable	Releases the eight glow nodes at +7CC.. (0x80 each) and eight bars at +C.. (0xF8 each, timelines +84/+C); from DragonPanel_dtor and 820EE0B8	claude
+820ED448	DragonPips_Build	probable	(pips, node): links itself, then for i 0..7: child i/0 to the bar +C+i*F8 (820DFD90), child i/1 to the glow +7CC+i*80; from 820EE948 (child 1 of Group1)	claude
+820ED4C8	DragonPips_SetVisibleCount	probable	(pips, n): children 0..7 of node +8 visible (+25C) for i < n; from 820EE7E8	claude
+820ED518	Battle_CountActiveUnits	probable	Counts the units in [[825E1FC4]+C] +9FC (count +9F4) whose +30 lacks bit 0x10000000	claude
+820ED560	DragonPanel_dtor	probable	DragonPips_dtor on +5A0, DragonGauge_dtor on +4; inner UI destructor for +880 (UI+8FC)	claude
+820ED598	DragonPanel_SetGaugeValue	probable	+564 (gauge +560) = value; via 820E82D8 from 82115D38, which adds to [battle+8E0] +98 capped at 100	claude
+820ED5A0	DragonPanel_SetPipValue	probable	+116C (pips +BCC) = value, shown in hundreds by 820EE7E8; via 820E8308	claude
+820ED5A8	DragonPanel_SetGaugeMax	probable	+580 (gauge +57C) = value; 82114A40 passes 100 through 820E82F0	claude
+820ED5B0	DragonPanel_SetPipMax	probable	+1170 (pips +BD0) = value; 82114A40 passes 100 * clamp((level-1)/8 + 2, 2, 8) of the unit at battle +A2C through 820E8320	claude
+820ED5B8	GlowNode_ApplyScale	probable	(obj, scale): from the node's rectangle (vtable +8) builds a scale about its centre and sets it on the node +C (vtable +20, 820DF500); from GlowNode_Draw and DragonEffect_DrawFade	claude
+820ED740	DragonGauge_DrawSegmentAdditive	probable	Draw callback put on the four level segment nodes by DragonGauge_Build: saves blend states (820CD020 0x48/0x4C), SrcBlend 6 / DestBlend 1, draws the node (vtable +3C), restores	claude
+820ED7D0	GlowNode_Draw	probable	Vtable 82002878 [1]: resets the colour +60..+6C, draws the base (820E0108) and the node with scale 1, then again with additive blending, then vtable +2C with the colour at 825E7F80	claude
+820ED8D8	DragonEffect_ctor	probable	Vtable 82002898, +4/+8 = 0, nodes at +C and +8C (820DF230), +10C = 0, +110 = constant (82000E0C); from DragonGauge_ctor (+24)	claude
+820ED948	DragonEffect_DeletingDtor	probable	Vtable 82002898 [0]: DragonEffect_dtor, frees on flag bit 0	claude
+820ED998	DragonEffect_DrawFade	probable	While the fade +110 is below its end: copies the node's colour, scales alpha by the fade, GlowNode_ApplyScale, draws +C, vtable +2C on +18, restores colours; from 820EE9C8	claude
+820EDAD0	DragonEffect_UpdateSweep	probable	(effect, dt): +10C += dt wrapping at a limit; places the sweep node +98 between the x of children 1 and 2 of +8 (vtable +20); from DragonEffect_Update	claude
+820EDC18	DragonGauge_ctor	probable	Base 821DDD10, vtables 820028B0 (+0) and 820028A4 (+18), DragonEffect at +24, nodes +138/+1B8, four segments +238.. (vtable 82002878), +438/+4B8, text nodes +538/+554/+570 (vtable 82001F98), +58C level 0; from DragonPanel_ctor	claude
+820EDD38	DragonGauge_DeletingDtorThunk	probable	Vtable 820028A4 [0]: this -= 0x18, then DragonGauge_DeletingDtor	claude
+820EDD40	DragonGauge_DeletingDtor	probable	DragonGauge_dtor, frees on flag bit 0	claude
+820EDD90	DragonGauge_SetLevel	probable	(gauge, level 0..4): 0 shows child 0 of +20 and hides +540; else shows +540 with the level's scale (+544 = level-1, level 4 a special one), segments 1..level visible; a higher level than +58C restarts +134 and plays cue 5020012; +58C = level; DragonGauge_LoadLevelParam	claude
+820EE020	DragonPips_ctor	probable	Vtable 820028D0, eight bars +C.. (vtable 8200286C, timelines), eight glow nodes +7CC.., +BCC/+BD0 = 0, +BD4 = 0.0; from DragonPanel_ctor (+5A0)	claude
+820EE0B8	DragonPips_DeletingDtor	probable	Vtable 820028D0 [0]: DragonPips_dtor, frees on flag bit 0	claude
+820EE108	DragonPips_UpdateGlow	probable	(pips, dt): +BD4 timer wraps; the eight glow nodes +7D8.. get alpha from a squared pulse (820DF590); from 820EE7E8	claude
+820EE1D8	DragonPanel_CanShow	probable	(n): finds id 0xE9 in the list [[825E1FC4]+58] (IdValueList_Find); 1 if found, its +30 lacks bit 0x10000000 and Battle_CountActiveUnits >= n	claude
+820EE248	DragonPanel_ctor	probable	DragonGauge_ctor on +4, DragonPips_ctor on +5A0; inner UI ctor for +880 (UI+8FC)	claude
+820EE288	DragonPanel_Draw	probable	Gauge node +24 visible when DragonPanel_CanShow(6), pips node +5A8 when DragonPanel_CanShow(3), then draws root +0; every draw mode of 820E5CE8	claude
+820EE2E0	DragonEffect_DrawClipped	probable	Draws children 3 and 0 of +8, then with a clip pushed on [825E89E4] (821F50C8/821F5248) draws an image clipped to child 0's rectangle (UIImage_DrawClipped) and child 1 additively, then pops; from 820EE9C8	claude
+820EE470	DragonEffect_Update	probable	(effect, dt): DragonEffect_UpdateSweep, and the fade +110 grows by dt up to its end value; from 820EE638	claude
+820EE4C8	DragonGauge_Build	probable	(gauge, node): links +18 to it, +1B8 to child 1, text +538 to child 1/11, +4B8 and +438, segments +238.. to child 1/1..4 with draw callback DragonGauge_DrawSegmentAdditive, texts +554/+570 to children 3/0 and 3/2, DragonEffect_Link on child 4, SetLevel(0), child 4 visible	claude
+820EE638	DragonLevel_Animate	probable	(this, dt): pulses the colour/alpha of 4 children at +244 (stride 0x80) and +4C4 from timer +590, steps timer +594 (wraps at +598), sprintf "RGDragonLevel_%d" with level +58C to pick an animation and set its frame, then 820EE470(+24, dt)	claude
+820EE7E8	LevelGauge_Update	probable	(gauge at panel+5A0, dt): +BD0/100 segments shown (820ED4C8), each filled 1.0 below +BCC/100, the remainder fraction for the partial one, 0 after (820DFE68 on +C + i*0xF8); a segment's child 1 visible when full; then 820EE108	claude
+820EE8F0	LevelPanel_Update	probable	(panel at BattleUI ctor+880, dt): calls the virtual slot 7 of its +4 object, then LevelGauge_Update(+5A0); called from the BattleUI per-frame update 820E5DE0	claude
+820EE948	LevelPanel_Load	probable	layout "Battle"/"0000002"/"Group1" into +0; child 0 linked to the +4 object (820EE4C8), child 1 to the +5A0 gauge (820ED448); called from the BattleUI load 820E5BA8 for ctor+880	claude
+820EE9C8	DragonLevel_Draw	probable	vtable 82002898 slot 1 (the UI-node draw slot UINode_GetRootAndDispatch calls): 820ED998 then 820EE2E0	claude
+820EEA00	DragonLevel_Update	probable	vtable 82002898 slot 12 (this, dt): level = +57C > 0 ? +560 / +57C * k : 0; if it differs from +58C calls 820EDD90 (sets it, cue 5020012); then DragonLevel_Animate	claude
+820EEAB0	SkillInfo_ctor	probable	memset(this+4, 0, 0x370) and return this; the skill detail block used by the battle skill menu (SkillMenu_ctor at +6C) and 4 menu screens	claude
+820EEAF0	SkillInfo_Draw	probable	(this, colour or -1): draws the layout +0, then each of 10 entries (stride 0x58 from +4): text with 820DC280 at the node's x,y (+1C,+20) or an icon with 820DC190, colour from the entry unless one is passed	claude
+820EEBB0	SkillInfo_Load	probable	(this, layout or 0): layout "Battle"/"0000004" child "Group" when none given, then the 10 entry nodes by name: 0_DUMMY6, 0_DUMMY62, 0_icon_water, 0_DUMMY2, 0_DUMMY6211, 0_DUMMY62111, 0_DUMMY621, 0_DUMMY61, 0_DUMMY6121, 0_DUMMY611	claude
+820EECC8	IconInfoBase_Copy	probable	(dst, src): copies two 0x100-byte strings at +4 and +104 and floats +204..+214; the first part of IconInfo_Copy	claude
+820EED30	SkillInfo_SetTextColours	probable	(this, a, b, c, d, e): entry colours +6C, +27C, +32C, +14 become C8E6000A (red) when their flag is set, else -1; +174 red/yellow (FFDEEE29) from c and the skill's +374/+378 flags; called from 821058C0/82105BF0 (battle skill state)	claude
+820EEDD8	SkillInfo_TargetTextId	probable	(this, skill record): text id 0x276E if skill +20 set, 0x276F if +7 set, else 0x274B, looked up with 820C9770 in the text table (GlobalManager +C0)	claude
+820EEE38	SkillInfo_KindText	probable	(this, kind byte skill+4): text 0x2770/0x2771/0x2772 for 0/1/2, else 0	claude
+820EEEA0	SkillInfo_Clear	probable	resets the 10 entries (stride 0x58 from +8): flags and text 0, colour -1, short 10	claude
+820EEEE0	IconInfo_Copy	probable	(dst, src): IconInfoBase_Copy then two more 0x100 strings (+218, +318), floats +418..+42C and ints +430..+438	claude
+820EEFA0	SkillInfo_RangeIcon	probable	(this, range type, out): for types 5..9 fetches icon type-4 of atlas 8 (820DCF08 on GlobalManager +114) into out with IconInfo_Copy, returns 1; else 0	claude
+820EF030	SkillInfo_Set	probable	(this, skill record or 0): clears entries; name from Tables_FindSkillText, L"SP:%3d" from +E, element icon (+5) and L"%3d", range icon (+9), target and kind texts, L"%3d Hit" from +8, L"%s:%3d"/L"%s:%s" lines with texts 0x2773 (+10) and 0x2774 (+C); +374 = +20, +378 = +7	claude
+820EF398	SkillMenu_ctor	probable	SkillInfo_ctor on +6C, +0 = 8 (first row), +4, +8, +C, +68 (state), +3E8 = 0; BattleUI ctor 820E5A98 for ctor+1AE0	claude
+820EF3F0	SkillMenu_dtor	probable	EmptyFunction on +6C (SkillInfo has nothing to free); called from the BattleUI destructor 820E7D28	claude
+820EF3F8	SkillMenu_ClearInfo	probable	SkillInfo_Clear(+6C); called from the BattleUI ctor after building its members	claude
+820EF400	SkillMenu_Draw	probable	draws the layout (+C), the two header texts (+10/+14, +18/+1C) with 820DC190, and SkillInfo_Draw(+6C) while the state +68 is 2 (open); BattleUI draw 820E5CE8	claude
+820EF470	SkillMenu_Select	probable	(this, skill index): rejected if outside 0..BattleUnit_Skills; row = index+8 for own skills (BattleUnit_OwnSkills) or index-own+0xB for equipped; moves the highlight (+20 rows, +25C visible, +28 selected), +0 = row, SkillInfo_Set with BattleUnit_Skill	claude
+820EF578	SkillMenu_RowUsable	probable	(this, row 0..5): skill from BattleUnit_OwnSkill (rows 0-2) or BattleUnit_EquipSkill (3-5) of unit +4; 1 when 821165A8([[825E1FC4]+C], skill, unit, 0) returns 0 (or no battle state), 0 when no skill	claude
+820EF640	SkillMenu_RefreshRows	probable	for the 6 rows calls virtual slot 3 (usable) or slot 4 (not) on both of the row's nodes (+20 and +24, stride 0xC), from SkillMenu_RowUsable	claude
+820EF6C8	SkillMenu_SelectedSkill	probable	the skill index of the highlighted row +0: row-8 for own skills, own count + row - 0xB for equipped; 0 with no unit; called by the battle skill states (82105xxx)	claude
+820EF730	SkillMenu_UpdateOpenClose	probable	state +68: 1 (opening) becomes 2 when the layout's animation ends (82201DF8), 3 (closing) becomes 0 when 82201E18 says done; returns 1 while still animating	claude
+820EF7A8	SkillMenu_Open	probable	if state +68 is 0 sets it to 1 (opening) and returns 1, else 0	claude
+820EF7D0	SkillMenu_Close	probable	if state +68 is 2 (open) sets it to 3 (closing) and returns 1, else 0	claude
+820EF7F8	SkillMenu_HandleInput	probable	while open: Input_StickDirection and Input_IsPressed on slots 0xC-0xF (d-pad) with a repeat latch +3E8 move the row within own (8-10) or equipped (11-13) skills, wrapping; cue 5020000 on a move, 5020004 when blocked; SkillMenu_Select; returns 1 if moved	claude
+820EFB40	SkillMenu_SetUnit	probable	(this, unit): +4 = unit; for the 6 rows clears the highlight, shows the row if the unit has that skill, enables or greys it (SkillMenu_RowUsable, virtual slot 3/4), then SkillMenu_Select(0)	claude
+820EFC58	SkillMenu_Load	probable	layout "Battle"/"0000004" loads "Skill.uia" into +8; Group1 into +C, 0_DUMMY7/0_DUMMY71 header nodes with their texts; 6 rows from 0_DUMMY8x/0_DUMMY9x pairs with a frame icon; SkillInfo_Load(+6C) on the same layout	claude
+820EFE90	SkillBanner_Draw	probable	draws layout +4, then the text +C centred on node +8 (x + width/2) with 821788B8, the font colour (GlobalManager +4, +38) set for the call; called from 82123D90	claude
+820EFF38	SkillBanner_Load	probable	layout "Battle"/"0000008" into +4 and its node "0_DUMMY9" into +8; BattleUI load for ctor+1ECC	claude
+820EFFB0	SkillBanner_SetSkill	probable	(this, skill record): +C = the skill's name (Tables_FindSkillText(+0) +4) when a skill is given; called from 82127AF0	claude
+820F0008	Group6Label_Draw	probable	(this at BattleUI ctor+1ACC): when +8 is set draws layout +0 and calls 820E4648 at node +4's x,y with +8 and +10 (820E4648 draws text from the text tables)	claude
+820F0068	Group6Label_Load	probable	layout "Battle"/"0000002"/"Group6" into +0 and its node "0_DUMMY7" into +4	claude
+820F00D8	Group6Label_Set	probable	(this, value, extra): if value differs from +8 stores +8 = value, +10 = extra; reached through 820E82B8 (UI +1B48)	claude
+820F00F0	TargetPanel_dtor	probable	sets the base node vtable 82001F80 on its 3 chance entries (from +148 down, stride 0x1C) and continues into 820ECC90; called from the BattleUI destructor for ctor+5A8	claude
+820F0118	TargetPanel_Update	probable	tail call to 820EBCB0 (the board base update) for the target panel; from the BattleUI update 820E5C28 with ctor+5A8	claude
+820F0120	TargetPanel_Draw	probable	when +EC is set draws its layout (+0) through UINode_GetRootAndDispatch; from 820E5C98 with ctor+5A8	claude
 820F0134	EmptyFunction	confirmed	Single blr	claude
+820F0138	TargetPanel_Load	probable	layout "Battle"/"0000002"/"Group4" into +F0, base load 820EBFF0, then binds 3 number entries (+F4, stride 0x1C) to children of the layout with 820E0158	claude
+820F01D8	TargetPanel_ctor	probable	base ctor 820ECFC8, then 3 number entries at +F4 (stride 0x1C, vtable 82001F98) zeroed; BattleUI ctor for ctor+5A8 (UI +624)	claude
+820F0248	TargetPanel_ShowChances	probable	(panel at UI +624, float[3] chances or 0): 820EBBF8, layout +F0's child visible when chances are given, each chance as int into entry +100 (stride 0x1C); called by TargetPanel_SetChances 820E8298 and 820E4E78	claude
+820F02B8	BillboardHud_BindHpBar	probable	stores the group_hpbar node in 825E1FD8, finds its "CLIP_hpbar" child and attaches the shared gauge [825E1FDC] to it (820DFD90)	claude
+820F0308	HitCounter_Draw	probable	(hit display, hits = unit +2B0): if hits > 0 shows "sprite_hit" for 1 or "sprite_hits" otherwise, binds "num_hit" to the number (820E0158, 820DFD30) and draws group_hit [825E1FE4]	claude
+820F03D8	Billboard_LoadLayout	probable	layout "Battle"/"0000005"/"group_billboard" into 825E1FE8; group_hpbar (BillboardHud_BindHpBar), group_hit into 825E1FE4, group_float into 825E1FFC; copies 4 float settings from text tables +37AC to 825E1FEC	claude
+820F04D0	Billboard_LayoutRect	probable	(out): x, y, width, height of group_billboard [825E1FE8] (+1C, +20, +44, +48); called from 8200223C slot 0 (820E55D8)	claude
+820F0500	BillboardHud_Update	probable	(hud = billboard +48, dt): for a unit (+0, kind +40 == 1) steps the HP gauge (+4, 820DF090), the hit display (+1C, 820DF6B0) and the floating numbers (FloatManager_Update on +D4)	claude
+820F0580	Billboard_ShouldShow	probable	(billboard): for a unit (+40, kind 1): 0 when unit +30 bit 1 is set or 820F42C8(unit) is true, else 1; 1 for other objects	claude
+820F05D8	Billboard_AddFloat	probable	(billboard, 16-byte float entry {type, value, flag}): FloatManager_Add(+11C); called from 820E86A0 after BillboardManager_Get	claude
+820F05F0	BillboardManager_LoadLayout	probable	thunk to Billboard_LoadLayout; called from 820E5260 with owner +100 (the billboard manager)	claude
+820F05F8	Billboard_ReleaseShared	probable	decrements the count 825E1FE0; at 0 frees the shared HP gauge 825E1FDC (Sf3_ReleaseAndFree) and clears it	claude
+820F0648	BillboardHud_ReleaseShared	probable	thunk to Billboard_ReleaseShared, from the billboard destructor 820E5518 on +4	claude
+820F0650	BillboardHud_SetUnit	probable	(hud, unit): if it changes, +0 = unit and the HP gauge (+4) snaps to hp/max hp (unit +4 / +278; 0 if not kind 1) with 820DF038(.., 1)	claude
+820F06F8	Billboard_FollowUnit	probable	(billboard, dt, snap): the attach point from [+44] virtual slot 2 plus offset +190 (+194 raised by a constant); position +10 is set to it when snap, else moved toward it at dt*k (vector maths)	claude
+820F07B8	Billboard_AcquireShared	probable	first user (count 825E1FE0 == 0) allocates the 0xF8 shared gauge (".\\Stage\\Battle\\UIAgentBillboard.cpp" line 0x39, vtable 8200286C) into 825E1FDC; count++	claude
+820F0860	Billboard_Update	probable	(billboard, dt): 0 (to be freed) when the unit is gone (+30 bits) and +170 is 0; visibility +1A4 from Billboard_ShouldShow (newly visible: snap +1A0, FloatManager_Clear); when visible Billboard_FollowUnit; BillboardHud_Update(+48); returns 1	claude
+820F0940	FloatPool_AllocItems	probable	(pool, n): 820E5378 frees old items, then new[] n items of 0x70 (".\\Utility\\AGSTL.h" line 0xF) at +8 with vtable 82002AB8, +30 = 1.0, +34 = 0; +10 = n	claude
+820F09F8	HpBar_Draw	probable	(gauge = hud +4, unit): if +14: CLIP_hpbar, "hpbar_border" (visible from +10), "hpbar_in_%02d" 01 for side 2 (enemy) else 02; target hp/max hp; shared gauge [825E1FDC] filled to min(+4,+8), then the difference drawn as a trail	claude
+820F0C78	BillboardHud_Draw	probable	(hud): for a unit (kind 1) HpBar_Draw(+4, unit) and HitCounter_Draw(+1C, unit combo +2B0)	claude
+820F0D08	Billboard_Draw	probable	vtable 8200223C slot 1: unless the unit's +30 has bits 0-2 set, and when visible (+1A4), BillboardHud_Draw(+48)	claude
 820F0D2C	EmptyFunction	confirmed	Single blr	claude
+820F0D30	FloatPool_Init	probable	(pool, n): FloatPool_AllocItems, +C = +10, reserves the free list +14 for n (82175A10), clears it and pushes every item (stride 0x70) on it	claude
+820F0DA0	BillboardManager_SnapAll	probable	sets +1A0 (snap to the unit next update) on every active billboard of the list headed at +44; called from 820E8688	claude
+820F0DC8	BillboardManager_Get	probable	(manager, unit): returns the active billboard whose +40 is the unit; else pops a free one (820D8B50), BillboardHud_SetUnit, +40 unit, +44 attach node (unit +48 virtual slot 12 with 3, then 4, else its +8), +34 = 1, FloatManager_Clear, snap, pushes it on the active list +38 and the draw list [+5C]	claude
+820F0EB8	BillboardManager_Update	probable	(manager, dt): Billboard_Update on each active billboard; one returning 0 leaves the active list +38 (82175B00) and the draw list [+5C] and goes back to the free list +14; called from 820E52F8 with owner +100	claude
+820F0F40	FloatPool_ctor	probable	(this, n): vtable 82002238, fields +8..+34 zeroed, free list +14 (list vtable 82002B08), FloatPool_Init when n is not 0	claude
+820F0FC0	FloatManager_ctor	probable	FloatPool_ctor(0), active list +38 (vtable 82002B08), +40..+58 = 0, times +5C/+60 = 0.0, +64 = 1, FloatManager_AcquireShared; built at billboard hud +D4	claude
+820F1040	BillboardHud_ctor	probable	(hud = billboard +48): +0 unit 0, HP gauge animator +4 (820DF018), +14/+18 = 0, Billboard_AcquireShared, hit display +1C (820DFBE8), FloatManager_ctor(+D4) and FloatManager_Init(+D4, 20); called from the billboard ctor 820E5580	claude
+820F10B0	BillboardManager_Init	probable	(manager, n): 820E5888 makes n billboards (0x1B0 each) on the free list, then reserves and clears the active list +38; owner ctor 820E5A38 with n = 0x40	claude
+820F1100	UiDrawList_ItemDepth	probable	(item): projects its position +10..+18 with 8217DE40 and returns the resulting depth (vector maths)	claude
+820F11A8	UiDrawList_CompareItems	probable	qsort comparator (address taken by UiDrawList_Sort): compares items by +28, +20, virtual slot 2 (sort key), +24, then by pointer	claude
+820F1278	UiDrawList_Sort	probable	(list): copies the item pointers of the list (+C head, +1C count) to the stack, qsort with UiDrawList_CompareItems, clears the list and pushes them back in order	claude
+820F1300	UiDrawList_UpdateDepths	probable	(list): camera reference depth from 820C5CE8 (GlobalManager +14) through UiDrawList_ItemDepth, each active item (+34) gets +30 = its depth / that; then UiDrawList_Sort	claude
+820F13D8	UiDrawList_Draw	probable	(list at owner +68): UpdateDepths, swaps the current transform [[825F89E4]+9C] to +24, for each active item with +28 > 0: its rect (slot 0), scaled by depth +30, set on the transform (vtable +20, 820DF500), then the item's draw (slot 1); restores; called from 820E52B8	claude
+820F1658	FloatItem_LayoutRect	probable	vtable 82002AB8 slot 0 (out): the rect of group_float [825E1FFC] (821FFC88)	claude
+820F1668	FloatItem_SortKey	probable	vtable 82002AB8 slot 2: returns -(start time +4C), so newer numbers sort first	claude
+820F1678	FloatManager_AcquireShared	probable	first user (count 825E2004 == 0) allocates the 0x74 transform (".\\Stage\\Battle\\UIFloatManager.cpp" line 0x63, 822017B8) into 825E2000; count++	claude
+820F1700	FloatNumber_FadeColour	probable	(t, out vec4): white (1,1,1) with alpha 1 until a threshold then falling linearly	claude
+820F1768	FloatNumber_DrawValue	probable	(manager, entry {type, value, flag}): finds the group_float child named by table 825C0530[type]; type 1 damage: negative value redraws as type 2, else "num_damage" (flag draws the node first); 2-5 "num_positive", 6 "num_exp"; binds the number 825C0568 (820E0158), +C = value, draws	claude
+820F1890	FloatNumber_RiseOffset	probable	(t, out vec): y offset = -rise height (825E1FF0) * an ease-out curve of t	claude
+820F1930	FloatNumber_PopScale	probable	(t, out vec): a scale that overshoots then settles to 1.0 early in t, (s, 1, 0)	claude
+820F19D0	FloatNumber_Draw	probable	(manager, entry): t = (now +5C - start entry+C) / duration (825E1FEC), clamped; when t >= 0 pushes the shared transform 825E2000, offsets it to group_float's centre, applies PopScale, RiseOffset, FadeColour, FloatNumber_DrawValue, restores	claude
+820F1BF8	FloatTransform_Destroy	probable	the destructor 82201660 on the shared 0x74 transform, then frees it with the allocator [825C8DB0]+4	claude
+820F1C40	FloatItem_Draw	probable	vtable 82002AB8 slot 1: FloatNumber_Draw(owner +60, entry +40)	claude
+820F1C58	FloatManager_ReleaseShared	probable	count 825E2004 down; at 0 FloatTransform_Destroy(825E2000) and clears it; from the billboard destructor 820E5518	claude
+820F1CA8	FloatManager_Update	probable	(manager, dt): now +5C += dt; numbers older than start +4C + duration (825E1FEC) leave the draw list [+68] and the active list +38 and return to the free list +14; returns 1 while any are active (+54)	claude
+820F1D48	FloatManager_Init	probable	(manager, n): reserves and clears the active list +38, FloatPool_Init(n)	claude
+820F1D88	FloatManager_Add	probable	(manager, entry {type, value, flag}): a free item or, if none, the oldest active one recycled; start = max(now, last start +60 + spacing 825E1FF4 or 825E1FF8 by +64); item +40..+48 = entry, +34 = 1, +60 = manager; on the active and draw lists; +64 = type < 2	claude
+820F1EA8	FloatManager_Clear	probable	when any are active (+54) moves every number of the active list (head +44) off the draw list [+68] and back to the free list +14	claude
+820F1F28	LightBar_Update	probable	(bar, dt): glow timer +24 += dt, phase +28 = min(timer * k, 1.0), timer restarts at 1.0; steps the gauge animator +C (820DF090); called from the board update 820EBCB0	claude
+820F1F78	LightBar_SetValue	probable	(bar, value f1): 820DF038(+C, value); if it changed and value is 1.0 restarts the glow timer +24	claude
+820F1FD8	LightBar_ReleaseShared	probable	count 825E2018 down; at 0 frees the shared glow node 825E2010 and gauge 825E2014 (Sf3_ReleaseAndFree)	claude
+820F2040	LightBar_dtor	probable	vtable 82002C38, LightBar_ReleaseShared, base vtable 82001F80; from 820ECC90 and the deleting destructor	claude
+820F2088	LightBar_DrawAdditive	probable	draw callback set on the bar's node: saves render states 0x48/0x4C (820CD020), D3DDevice_SetRenderState_SrcBlend 6 / DestBlend 1 (additive), alpha +40 = 0x7F, draws the node (virtual +3C), restores	claude
+820F2120	LightBar_Attach	probable	(bar, layout node): links them (UINode_LinkParentChild), +1C = node; the node's child 1 gets the draw callback LightBar_DrawAdditive (+264) with the bar (+268); from 820EBFF0	claude
+820F2178	LightBar_PlaceGlow	probable	parents the shared glow node [825E2010] to child 0/1 of the layout +1C and moves it along the bar by the glow phase +28 (virtual +20 on its transform)	claude
+820F2278	LightBar_AcquireShared	probable	first user (count 825E2018 == 0) allocates the 0xF8 gauge (".\\Stage\\Battle\\UILightBar.cpp" line 0x19, vtable 8200286C) into 825E2014 and a 0x80 node (line 0x1A) into 825E2010; count++	claude
+820F2350	LightBar_ctor	probable	vtables 82001F8C then 82002C38, parent/child +4/+8 = 0, gauge animator +C (820DF018), +1C/+20 = 0, +24/+28 = 0.0, LightBar_AcquireShared; from 820ECFC8	claude
+820F23D0	LightBar_DeletingDtor	probable	vtable 82002C38 slot 0: LightBar_dtor, operator_delete when flag bit 0 is set	claude
+820F2420	LightBar_Draw	probable	vtable 82002C38 slot 1: of layout +1C children 3 and 4 shows 3 + index +20, child 1 when value +14 is 1.0; shared gauge [825E2014] attached to child 0 and filled to +10; LightBar_PlaceGlow; draws the child (821FE118)	claude
 820F24E8	Terrain_TileAt	confirmed	Native version gives the same results as the original	claude
 820F2530	Terrain_TileToWorld	probable	(terrain, row, column, out): the tile's centre, (i + 0.5) * scale + offset on x and z, height * scale on y; the AI's path walk turns path steps into positions with it	claude
+820F25C8	Terrain_TileBounds	probable	(terrain, row, col, out min, out max): corners (row*scaleX+offX, height*scaleY, col*scaleZ+offZ) and (row+1, col+1) of a tile (+8/+C/+10 scales, +14/+18 offsets, height byte +25 of the 40-wide grid); called by 820E40B8 and the tile highlight 8217BFF0	claude
 820F26A0	Terrain_WorldToTileTrunc	probable	(terrain, position, out row byte, out column byte): (x - offset) / scale toward zero; whether on the map	claude
+820F2728	Terrain_TileAtWorld	probable	(terrain, position): the tile entry (+24 + 2*(row*40+col)) under x,z when on the map (rows +0, cols +4), else 0	claude
+820F27B8	Terrain_HeightAtWorld	probable	(terrain, position): height byte of the tile under x,z times scaleY +10, or a constant (82000CE0) off the map	claude
+820F2868	Terrain_SetDrawObject	probable	hands the terrain's +CA8 object (made by 821E0CD0 after loading IMPULSE.MAP) to the holder [825E2344] with 82174C40; called from 820E0748 and 820E2240	claude
+820F2878	MapText_NextToken	probable	(text, out, max, out flags): skips tab/CR/LF (LF sets flag 2), copies up to tab/LF/0xFF; flag 1 at LF, 0x11 at end; returns bytes consumed, -1 on bad args	claude
+820F2970	Terrain_ParseMap	probable	(terrain, text of IMPULSE.MAP): two-digit tokens (type, height) fill the up-to 40x40 grid (+24, u16 each), rows/cols into +0/+4, lowest height +CA4; then "X", "Y", "Z" keywords followed by atof set the scales; bounds +CBC..+CBF; from 820F2F88/820F3078	claude
 820F2D40	Terrain_WorldToTile	probable	(terrain, position, out row, out column): floor((x - offset) / scale) and the same on z	claude
 820F2DE8	Terrain_WorldToTileFloor	probable	Terrain_WorldToTile with byte outputs	claude
+820F2EA0	Terrain_WorldToTileHeight	probable	(terrain, position, out {row byte, col byte, height s16}): floor((x-offX)/scaleX), floor((z-offZ)/scaleZ) and that tile's height byte; returns 1 on the map; used by BattleUnit_UpdateTile	claude
 820F3E40	TargetPanel_Refresh	confirmed	From the pair at 825E2020 (+0 attacker, +4 target), if both are set: the L, M and H hit chances (Rules_AttackHitChance 1 to 3) to 820E8298 with the target, or none for an ally. Called after hits change a unit's hits-in-a-row count (+2B0); seen asking for types 1-3 on the attack wheel	claude
 820F3FC8	AgentMove_IsReachableAt	probable	A world position's tile has the reachable flag (0x80) in the movement grid at [[825E1FC4]+24]; the only test a player's step must pass, so allies (taken, never reachable) stop it	claude
 820F4038	AgentMove_Face	probable	Turns the unit toward a direction (at once when dt is 0)	claude
