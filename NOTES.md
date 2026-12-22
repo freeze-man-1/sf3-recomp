@@ -1689,10 +1689,16 @@ no longer decide anything).
   2058, 2060, 206C, 2070). Between units [825E2094]. Before the first turn [825E208C], with
   [825E20BC] the victory and defeat conditions (A), [825E20C4] the map overview (B starts the battle),
   [825E20C0]. [825E20B8] is entered from both wheels for wheel command 0x14 (from the code; taken
-  to be the target picker, not seen yet); Special (0x15) goes to [825E1FD0]. The result: the battle
+  to be the target picker, not seen yet, 2026-12-21: five battles never entered it); Special (0x15)
+  goes to [825E1FD0]. Attacking does not leave the action wheel: the attack wheel aims at the
+  highlighted enemy itself (its name and hit chances top right), each Light/Med/Hard queues a hit of
+  a combo while AP lasts, and Back carries the combo out ("Combo 2, Damage 283"); the tree and the
+  wheel labels stay the same throughout, so a script that presses A until something changes waits
+  forever. The result: the battle
   event script (MapEvents_Run 8212B208) makes the flow's pending node [825E2090] or [825E1FD4] in two
-  neighbouring commands; a lost battle went through 1FD4 (a Yes/No popup, then the title), so 2090 is
-  taken to be the victory (not seen yet). A unit's level-up screen mid-battle is not a node: the
+  neighbouring commands; a lost battle went through 1FD4 (the DEFEAT banner with Retry / End
+  Game; seen in the first battle and in "Hunt in the Forest 1", 2026-12-21), and a won one through 2090
+  (current while the Stage Clear rank screen is up; "Hunt in the Forest 1", 2026-12-21). A unit's level-up screen mid-battle is not a node: the
   action wheel stays current with its +0x10 at 0xA (1 normally; seen once), and BSLevelUp [825E20A8]
   keeps its phase (2 up, 3 after) when it closes. The command wheel at
   [[825E1FC4]+84]+1A74 keeps its last labels after it closes, so use the tree, not the labels, to
@@ -1701,5 +1707,26 @@ no longer decide anything).
   `req` (an answer never came). Game.peek now waits for an earlier request to be taken and asks
   twice, which makes a watcher and battle_driver.py on one folder workable, not safe; give each
   game one client where it matters.
+- Not read yet: HQ's Find Work (the army list and its mission list, the job's details and the
+  "Accept the mission?" popup) all show as world_map (path world_map/hq/world_map); only the popup
+  is told apart. The load list's cursor is not in the first 0x100 bytes of LoadFileList [825E2200].
 - Labels: the node classes' functions (Update confirmed where the node was seen running) and the
   globals (g_*, data rows) are in labels/retail_labels.tsv.
+- Native (2026-12-21): most of the node functions found here were already native as short
+  generated functions. tools/leafgen.py now also takes three longer ones it can translate
+  (LARGER: MSOrganize_Draw 8215D0E8, MissionDetail_Update 82162BC8, AGApp_Frame 82177870, up to
+  1000 lines each). They call GlobalManager_Get, which sf3_teststate.cpp hooks, so the leaf
+  self-test cannot stub their calls: like the 1,264 others in that case they are checked against
+  the recompiled code's calls and by playing. Two with loops are written by hand in
+  src/hooks/sf3_scenes.cpp (src/sites/retail/scenes_sites.h): MSOrganize_Enter 8215BD08 and
+  BSImpulse_Setup 82106430. `SF3_NATIVE_SCENES=check` runs the native body (without
+  MSOrganize_Enter's closing sound call) and then the original on the same memory and compares
+  what they wrote; `=off` runs only the originals. The rest stay recompiled: the Update functions
+  are state machines with loops, vector copies (lvx128/stvx128) or too many paths for the
+  generator.
+- Checked 2026-12-21: `SF3_NATIVE_LEAF=check SF3_NATIVE_SCENES=check`, cold start to the first
+  battle and 7 minutes of it: self-test 470,747 cases, 0 differ; game calls only the known race at
+  82421DC8. `SF3_NATIVE_SCENES=check` with the party list opened: MSOrganize_Enter checked 3 times
+  (two runs), 0 differences. Native play-tests: four battles (first battle three times, "Hunt in the
+  Forest 1" from a later save, won by tools/battle_driver.py), no crash. BSImpulse_Setup was never
+  called (which wheel command 0x18 is, is not known).

@@ -1,4 +1,13 @@
 address	name	status	evidence	source
+82001844	vt_DialogScenarioManager	confirmed	data: vtable of the dialogue manager [825E17D0]; the input focus [[825E16E0]+0x120] has it during dialogue	claude
+82001A08	vt_MessageBox	confirmed	data: vtable of the popup message box that takes input focus: +0x44 question, choices from +0x444 (0x10 bytes each), +0x464 count, +0x468 selected	claude
+82002044	vt_BattleStage	confirmed	data: vtable of the battle stage object at [825E2340]+4 when the stage number is 1	claude
+82004E78	vt_WorldMapStage	confirmed	data: vtable of the world map stage object (stage number 2)	claude
+82005974	vt_LogoStage	confirmed	data: vtable of the logo and movie stage object (stage number 3)	claude
+82005A58	vt_TitleStage	confirmed	data: vtable of the title stage object (stage number 4)	claude
+82005B60	vt_MarshalingStage	confirmed	data: vtable of the party select stage object (stage number 5)	claude
+820065B8	vt_GameClearStage	probable	data: stage vtable; class from the source-file strings next to it	claude
+82006728	vt_AppFlow	confirmed	data: vtable of the main flow object [825E2340]	claude
 820C0000	TableDirect_IdRange	confirmed	Native version gives the same results as the original	claude
 820C0020	TableDirect_SlotOfId	confirmed	Native version gives the same results as the original	claude
 820C0038	GlobalManager_Get	confirmed	Returns 825E16E0, the object that GlobalManager.cpp fills	claude
@@ -403,9 +412,9 @@ address	name	status	evidence	source
 82100F00	BSOverview_Enter	probable	BSOverview vtable 82003620 [2]; the map overview before the first turn (B starts the battle; X action order, Y status); instance at [825E20C4]	claude
 82100F78	BSOverview_Exit	probable	BSOverview vtable 82003620 [3]; the map overview before the first turn (B starts the battle; X action order, Y status); instance at [825E20C4]	claude
 82101030	BSOverview_Destructor	probable	BSOverview vtable 82003620 [0]; the map overview before the first turn (B starts the battle; X action order, Y status); instance at [825E20C4]	claude
-821010C0	BSVictory_Enter	probable	vtable 8200327C [2], the node at [825E2090] (see g_BSVictory)	claude
-821010D0	BSVictory_Exit	probable	vtable 8200327C [3], the node at [825E2090]	claude
-821010F0	BSVictory_Update	probable	vtable 8200327C [4], the node at [825E2090]	claude
+821010C0	BSVictory_Enter	confirmed	vtable 8200327C [2], the node at [825E2090] (see g_BSVictory); the victory screen (Stage Clear, rank) was seen running under it	claude
+821010D0	BSVictory_Exit	confirmed	vtable 8200327C [3], the node at [825E2090]; the victory screen (Stage Clear, rank) was seen running under it	claude
+821010F0	BSVictory_Update	confirmed	vtable 8200327C [4], the node at [825E2090]; the victory screen (Stage Clear, rank) was seen running under it	claude
 821017C0	BSCursor_Destructor	probable	BSCursor vtable 82003660 [0]; the free cursor (B on the move wheel); instance at [825E20C8]	claude
 82101818	MoveRange_Show	probable	Collects the reachable cells (0x80) within 14 tiles of a unit, at most 500, and highlights them in the side's colour (8217BFF0)	claude
 82101A20	BSCursor_SetHovered	probable	(state, unit or 0): shows the unit's range with MoveRange_Show (on the shared grid) and its panel	claude
@@ -2555,7 +2564,8 @@ address	name	status	evidence	source
 825E16E0	g_GlobalManager	confirmed	data: the GlobalManager object (GlobalManager_Get returns it); +0 points to the input object: its button slots of 8 bytes from +0x20 (0 up, 1 pressed, 2 held), its +0x120 what has the input focus (the dialogue manager [825E17D0], vtable 82001844, during a dialogue scene; a message box, vtable 82001A08, during a popup: +0x44 its text, choices of 0x10 bytes UTF-16 from +0x444, +0x464 their count, +0x468 the selected one); seen at runtime	claude
 825E17D0	g_DialogScenarioManager	confirmed	data: the dialogue manager (vtable 82001844); it has the input focus ([[825E16E0]+0x120]) while a dialogue scene runs	claude
 825E1FC4	g_Battle	confirmed	data: the battle object, non-zero in a battle; [+0x84]+0x1A74 the command wheel (tools/battle_driver.py)	claude
-825E1FD4	g_BSDefeat	confirmed	data: the battle flow node after a lost battle: seen under [825E2074] after an AI turn, then a Yes/No popup, then the title; set by the battle's event script (8212B208)	claude
+825E1FD0	g_BSSpecial	probable	data: state node entered for wheel command 0x15 (Special) from the action wheel; set up by BSSpecial_Setup 82105798	claude
+825E1FD4	g_BSDefeat	confirmed	data: the battle flow node after a lost battle: the DEFEAT banner with Retry / End Game, seen under [825E2074] after an AI turn; set by the battle\'s event script (8212B208)	claude
 825E201C	g_BSMoveWheel	confirmed	data: the BSMoveWheel instance, the move wheel (Confirm, Cursor, Special); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E2020	g_BSMoveGrid	confirmed	data: the BSMoveGrid instance, the movement grid under the move wheel (player and AI); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E2054	g_BSAITurn	confirmed	data: the BSAITurn instance, an AI unit's turn; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
@@ -2565,7 +2575,7 @@ address	name	status	evidence	source
 825E2070	g_BSAIWait	confirmed	data: the BSAIWait instance, an AI unit waiting; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E2074	g_BSBattleFlow	confirmed	data: the BSBattleFlow instance, the battle flow, root of the battle states; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E208C	g_BSPreCursor	confirmed	data: the BSPreCursor instance, the openers before the first turn; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
-825E2090	g_BSVictory	probable	data: a battle flow node (vtable 8200327C) that the battle's event script (8212B208) makes the flow's pending node next to the one for [825E1FD4] (defeat); taken to be the victory result, not seen yet	claude
+825E2090	g_BSVictory	confirmed	data: the battle flow node after a won battle (vtable 8200327C): seen current under [825E2074] on the Stage Clear rank screen (2026-12-21, Hunt in the Forest 1); the battle's event script (8212B208) makes it the pending node next to the one for [825E1FD4] (defeat)	claude
 825E2094	g_BSNextUnit	confirmed	data: the BSNextUnit instance, between two units' turns; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E20A8	g_BSLevelUp	probable	data: the BSLevelUp instance, the level-up points screen; a state node (+0x10 current child, +0x14 pending)	claude
 825E20AC	g_BSPause	probable	data: the BSPause instance, the pause menu; a state node (+0x10 current child, +0x14 pending)	claude
@@ -2576,12 +2586,30 @@ address	name	status	evidence	source
 825E20C0	g_BSBattleStart	confirmed	data: the BSBattleStart instance, the start of the first turn; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E20C4	g_BSOverview	confirmed	data: the BSOverview instance, the map overview before the first turn (B starts the battle; X action order, Y status); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E20C8	g_BSCursor	confirmed	data: the BSCursor instance, the free cursor (B on the move wheel); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E20CC	g_BSImpulse	probable	data: the one instance of its state-node class (vtable 82003898, class from the source-file strings next to the vtable)	claude
 825E2128	g_WorldMapStage	confirmed	data: the WorldMapStage instance (vtable 82004E78) while the world map runs	claude
+825E2130	g_WS2DMap	probable	data: the one instance of its state-node class (vtable 82004F24, class from the source-file strings next to the vtable)	claude
+825E2138	g_WSArrange	probable	data: the one instance of its state-node class (vtable 82004F7C, class from the source-file strings next to the vtable)	claude
+825E213C	g_WSArrangeSelect	probable	data: the one instance of its state-node class (vtable 82005054, class from the source-file strings next to the vtable)	claude
+825E2144	g_WSChangeEquip	probable	data: the one instance of its state-node class (vtable 82005098, class from the source-file strings next to the vtable)	claude
+825E2148	g_WSCharList	probable	data: the one instance of its state-node class (vtable 820051F0, class from the source-file strings next to the vtable)	claude
+825E214C	g_WSCharTalk	probable	data: the one instance of its state-node class (vtable 82005264, class from the source-file strings next to the vtable)	claude
+825E2150	g_WSCountryStatus	probable	data: the one instance of its state-node class (vtable 820052CC, class from the source-file strings next to the vtable)	claude
+825E2158	g_WSEquipCustomize	probable	data: the one instance of its state-node class (vtable 82005328, class from the source-file strings next to the vtable)	claude
+825E215C	g_WSEquipList	probable	data: the one instance of its state-node class (vtable 820053E0, class from the source-file strings next to the vtable)	claude
+825E2160	g_WSForge	probable	data: the one instance of its state-node class (vtable 82005470, class from the source-file strings next to the vtable)	claude
 825E2164	g_WSMainMap	probable	data: the WSMainMap instance, the world map itself; a state node (+0x10 current child, +0x14 pending)	claude
 825E2168	g_WSMenu	confirmed	data: the WSMenu instance, the HQ menu: Find Work, Mission, Eq. Room, Smithy, Converse, Data; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E216C	g_WSMission	confirmed	data: the WSMission instance, the Captain's Room mission list; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2174	g_WSPerformance1	probable	data: the one instance of its state-node class (vtable 82005848, class from the source-file strings next to the vtable); a world map event node	claude
+825E2178	g_WSPerformance2	probable	data: the one instance of its state-node class (vtable 82005860, class from the source-file strings next to the vtable); a world map event node	claude
 825E217C	g_WSPerformance3	confirmed	data: the WSPerformance3 instance, a world map event (the mission briefing dialogue ran under it); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2180	g_WSPerformance4	probable	data: the one instance of its state-node class (vtable 82005890, class from the source-file strings next to the vtable); a world map event node	claude
+825E2184	g_WSPerformance5	probable	data: the one instance of its state-node class (vtable 820058A8, class from the source-file strings next to the vtable); a world map event node	claude
+825E2188	g_WSPerformance6	probable	data: the one instance of its state-node class (vtable 820058C0, class from the source-file strings next to the vtable); a world map event node	claude
+825E218C	g_WSRoundOpen	probable	data: the one instance of its state-node class (vtable 820058FC, class from the source-file strings next to the vtable)	claude
 825E2194	g_WSWorldMapFlow	confirmed	data: the WSWorldMapFlow instance, the world map flow (its child: the map, HQ menu, events); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2198	g_LogoStage	probable	data: the one instance of its state-node class (vtable 82005974, class from the source-file strings next to the vtable)	claude
 825E219C	g_TitleStage	confirmed	data: the TitleStage instance (vtable 82005A58); its update runs [825E21A4]	claude
 825E21A0	g_TSMainMenu	confirmed	data: the TSMainMenu instance, the title menu: New Game, Continue, Option; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
 825E21A4	g_TSTitle	confirmed	data: the TSTitle instance, the title flow (Press START; runs the title menu as its child); a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
@@ -2594,4 +2622,5 @@ address	name	status	evidence	source
 825E2208	g_OptionMenu	probable	data: the OptionMenu instance, the Option screen; a state node (+0x10 current child, +0x14 pending)	claude
 825E220C	g_SaveFileList	probable	data: the SaveFileList instance, the Save file select; a state node (+0x10 current child, +0x14 pending)	claude
 825E2210	g_SLCheckDevice	confirmed	data: the SLCheckDevice instance, the storage device check before the load or save list; a state node (+0x10 current child, +0x14 pending); seen at runtime	claude
+825E2214	g_WSCharDetail	probable	data: the one instance of its state-node class (vtable 82006478, class from the source-file strings next to the vtable)	claude
 825E2340	g_AppFlow	confirmed	data: the main flow object (vtable 82006728); +4 the running stage object, +0x10 its number (1 battle, 2 world map, 3 logo and movies, 4 title, 5 party select); read at each scene	claude

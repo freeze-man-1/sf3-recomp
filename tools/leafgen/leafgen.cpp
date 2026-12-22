@@ -1321,6 +1321,17 @@ void SubNames(std::string_view text, std::set<uint32_t>& out) {
     if (auto v = Hex8At(text, at + 4, true)) out.insert(*v);
 }
 
+// Longer functions taken as well, with their own line limit: scene code found by the game-state
+// reader (MSOrganize_Draw, MissionDetail_Update, AGApp_Frame).
+const std::map<uint32_t, int> kLarger = {{0x8215D0E8, 1000}, {0x82162BC8, 1000}, {0x82177870, 1000}};
+
+// Hooks made by a macro from a bare address (sf3_d3dcount.cpp's counting hooks).
+void CountedHookNames(std::string_view text, std::set<uint32_t>& out) {
+  constexpr std::string_view kPre = "SF3_D3D_COUNTED(";
+  for (size_t at = text.find(kPre); at != std::string_view::npos; at = text.find(kPre, at + 1))
+    if (auto v = Hex8At(text, at + kPre.size(), true)) out.insert(*v);
+}
+
 // A hook source with this line only calls the functions it names without defining them, so those
 // can still be generated (a mention anywhere else keeps a function out).
 constexpr std::string_view kLeafCallsMark = "leafgen: calls only";
@@ -1473,6 +1484,7 @@ std::string Run(const Options& opts) {
     if (!ReadFile(p, text)) return "cannot read " + Text(p);
     if (text.find(kLeafCallsMark) != std::string::npos) DefinedSubNames(text, taken);
     else SubNames(text, taken);
+    CountedHookNames(text, taken);
   }
   if (!ReadFile(gen / "codegen.mmio.json", text)) return "cannot read codegen.mmio.json in " + Text(gen);
   auto mmio = JsonParser(text).Parse();
@@ -1500,11 +1512,15 @@ std::string Run(const Options& opts) {
   std::vector<Translation> done;
   std::vector<std::pair<std::string, int>> reasons;  // in the order first seen
   for (const auto& [a, n] : *funcs) {
-    if (taken.count(a) || !g.symbols.count(a) || int(n) > opts.max_size || n < 4) continue;
+    const auto larger = kLarger.find(a);
+    if (taken.count(a) || !g.symbols.count(a) || (int(n) > opts.max_size && larger == kLarger.end()) ||
+        n < 4)
+      continue;
     try {
       auto tree = t.Run(a, n);
       auto body = t.Emit(tree);
-      if (t.want_full && int(body.size()) > opts.max_lines) throw Reject{"too long"};
+      const int max_lines = larger != kLarger.end() ? larger->second : opts.max_lines;
+      if (t.want_full && int(body.size()) > max_lines) throw Reject{"too long"};
       bool ind = false;
       for (const auto& l : body) ind = ind || l.find("Indirect(") != std::string::npos;
       const int kind = t.ncalls ? 2 : (t.tails.empty() && !ind) ? 1 : 0;
