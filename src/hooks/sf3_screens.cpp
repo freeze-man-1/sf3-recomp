@@ -56,7 +56,7 @@ SF3_GUEST(sub_8217D628)  // Sf3Audio_FadeBgm(manager, f1 seconds)
 SF3_GUEST(sub_8217D410)  // Sf3Audio_PlayBgmWma(manager, name)
 SF3_GUEST(sub_8217D650)  // (sound manager, after the scene's music)
 SF3_GUEST(sub_8217DB60)  // (sound manager, after the scene's music)
-#undef SF3_GUEST
+// SF3_GUEST stays defined for the part files (an extern "C" declaration is fine inside a namespace).
 
 namespace {
 
@@ -326,6 +326,13 @@ void Native_MsgBox_Update(PPCContext& ctx, u8* base) {
 #include "screens/sharedui.inc"
 #include "screens/shared.inc"
 #include "screens/chardetail.inc"
+#include "screens/big_cdequip.inc"
+#include "screens/big_cdstatus.inc"
+#include "screens/big_cdinput.inc"
+#include "screens/big_cdspec.inc"
+#include "screens/big_save.inc"
+#include "screens/big_option.inc"
+#include "screens/big_filelists.inc"
 
 // ================================================================================================
 // Check (SF3_NATIVE_SCREENS=check)

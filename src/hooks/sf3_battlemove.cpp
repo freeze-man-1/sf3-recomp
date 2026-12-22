@@ -48,6 +48,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 
 #define SF3_MOVE(name, symbol, result, output)                  \
   extern "C" void __imp__##symbol(PPCContext& __restrict, u8*); \
@@ -903,6 +904,8 @@ void Sf3AfterSetupRange(PPCContext& ctx, u8* base, uint32_t grid, uint32_t unit,
 
 #define SF3_MOVE(name, symbol, result, output)                                             \
   REX_HOOK_RAW(symbol) {                                                                   \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     const uint32_t r3 = ctx.r3.u32, r4 = ctx.r4.u32;                                       \
     const int32_t r6 = int32_t(ctx.r6.u32);                                                \
     Run(kMove_##name, __imp__##symbol, Native_##name, ctx, base);                          \

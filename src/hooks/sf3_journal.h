@@ -60,6 +60,13 @@ extern thread_local CallJournal* t_journal;
 // journal unset and records it.
 void JournalCall(uint32_t address, GuestFn hook, PPCContext& ctx, u8* base);
 
+// The guest address in a recompiled function's name, "sub_820D5130".
+inline uint32_t AddressOf(const char* symbol) {
+  uint32_t a = 0;
+  for (const char* c = symbol + 4; *c; ++c) a = a * 16 + uint32_t(*c <= '9' ? *c - '0' : *c - 'A' + 10);
+  return a;
+}
+
 inline bool Journaling() { return g_journal_used && t_journal && !t_journal->replaying; }
 inline bool Replaying() { return g_journal_used && t_journal && t_journal->replaying; }
 
@@ -82,7 +89,7 @@ inline uint64_t GuestCall(uint32_t address, GuestFn fn, PPCContext& ctx, u8* bas
 
 // The stack below a checked function's entry r1, put back before the replay so the native version
 // starts from the same stack bytes as the original.
-inline Range StackWindow(uint32_t entry_r1) { return {entry_r1 - 0x2000, 0x2000}; }
+inline Range StackWindow(uint32_t entry_r1) { return {entry_r1 - 0x6000, 0x6000}; }
 
 // Snapshots of watched memory.
 std::vector<uint8_t> Snapshot(const u8* base, const std::vector<Range>& ranges);

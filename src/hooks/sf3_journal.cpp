@@ -25,7 +25,7 @@ constexpr uint32_t kStackHashBytes = 0x40;
 // The caller's frame: from the call's r1 up to the checked function's entry r1.
 Range FrameOf(const CallJournal& j, uint64_t r1) {
   const uint32_t lo = uint32_t(r1);
-  if (j.frame_top <= lo || j.frame_top - lo > 0x4000) return {lo, 0};
+  if (j.frame_top <= lo || j.frame_top - lo > 0x8000) return {lo, 0};
   return {lo, j.frame_top - lo};
 }
 
