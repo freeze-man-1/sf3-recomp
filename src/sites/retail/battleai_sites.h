@@ -19,9 +19,9 @@ SF3_AI(AiPlan_MarkDone, sub_8210BEB0, Void, Object)
 SF3_AI(AiPlan_Init, sub_8210C020, Void, Plan)
 SF3_AI(AiTargets_Init, sub_8210B710, Void, Targets)
 
-// An action's kind (+4) as the AI's two codes, when the action is usable.
-SF3_AI(AiAction_MoveCode, sub_8210AFC8, Int, None)
-SF3_AI(AiAction_AttackCode, sub_8210B050, Int, None)
+// What a boost point (type +4) is worth to the AI, when it is active: for moving, and for its cell.
+SF3_AI(BoostPoint_MoveValue, sub_8210AFC8, Int, None)
+SF3_AI(BoostPoint_CellValue, sub_8210B050, Int, None)
 SF3_AI(Battle_HasFlag147E, sub_8210B6D8, Int, None)
 
 // Along the movement grid's path: the last reachable step, the best step under a cost, the

@@ -40,7 +40,7 @@ SF3_GUEST(sub_820C0038)  // GlobalManager_Get
 SF3_GUEST(sub_820C8BD8)  // the global flag word at +C4 +147E
 SF3_GUEST(sub_820F2530)  // Terrain_TilePosition(map, row, column, out xyz)
 SF3_GUEST(sub_820F9790)  // MoveGrid_FindPath
-SF3_GUEST(sub_82112440)  // Action_IsUsable
+SF3_GUEST(sub_82112440)  // BoostPoint_IsActive
 SF3_GUEST(sub_8211CD10)  // BattleUnit_IsEnemy
 SF3_GUEST(sub_8211EE08)  // BattleUnit_HasCondition
 SF3_GUEST(sub_8211F280)  // BattleUnit_SeesHidden
@@ -180,11 +180,11 @@ uint32_t ActionCode(PPCContext& ctx, u8* base, const uint8_t (&codes)[6]) {
   const uint32_t kind = Load32(base, action + 4);
   return kind < 6 ? codes[kind] : 0;
 }
-void Native_AiAction_MoveCode(PPCContext& ctx, u8* base) {
+void Native_BoostPoint_MoveValue(PPCContext& ctx, u8* base) {
   static constexpr uint8_t kCodes[6] = {4, 5, 3, 4, 3, 1};
   Ret(ctx, ActionCode(ctx, base, kCodes));
 }
-void Native_AiAction_AttackCode(PPCContext& ctx, u8* base) {
+void Native_BoostPoint_CellValue(PPCContext& ctx, u8* base) {
   static constexpr uint8_t kCodes[6] = {4, 7, 3, 6, 3, 1};
   Ret(ctx, ActionCode(ctx, base, kCodes));
 }

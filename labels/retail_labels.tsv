@@ -451,16 +451,21 @@ address	name	status	evidence	source
 8210A348	BSAITarget_Enter	probable	BSAITarget vtable 820030AC [2]; an AI unit's target and forecast; instance at [825E206C]	claude
 8210A528	BSAITarget_Update	confirmed	BSAITarget vtable 820030AC [4]; an AI unit's target and forecast; instance at [825E206C]; seen running at that screen (tools/battle_driver.py Scene)	claude
 8210A750	Vec_SameXZ	confirmed	Native version gives the same results as the original	claude
-8210A7D8	AiMove_Enter	probable	The AI's walk state (vtable 82003020): BSMove_Start; also BSAIMove_Enter: BSAIMove vtable 82003020 [2]; an AI unit moving; instance at [825E2060]	claude
+8210A7A8	BSAIMove_Setup	probable	Called by BSAIAct_Update on [825E2060] before switching to it: 82104D10(state, unit) (unit, position, +190, tile copied), +54 the acting state, +58 the path flag (BSAIAct +30)	claude
+8210A7D8	BSAIMove_Enter	probable	The AI's walk state (vtable 82003020): BSMove_Start; BSAIMove vtable 82003020 [2]; an AI unit moving; instance at [825E2060]	claude
 8210A810	BSAIMove_Exit	probable	BSAIMove vtable 82003020 [3]; an AI unit moving; instance at [825E2060]	claude
-8210A848	AiMove_WalkPath	confirmed	The AI's walk along the grid's path: direction from this path step to the previous one's world position (820F2530) into AgentMove_Update; also BSAIMove_Update: BSAIMove vtable 82003020 [4]; an AI unit moving; instance at [825E2060]; seen running at that screen (tools/battle_driver.py Scene)	claude
+8210A848	BSAIMove_Update	confirmed	The AI's walk along the grid's path: direction from this path step to the previous one's world position (820F2530) into AgentMove_Update; BSAIMove vtable 82003020 [4]; an AI unit moving; instance at [825E2060]; seen running at that screen (tools/battle_driver.py Scene)	claude
 8210AA28	AiMove_SetActive	confirmed	Native version gives the same results as the original	claude
 8210AA58	BSAIWait_Update	confirmed	BSAIWait vtable 820030F4 [4]; an AI unit waiting; instance at [825E2070]; seen running at that screen (tools/battle_driver.py Scene)	claude
 8210AC90	BSAIWait_Draw	probable	BSAIWait vtable 820030F4 [5]; an AI unit waiting; instance at [825E2070]	claude
+8210AD08	BSAIWait_ShowRange	probable	Tail-called by BSAIWait_Enter: UnitArray_UpdateTiles, 821161C8 unit list, then 820F8500 on battle +60 with the action (+1C) tiles in red (80FF0000) or green (8000FF00, item kind 7 / 0xF), as BSAITarget_Enter does	claude
 8210AEF8	BSAIWait_Enter	probable	BSAIWait vtable 820030F4 [2]; an AI unit waiting; instance at [825E2070]	claude
 8210AF00	AiStep_Set	confirmed	Native version gives the same results as the original	claude
-8210AFC8	AiAction_MoveCode	confirmed	Native version gives the same results as the original	claude
-8210B050	AiAction_AttackCode	confirmed	Native version gives the same results as the original	claude
+8210AF20	BSAIStep_Enter	probable	vtable 820030DC [2], instance [825E2068] (set up by AiStep_Set from BSAIAct_Update): 820F87B0 starts the battle's mover (820E0598(battle,0) = battle +68) for the unit +14 to the position +20	claude
+8210AF68	BSAIStep_Update	probable	vtable 820030DC [4], instance [825E2068]: 820F87D8(mover, dt) each frame; when it reports done, State_SetNext(self, +10 the BSAIAct parent)	claude
+8210AFC8	BoostPoint_MoveValue	confirmed	(the map's boost points, entry): for an active point, 4,5,3,4,3,1 by its type (+4, 0 to 5), else 0; the AI adds it to a tile's worth for moving. Native version gives the same results as the original	claude
+8210B050	BoostPoint_CellValue	confirmed	(the map's boost points, entry): for an active point, 4,7,3,6,3,1 by its type, else 0; the AI adds it to the grid cell's byte +4. Native version gives the same results as the original	claude
+8210B0E0	AiGrid_ThreatScores	probable	(rect, count, units): for each reachable grid cell (cell +3 & 0x80) in the rect, cell +6 = sum over units of the Tile_Distance scaled past range+move (/2) and past range+2*move (/3), plus height difference, clamped 0..255	claude
 8210B340	AiPath_LastReachable	confirmed	Native version gives the same results as the original	claude
 8210B3B8	AiPath_BestBelow	confirmed	Native version gives the same results as the original	claude
 8210B488	AiTile_IsAtPos	confirmed	Native version gives the same results as the original	claude
@@ -468,34 +473,273 @@ address	name	status	evidence	source
 8210B5E0	AiMove_TryTile	confirmed	Native version gives the same results as the original	claude
 8210B6D8	Battle_HasFlag147E	confirmed	Native version gives the same results as the original	claude
 8210B710	AiTargets_Init	confirmed	Native version gives the same results as the original	claude
+8210B790	AiTargets_AddBuffActives	probable	(unit, &count, entries 0x28): each of the unit's actives with +14 top bit, 82114B90 zero, no condition +1, BattleUnit_AbilityActive, and for ids 1D..21 no BattleUnit_BuffBonus(0..4) yet, goes into entry +4; skipped when ailment +2A4 == 2	claude
+8210B8D8	AiTargets_ScoreActives	probable	(unit, count, entries, target, hit kind, -, mode, extra cost): for entries whose active (+4) costs (+8) at most SP +194 minus extra, and gauge +190 >= 7, decides by active id (4, D, 10, 1A-1D, 1F, 20, E, F; Rules_AttackHitChance <= 5C/5F) and sets score +14 = cost, tie-break +18	claude
+8210BB40	AiTargets_ScoreSupport	probable	(unit, count, entries, r6): jump table on the entry's active id (+4 -> +1, 1..21 via 82003908): heal/assist kinds by unit +8, +2E0, battle +A40 and allies (82114860, BattleUnit_IsAlly); score +14 = cost +8, tie-break +18	claude
 8210BCA0	AiTargets_Best	confirmed	Native version gives the same results as the original	claude
 8210BD80	AiPath_CheapestStart	confirmed	Native version gives the same results as the original	claude
 8210BE30	AiMove_CanReach	confirmed	Native version gives the same results as the original	claude
 8210BEB0	AiPlan_MarkDone	confirmed	Native version gives the same results as the original	claude
 8210BEC0	AiTarget_CanSee	confirmed	Native version gives the same results as the original	claude
+8210BF48	AiTargets_ListVisible	probable	(unit, &count in capacity/out, out[]): 821161C8 lists up to 64 units, keeps those with +40 == 1 that AiTarget_CanSee	claude
 8210C020	AiPlan_Init	confirmed	Native version gives the same results as the original	claude
 8210C0C0	AiPlan_DistanceSum	confirmed	Native version gives the same results as the original	claude
+8210C168	AiPlan_Offer	probable	(plan, -, cell, step, r7, target tile, r9, flag, f1..f4, stack): compares the candidate cell against the plan's best by the toggles AiPlan_Init stored (+4C..+60), using AiPlan_DistanceSum and Tile_Distance; if better stores it at +0..+47, +64 the cell	claude
 8210C5D0	AiPlan_Actions	probable	The AI's attack planning: AttackRange_Tiles for its attack, Ex1 and Ex2 ranges (Ex1 behind a gauge check, Ex2 behind an air flag at range +4), targets and results (Rules_ActionResult)	claude
-821116B8	AiPlan_Moves	probable	The AI's move planning: sets the grid up for its units (MoveGrid_MarkEnemies, MoveGrid_SetupRange far)	claude
+821116B8	BSAIThink_Update	probable	Vtable 82003064 [4], instance [825E1FCC]: sets the grid up for the unit (MoveGrid_MarkEnemies, MoveGrid_SetupRange), AiPlan_Actions, then hands the plan to BSAIAct [825E2058]	claude
+821119E0	BSAIWarp_Setup	probable	Called by BSAIAct_Update on [825E2064]: +10 the acting state, +18 the unit, +20..+2F the position (16 bytes)	claude
+82111A00	BSAIWarp_Enter	probable	vtable 820030C4 [2], instance [825E2064]: phase +14 = 1	claude
+82111A10	BSAIWarp_Update	probable	vtable 820030C4 [4], instance [825E2064]: motion 8 (vanish), at motion state 9 moves the unit (8211CD68) to +20 and the camera (820C5D70), waits for 0xA, then back to the parent +10	claude
+82111AF8	BSTurnWait_Enter	probable	vtable 82003234 [2], instance [825E2080]: UnitArray_UpdateTiles(battle +58)	claude
+82111B08	BSTurnWait_Update	probable	vtable 82003234 [4], instance [825E2080]: 8212CE78(GlobalManager +A8, dt) until it returns 0, then State_SetNext to [825E2084]	claude
+82111B68	BSTurnEvents_Update	probable	vtable 8200321C [4], instance [825E207C]: MapEvents_Run(battle +50) until it returns 0, then State_SetNext to [825E2088] (the boost points)	claude
+82111BB8	BSBoostPoints_Enter	probable	vtable 82003264 [2], instance [825E2088]: phase +10 = 1, index +14 = 0, timer +18 = 0.0	claude
+82111BD8	BSBoostPoints_Next	probable	Called by BSBoostPoints_Update: index +14 + 1; past the boost point count (battle +78 table +8) goes to [825E2094] (BSNextUnit), else phase 1	claude
+82111C28	BSBoostPoints_Update	probable	vtable 82003264 [4], instance [825E2088]: for each boost point (battle +78, TableRecords_At) with a unit on it: by type HP +50, allies HP +20, SP +100, allies SP +50, gauge +3, morale +100 (side 1); cue 0x975E0 at the unit; waits a timer; BSNextUnit at the end or when battle +8EC	claude
+82111ED8	BSTurnStart_Enter	probable	vtable 8200324C [2], instance [825E2084]: tail-calls 821180C0(battle)	claude
+82111EE8	BSTurnStart_Update	probable	vtable 8200324C [4], instance [825E2084]: State_SetNext to [825E207C] at once	claude
 82111EF8	BSBattleStart_Enter	probable	BSBattleStart vtable 820035F0 [2]; the start of the first turn; instance at [825E20C0]	claude
 82111F58	BSBattleStart_Update	confirmed	BSBattleStart vtable 820035F0 [4]; the start of the first turn; instance at [825E20C0]; seen running at that screen (tools/battle_driver.py Scene)	claude
 82112180	BSConditions_Exit	probable	BSConditions vtable 820035D8 [3]; the victory and defeat conditions; instance at [825E20BC]	claude
 821121A0	BSConditions_Enter	probable	BSConditions vtable 820035D8 [2]; the victory and defeat conditions; instance at [825E20BC]	claude
 821123B8	BSConditions_Update	confirmed	BSConditions vtable 820035D8 [4]; the victory and defeat conditions; instance at [825E20BC]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82112440	BoostPoint_IsActive	probable	(entry): entry +3 set and the boost point table ([825E1FC4] +78) +4 set; AiAction_MoveCode/AttackCode and BSBoostPoints_Update call it on 12-byte boost point entries	claude
+82112470	BoostPoints_Load	confirmed	"(table, xml): counts ""BoostPoint""/""BoosPoint"" children, allocates (n+1)*0xC entries (first a dummy with +2 = FF), reads Column, row, +2 byte, Type-1 (0..5) per entry; count capped at 16"	claude
+82112620	BoostPoint_At	confirmed	(table, row, column): the 12-byte entry with +0 == row and +1 == column, else 0	claude
+82112678	BoostPoints_Preload	probable	(table): 820CD160 on the loader [825E1804] for each entry's type resource (8200395C[type]) and for 58480, 58548, 584E4	claude
+82112738	BoostPoints_CreateEffects	probable	(table): per entry with +2 != FF an effect object (821762E8 of 8200395C[type]) into +8, +3 = not the first entry, placed at the tile (Terrain_TileToWorld, vcall +20)	claude
+82112828	BoostPoints_SetEffectsFlag	probable	(table, flag): table +8 = !flag, each entry's effect +164 = flag	claude
+821128C8	BoostPoints_UpdateEffects	probable	(table): each entry's effect turned on (vcall +28, cue 0x94188) when the point is active, off (vcall +30, cue 0x941EC) when not, by effect +168	claude
+82112A20	AttackKind_GaugeCost	probable	(kind): 1 for kind 1 or flag 8, 2 for 2, 4 and 5, 3 for 3, else 0; BSAITarget_Update takes it off the gauge (BattleUnit_ChangeGauge -cost)	claude
+82112A70	AttackLine_FirstUnit	probable	(unit, want ally, tile, shape, direction 0..3): walks the shape's depth (+2/2+1) and width (+1) from the tile in the direction, returns the first unit (UnitArray_ActiveAt) that is an ally (want ally) or not	claude
+82112BF0	AttackShape_UnitAt	probable	(unit, want ally, -, shape, tile, direction): shapes 1..4 the unit on the tile, 5 AttackLine_FirstUnit; 0 unless it is an ally (want ally) or an enemy	claude
 82112CA0	AttackRange_AddTile	probable	Adds a tile to the attack search's list (+20, count +18) and to the direction's list (+24/+28 by +38), counted at +3C+4*direction	claude
+82112D60	AttackArea_LineTile	probable	(search, row, column): adds a flag-80 terrain tile to the search list (+18 count, +1C room, +20 tiles) if its height suits +F (0 same, 1 within 2, else any); returns 0 when the tile is off the map, the list is full, or it is higher than +A with +F 0; used by AttackArea_Line	claude
+82112E60	AttackRange_LineTile	probable	Same as AttackArea_LineTile but the stop test is for a tile lower than +A; used by AttackRange_LineTiles	claude
+82112F60	AttackArea_SameHeightTile	probable	(search, row, column): adds a flag-80 tile at exactly the height +A; 0 when off the map or full, 1 unless the tile is higher	claude
+82113010	AttackArea_AddTiles	probable	(search, count, tiles, stop): AttackArea_SameHeightTile on each (row, column) pair; with stop, ends at the first refused one; AttackArea_Sweep3 calls it	claude
 82113078	AttackRange_RangedTiles	probable	AttackRange_Tiles for RANGED ranges	claude
 82113180	AttackRange_CrossStep	probable	One tile of a cross arm (search, row, column, far, first): checks the tile and its height against +2C/+34, adds it with AttackRange_AddTile; nonzero when the arm stops	claude
+821132F8	AttackRange_GridCrossStep	probable	(search, row, column, add): like AttackRange_CrossStep but also needs the movement grid cell (MoveGrid_Cell8 on +4) without flag 0x20; tracks heights in +2C/+30/+34 by +F; AttackRange_AddTile when allowed; used by AttackRange_DirectionTiles	claude
+82113488	AttackArea_Pierce2	probable	(search): when the target (+12) is 1 or 2 tiles from the attacker (+8) in a straight line, the two tiles from the attacker toward it through AttackArea_SameHeightTile; AttackArea_Tiles shape 2	claude
+821135E0	AttackArea_Sweep3	probable	(search): when the target (+12) is next to the attacker (+8), the target and the two tiles beside it (perpendicular) through AttackArea_AddTiles; AttackArea_Tiles shape 3	claude
+821136C0	AttackArea_Line	probable	(search): by direction +14 (0..3; 4 the attacker's tile alone) a band of length +D and half-width +E/2 from the attacker through AttackArea_LineTile; AttackArea_Tiles shape 5	claude
+82113898	AttackRange_LineTiles	probable	(search, tile, shape, direction, &count, tiles): sets the search up (terrain +0, grid +4, tile +8, height +A, shape +C) and lists a band in one direction through AttackRange_LineTile; called by AiPlan_Actions	claude
 82113AB0	AttackRange_CrossTiles	probable	AttackRange_Tiles for CROSS, MELEE2 and MELEE3 ranges	claude
+82113D10	AttackRange_DirectionTiles	probable	(search, tile, shape, direction, &count, tiles): sets the search up like AttackRange_LineTiles, +34 = -100, +2C = height, then walks one arm (direction 0..3) out to +D with AttackRange_GridCrossStep, the part inside +E skipped; called by AiPlan_Actions	claude
+82113FD8	AttackArea_Tiles	probable	(search, attacker tile, shape, target tile, direction, &count, tiles): the tiles an attack hits around its target: shape 1 the target, 2 AttackArea_Pierce2, 3 AttackArea_Sweep3, 4 a diamond of +E around the target (AttackRange_RangedTiles), 5 AttackArea_Line; count back through r8	claude
 82114188	AttackRange_Tiles	confirmed	(object, origin tile, range (6 bytes: shape, reach, length, height rule), count in/out, tiles out, r8, r9): the tiles an attack from the origin hits; CROSS and MELEE shapes by 82113AB0, RANGED by 82113078, RECT gives none. The AI plans with it (object = battle +4C); the port's threat range calls it with its own object	claude
+821142F0	BattleUnit_EnvDamageScale	probable	(unit) float scale for collision and blast damage: 0 if condition 0x2E and Random_Below(100) < luck (+274); else 0.5 (cond 0x2F) or 0.75 (cond 0x29) or 1, halved when BattleUnit_IsDown; only callers 821172E8 and 82117610	claude
+821143D8	Battle_AddLeaderPoints	probable	(battle, n) [+8E0]+96 += n, clamped to 1..[battle+A30] (the cap 82114A40 sets from the hero's level), shown by HUD 820E8308; side-1 damage (82115238) and the attack's SP gain (821181D0) add, 82116898 takes 200	claude
+82114430	Battle_SetA40Bit29	confirmed	(battle, bool) sets or clears bit 0x20000000 of battle +A40; callers are the AI states (BSAITarget_Update, BSAIWait_Update, 82103FE8)	claude
+82114450	Battle_SetA40Bit28	confirmed	(battle, bool) sets or clears bit 0x10000000 of battle +A40; callers BSAIAct_Update, 82103FE8, 820F3390	claude
+82114470	Battle_IsAllyOfActor	confirmed	(battle, unit) BattleUnit_IsAlly(the acting unit [battle+8E4], unit), 0 when there is no acting unit	claude
+82114488	BattleAttack_AddItem	confirmed	(attack, id) appends id to the attack's list at +C (count +8, at most 32), returns 0 when full; the list BattleAttack_HitObject and BattleAttack_CheckDefeat fill with items; caller SkillPlay_RunKey	claude
+821144C0	TurnOrder_CompareSpeed	confirmed	qsort comparator on two unit pointers: key = (speed +270 *2 + BattleUnit_HasNoSpecialStandby) in the top 12 bits over BattleUnit_RecordCharId, larger first; passed by 82116838 and 821180C0 to TurnOrder_Collect	claude
+82114560	TurnOrder_CompareActiveSpeed	confirmed	qsort comparator like 821144C0 but with BattleUnit_ActiveAttribute(unit, 4) (speed with buffs); passed by TurnOrder_BuildNext 82116130	claude
+82114618	TurnOrder_Append	confirmed	(battle, unit) if unit +30 == 0: battle +8F4[count +8F0] = unit, count++; caller MapEvents_Run (a unit joining)	claude
+82114648	TurnOrder_Remove	confirmed	(battle, unit) removes the unit from the order +8F4 (count +8F0), moves the index +8EC back, resets it to 0 when the removed unit ended the round, and sets the acting unit +8E4 to order[index] if it was the unit	claude
+82114750	TurnOrder_Refresh	probable	(battle) copies the order from the index +8EC on (then the next-round part) to a local list and passes it to the HUD's order bar (820E83B0, 820E8350 on [825E1FC4]+84 +94/+1FBC), then 820E08D0 for the unit markers	claude
+82114830	TurnOrder_At	confirmed	(battle, i) battle +8F4[i] if 0 <= i < count +8F0, else 0	claude
+82114860	TurnOrder_NextRoundAt	confirmed	(battle, i) battle +8F4[count + i] (the next round's order that TurnOrder_BuildNext writes after the current one) if 0 <= i < count, else 0	claude
+82114890	TurnOrder_IndexOf	confirmed	(battle, unit) index of unit in battle +8F4[0..count +8F0), -1 if absent; caller BSCursor_SetHovered	claude
+821148C8	TurnOrder_NextRoundIndexOf	confirmed	(battle, unit) index of unit in the next-round part battle +8F4[count..2*count), -1 if absent; caller BSCursor_SetHovered	claude
+82114910	TargetCandidate_Compare	confirmed	qsort comparator on 12-byte entries: word +4 larger first, then word +0 smaller first; passed by Battle_TargetCandidates 821161C8	claude
+82114958	Battle_PartyUnitAt	confirmed	(battle, i) battle +9FC[i] if 0 <= i < count +9F4, else 0 (the party list Battle_Setup fills, up to 6)	claude
+82114988	Battle_HeroActive	probable	(battle) 1 if the hero unit [battle+A2C] (character 0xE9, set by Battle_Setup) exists, its +30 has neither bit 0x10000000 nor 0x80000000 and it is not BattleUnit_IsDown	claude
+821149D8	Rules_LeaderPointsCap	probable	(level) 100 * clamp((level-1)/8 + 2, 2, 8); inlined the same way in Battle_SetLeaderPointsCap 82114A40	claude
+82114A10	Rules_HeroRank	probable	(level) clamp((level-10)/10, 1, 5); inlined the same way in Battle_HeroRank 82114AC8	claude
+82114A40	Battle_SetLeaderPointsCap	probable	(battle) +A30 = Rules_LeaderPointsCap(level of the hero +A2C) or 0, shown by HUD 820E8320, then 820E82F0(100); called at the end of Battle_Setup	claude
+82114AC8	Battle_HeroRank	probable	(battle) Rules_HeroRank(BattleUnit_Level(hero +A2C)) or 0 without a hero; caller 82108760	claude
+82114B28	Battle_ProgressWordForKind	probable	(_, kind) kind 0, 2, 4 -> Progress_WordAt(GlobalManager +C4, 1, 2, 3) through 820C8EC8, other kinds 0; the same kinds 0/2/4 as Battle_PlaceMarker 82116438; caller 82103660	claude
+82114B90	Skill_UnusableReasons	probable	(_, unit, skill record) bits: 1 ailment +2A4 == 2, 2 SP +194 < cost rec+8, 4 gauge +190 < cost when rec+14 has 0x10000000, 8 BattleUnit_HasCondition(rec+1), 16 not BattleUnit_AbilityActive; 0 = usable; callers BSTargetPicker_Update, 820EAB88, 8210B790	claude
+82114C38	Battle_AddBonusScore	probable	(battle, kind) [+8E0]+A2 += 70, 160, 270, 400 for kind 1..4 (+A2 is added straight into Battle_Rank's score); caller BSTarget_Update	claude
+82114C90	Battle_RecordHitStreak	probable	(battle, n) when the acting unit +8E4 and the attacker +8C are both on side 1: [+8E0]+A8 = max(+A8, n) (a target's hits taken in a row, unit +2B0); Battle_Rank scores +A8*10	claude
+82114CD8	BattleUnit_AddHitsTaken	probable	(battle, unit, n) unit +2B0 += n, Battle_RecordHitStreak(new value), TargetPanel_Refresh; callers SkillPlay_RunKey, 82108C68	claude
+82114D10	Battle_AddComboHits	probable	"(battle, n) battle +A38 += n; side 1 acting and attacking: [+8E0]+B4 += n and +AC = max(+AC, +A38); HUD 820E85B0(+A38) (the ""Combo n"" counter)"	claude
+82114D80	Battle_AddComboDamage	probable	"(battle, n) battle +A3C += n; side 1 acting and attacking: [+8E0]+B0 = max(+B0, +A3C); HUD 820E85C8(+A3C) (the combo's ""Damage n"")"	claude
 82114DD8	Battle_MoraleLevel	probable	0, 1 or 2 from a 0 to 150 value, mirrored for side 2	claude
+82114E28	Battle_EndActorTurn	probable	(battle) for the acting unit +8E4: BattleUnit_SetGauge(+A34), +A34 = 0, BattleUnit_ClearMoveBoosts; if it is order[index] also BattleUnit_ExpireBuffs(1) and BattleUnit_UpdateStats	claude
+82114EA0	Battle_CountActiveParty	confirmed	(battle) how many of the party list +9FC[0..+9F4) are non-null with +30 bits 0x10000000 and 0x80000000 clear	claude
+82114EF8	BattleAttack_Begin	confirmed	(attack, attacker) memset(attack, 0, 0x8E0), +8C = attacker; the attack is the first 0x8E0 bytes of the battle object	claude
+82114F40	BattleAttack_AddTarget	probable	(attack, attacker, target, action, r7) entry +C0+0x50*n: Rules_ActionResult for a unit (target +40 == 1), only flag 0x80000000 for a map object (+40 == 2); ORs entry bits 31/30/28 into attack +0 as 0x40000000/0x20000000/0x10000000; entry +40 = target, +B0++; special effect at the attacker	claude
+821150B0	BattleAttack_PlayDodges	probable	(attack) for each entry +C0 without the hit bit whose target is a unit: Motion_Reset(+70, 0xB), its avoid voice (BattleUnit_AvoidVoice, 821761F8), and HUD 820E89C0 (popup kind 0xD) if condition 6; caller 82120B80 (the unit callback Battle_Setup puts at +188)	claude
+82115150	BattleAttack_BeginSkill	probable	(attack, unit, skill ref) memset 0x8E0, +8C = unit, BattleUnit_ChangeMorale(unit, 2, 1), BattleUnit_SetFlag19E(0), BattleUnit_ChangeGauge(-1), BattleUnit_ChangeSp(-[ref]+E); callers 82105A90, BSAIWait_Update	claude
+821151C0	Rules_LevelDiffScale	confirmed	(f1 rate, a, b) d = b - a: 1.0 if 0; 1 - d/(d + 2.2222) for d < 0; 1 + d * rate for d > 0; the exp scale by level difference (callers pass the target's and actor's BattleUnit_Level)	claude
+82115238	BattleAttack_DealDamage	probable	(attack, attacker, target, damage, r7, give SP, popup) 8211E1E0(target, -damage); from the share of max HP lost: attacker SP (if give SP), side-1 leader points (morale step, target's hits in a row), target SP gain >= 2; HUD 820E8708 popup	claude
+82115428	BattleAttack_CureAilment	probable	(attack, actor, target) if the target has an ailment (+2A4): 8211E330(target, 0) clears it; a side-1 actor earns attack +4 += (luck + 100) * Rules_LevelDiffScale * 0.25	claude
+821154E8	BattleAttack_RestoreSp	probable	(attack, actor, target, amount, popup) side-1 actor: attack +4 += Random_Below(-1) % luck + 5; BattleUnit_ChangeSp(target, amount); HUD 820E87C8 if popup	claude
+82115570	BattleAttack_RestoreSpPercent	confirmed	(attack, actor, target, percent, popup) BattleAttack_RestoreSp with max(1, max SP +27C * percent / 100); caller MapEvents_Run	claude
+82115590	BattleAttack_Heal	probable	(attack, healer, target, amount, popup) side-1 healer earns attack +4 += HP actually restored / max HP * (luck + 100) * Rules_LevelDiffScale * 1.2; 8211E1E0(target, amount); HUD 820E8758 if popup	claude
+821156A8	BattleAttack_HealPercent	confirmed	(attack, healer, target, percent, popup) BattleAttack_Heal with max(1, max HP +278 * percent / 100)	claude
+821156C8	BattleAttack_CheckDefeat	probable	(attack, unit) if unit +30 bit 0x10000000 is clear and HP <= 0: sound 4C7267/4C7268, attack +0 |= 0x04000000, 8211E950(unit, 1), TurnOrder_Remove, morale +-3, kill counters +9A/+9C, ally loss +9E, exp to attack +4, drops (BattleUnit_DropItem1/2) and recent ids into the item list; 1 if defeated	claude
+82115A28	BattleAttack_CheckObjectBroken	confirmed	(attack, map object) if its +30 bit 0x10000000 is clear and +4 <= 0: MapObject_SetBroken(object, 1), returns 1; else 0	claude
+82115A78	Battle_PoisonTick	probable	(battle, unit) only if ailment +2A4 == 1: 8211E490 (counts the ailment's turns down, clears it at 0) and BattleAttack_DealDamage(battle, 0, unit, HP/10, 0, 0, popup); returns 1 if it applied	claude
+82115AF8	BattleDirector_ItemBusy	probable	tail of 82119508 on [[825E1FC4]+34]+E4: 1 if its +11C pointer is set and that object's +8 != 2; callers 820F3B70	claude
+82115B10	Battle_RankTurnScore	probable	(battle) clamp(((kills +9A + +9C) * int(6.0 / party count +9F4) * 0.5 - turn +92) * 100, 0, 500); one term of Battle_Rank	claude
 82115BD0	Battle_Rank	probable	Adds up battle counters into a score and returns 0 to 4	claude
-82116DB8	BattleAttack_HitObject	confirmed	(attack, hit) an attack reaching a map object: a chest (+74 0) puts its items straight into the attack's list (+8 count, +C up to 32 ids) when the attacker ([attack+8C]) is on side 1; a box (+74 1) breaks (MapObject_SetBroken) and puts out its orb. The port's sf3.auto_collect_items hooks it to know the attack	claude
+82115CF0	BattleDirector_BeginGroup	probable	tail of 82119B58 on [825E1FC4]+34: +A38 = r4, +A34 = 1, +A30 = 0; caller SkillPlay_RunKey	claude
+82115D00	BattleDirector_EndGroup	probable	tail of 8211AA80 on [825E1FC4]+34: +A34 = 0 and, if +A30 is set, 8211A8F0(obj, +A38, obj+210); caller SkillPlay_RunKey	claude
+82115D10	BattleAttack_IsActorMode1	confirmed	(attack) 1 if attack +94 == 1 and the attacker +8C is the acting unit +8E4; caller BSAIAct_Update	claude
+82115D38	Battle_AddHeroGauge	probable	(battle, n) for n > 0 only with a hero (+A2C) and at least 6 active party units (Battle_CountActiveParty): [+8E0]+98 += n, clamped 0..100; HUD 820E82D8	claude
+82115DC8	Battle_ApplyDeployHpSp	probable	for each {id, record} of [[825E1FC4]+54]: the unit (IdValueList_Find on +58); record +31 percent of max HP (8211E180) and +32 percent of max SP (BattleUnit_SetSp) when between 1 and 99 / 100; caller BSOverview_Enter	claude
+82115EA8	TurnOrder_Collect	probable	(max, count out, out, flag, comparator) lists the active units (+30 bits 0x10000000, 0x80000000 clear, side != 0) in three qsorted groups: condition 1 first, then the others without ailment 5 (with flag: ailment 5 with <= 1 turn left), then ailment 5	claude
+82116130	TurnOrder_BuildNext	probable	(battle) TurnOrder_Collect into battle +8F4[count +8F0] for up to 0x40 - count units with TurnOrder_CompareActiveSpeed: the next round's order after the current one	claude
+82116190	TurnOrder_Rebuild	confirmed	(battle) TurnOrder_BuildNext then TurnOrder_Refresh	claude
+821161C8	Battle_TargetCandidates	probable	(battle, count in/out, out, reference unit, objects) the active units of the array sorted by TargetCandidate_Compare (for allies of the reference: HP and SP lost and ailment in the key, the turn-order position after), then map objects with +30 == 0 when objects; callers the AI target states	claude
+82116438	Battle_PlaceMarker	probable	(_, kind, tile) first record of [[825E1FC4]+78]: releases its old effect (+8), puts effect 58480/58548/584E4 (kind 0/2/4) at the tile (Terrain_TileToWorld), +0/+1 tile, +4 kind, sound 4C728E; caller BSActionWheel_Update (the Alert command)	claude
+821165A8	Special_UnusableReasons	probable	(_, special ref, unit, flag) bits: 16 hero (BattleUnit_IsCharacterE9) not on a listed tile, 1 ailment 2, 2 SP < ref+E, 4 gauge < 1, 8 BattleUnit_SideMorale < ref+10, 32 with flag a healing (+5 == 7) one; callers AiPlan_Actions and wheel code	claude
+82116738	Battle_RecordStats	probable	(battle) adds the battle's counters into the save's record at GlobalManager +C4 +14 (+A0, kills +9A+9C, losses +9E; max of +A8, +AC, +B0) and counts the Battle_Rank result at +28 + 2*rank; caller BSVictory_Update	claude
+82116838	TurnOrder_Init	confirmed	(battle) TurnOrder_Collect(0x20, +8F0, +8F4, 0, TurnOrder_CompareSpeed), TurnOrder_BuildNext, index +8EC = 0, acting unit +8E4 = +8F4[0]; caller BSConditions_Enter	claude
+82116898	Battle_StartBonusTurn	probable	(battle, unit) Battle_EndActorTurn, +A40 |= 0x80000000, leader points -200, hero gauge +10, morale +2, acting unit +8E4 = unit; other units' 821200B0/821200F8 set to 1.0/0.5, the unit's 1.5; music 0x1FFFFFF and cue 5010083; caller BSPickup_Update	claude
+821169E0	Battle_BeginActorTurn	probable	(battle) +A40: field bits 27-30 = 0x10000000, 0x04000000 = acting unit has condition 0x4F, clears 0x02000000; [+8E0]+B9 = 0; side-1 units +19C = 0; acting unit BattleUnit_ChangeGauge(7), 8211E4B0, 8211FCB0; caller 820FE4D0	claude
+82116AC8	Battle_EndBonusTurn	probable	(battle) if +A40 bit 0x80000000: clears it, every active unit back to 1.0 with 821200B0/821200F8, 820FA630([825E1FC4]+40, 0) and the music saved in [825E20F8] (8217BA58); callers 820FED98, 820FF4F8, BSVictory_Update	claude
+82116B80	Battle_ResetCombo	probable	(battle) +A38 = 0 and +A3C = 0 with their HUD (820E85B0, 820E85C8), and every unit's +2B0 and +2B4 = 0; callers BattleFlow_Update, Battle_NextActor	claude
+82116C00	Battle_ReapplyPassives	confirmed	BattleUnit_ApplyPassives on every unit of [[825E1FC4]+58]; called by Battle_AddMorale when the morale level changes and by Battle_Setup	claude
+82116C60	BattleAttack_Start	probable	(attack, attacker, n, targets, action, mode, vector) memset 0x8E0, +8C attacker, +90 action, +94 mode, +A0 vector, 0x08000000 from attacker +19E; resets streak and combo when the attacker is not the actor's ally; BattleAttack_AddTarget for each; attack effect, sound and voice; caller 820F3930	claude
+82116DB8	BattleAttack_ApplyHit	confirmed	(attack, hit) applies one whole hit entry to a unit or a map object. A map object: a chest (+74 0) puts its items straight into the attack's list (+8 count, +C up to 32 ids) when the attacker ([attack+8C]) is on side 1; a box (+74 1) breaks (MapObject_SetBroken) and puts out its orb. Called BattleAttack_HitObject before 2026-12-22. The port's sf3.auto_collect_items hooks it to know the attack	claude
+82117238	BattleAttack_DelayedHit	probable	(attack, attacker, target) for an active unit: Rules_ActionResult with action 6 into a local entry, +90 = 6, BattleAttack_HitObject, 8211AA48 on [825E1FC4]+34; caller DelayedHit_Fire	claude
+821172E8	BattleAttack_CollisionDamage	probable	(attack, unit, other, power) damage power/4 (at least 1) * BattleUnit_EnvDamageScale to the unit and, when other is a unit, to it too (a map object other is emptied/broken), with hits-in-a-row and combo counting, BattleAttack_DealDamage; 8211A990 on [825E1FC4]+34; callers 82118E48, 8211BF88 (knockback)	claude
+82117610	BattleAttack_ObjectBlast	probable	(attack, map object) breaks it (MapObject_SetBroken), sound 4C72A5, then on the four neighbouring tiles at the same height: units take HP/10 * BattleUnit_EnvDamageScale and are pushed away (BattleUnit_CanBePushed, Tile_DirectionTo), objects break; 8211A728 per tile; callers 82119498, 8211A728	claude
+82117978	BattleSkill_ApplyHit	probable	(attack, caster, target, amount, flag, type, skill rec r9, result r10) a healing skill (rec+5 == 7) heals -amount via BattleAttack_Heal; else hits-in-a-row, combo, BattleAttack_DealDamage, Rules_ApplyAttackType, knockback vector or BattleAttack_CheckDefeat, 8211A7C0; caller SkillPlay_RunKey	claude
+82117BC0	BattleSkill_AttributeBuff	probable	(attack, caster, target, ...) BattleUnit_AddAttributeBuff; a side-1 caster earns attack +4 from luck and level scale; popup per attribute 0..5 (820E88A8, 8870, 8918, 8950, 88E0, 8988); speed (4) rebuilds the turn order; caller SkillPlay_RunKey	claude
+82117D38	BattleSkill_Buff	probable	(attack, caster, target, ...) BattleUnit_AddBuff with six attribute changes; side-1 caster exp as 82117BC0; a popup per changed attribute; a speed change rebuilds the turn order; caller 820F3390	claude
+82117EB0	Battle_CheckDefeatAndReorder	confirmed	(battle, unit) BattleAttack_CheckDefeat, TurnOrder_BuildNext, TurnOrder_Refresh, returns the defeat result; caller BattleFlow_NextState	claude
+82117F00	Battle_CheckAllDefeated	confirmed	(battle) BattleAttack_CheckDefeat on every unit of [[825E1FC4]+58] and BattleAttack_CheckObjectBroken on every map object of [[825E1FC4]+30] (0x130 each), then TurnOrder_BuildNext and TurnOrder_Refresh	claude
+82117F98	EffectPattern_Restart	probable	(pattern) +10 = 0, +4 = 1, and +4 = 0.0 of each of the +C elements of the array at +0; used on GlobalManager +10 +70/+88 patterns that 821181D0 and DelayedHit_Fire then put at [825E1FC4]+98 (with a camera shake)	claude
+82117FE8	Battle_AddMorale	confirmed	(battle, n) [+8E0]+94 += n clamped 0..150 (negative wraps to 0); Battle_ReapplyPassives if the level (0 <= 50 < 1 < 100 <= 2) changed; HUD 820E8200; called by BattleUnit_ChangeMorale 8211D8C8	claude
+821180C0	Battle_NextActor	confirmed	(battle) attack +94 == 1 keeps the index (and clears it), else index +8EC++; at the end of the round or on turn 0: TurnOrder_Init-like rebuild, 8211E4E8 on every unit, side 1 +19D = 1, turn [+8E0]+92++ (HUD 820E8338), +A6 = 0; acting unit +8E4 = order[index], Battle_ResetCombo	claude
+821181D0	BattleAttack_Finish	probable	(attack) BattleAttack_HitObject for each entry; a normal action (+94 0) by the actor gives it SP 3 * 82112A20(action) and as much leader points (side 1); 8211A8F0; turn order rebuilt; combo reset if side 1 without bit 0x40000000; conditions 0xA/0xC/0xB by action; shake and pattern on a hit; entries cleared	claude
+82118408	Battle_Setup	probable	(battle) +8E0 = save record GlobalManager +C4 +37A0, morale from GlobalManager +B4 +68, party lists +9FC (count +9F4) and +A14 (+9F8), hero +A2C (character 0xE9); every unit: skills, abilities, stats, callback 82120B80 at +188; deployed units full HP, gauge and SP 0, invulnerability; Battle_SetLeaderPointsCap; caller 820E3570	claude
+821188B8	StateTask_SetPending	confirmed	vtable slot 4 shared by 820039C4, 820039E0, 82003AD4 (and 82003A4C [23]): +C = r4, returns 1	claude
+821188C8	StateTask_ApplyPending	confirmed	vtable slot 5 shared by 820039C4, 820039E0, 82003AD4 (and 82003A4C [24]): if +C != 0x7FFFFFFF then +8 = +C, +C = 0x7FFFFFFF, returns 1	claude
+821188F8	DelayedHit_Construct	confirmed	vtable 820039C4: +4 = 3, +8 = 2, +C = 0x7FFFFFFF, +10 = +14 = 0, timer at +18 constructed by 8211C608	claude
+82118968	DelayedHit_DestructBody	confirmed	vtable 820039C4 restored, 82204230 on the timer at +18, then the base vtable 8201BF88	claude
+821189B0	DelayedHit_Update	confirmed	vtable 820039C4 [2]: updates the timer at +18 (820F4988); when its +20 (state) is 2 calls slot 4 (StateTask_SetPending) with 2	claude
+82118A08	DelayedHit_Fire	probable	the timer callback 82118B10 installs: (_, task) if its target +14 is active: BattleAttack_DelayedHit(battle, +10, +14), camera shake 820C76A8(1.0, 1.5, 24.0) on GlobalManager +28, EffectPattern_Restart(GlobalManager +10 +88) to [825E1FC4]+98	claude
+82118AC0	DelayedHit_Destructor	confirmed	vtable 820039C4 [0]: DelayedHit_DestructBody, operator_delete when bit 0 of the flags	claude
+82118B10	DelayedHit_Start	probable	(task, attacker, target) +10, +14; starts the timer at +18 (8211C650) for 0.45 s with callback DelayedHit_Fire, then its slot 4 with 1; caller 82119A00	claude
+82118B88	Knockback_DestructBody	probable	vtable 820039E0 restored; frees [825E20FC] and +98 (Sf3_ReleaseAndFree), +9C through the allocator at 825C8DB0 slot 1; base vtable 8201BF88; caller 82118DF8 (820039E0 [0])	claude
+82118C10	Knockback_Start	probable	vtable 820039E0 [6]: (task, unit, f1 speed, r5) +10 unit, +80 speed, +30 r5, +84 = 0, +94 state = 1, a vector copied (VMX128), slot 4 with 0; returns 1	claude
+82118C70	Knockback_Launch	probable	(task) copies its vectors (VMX128), 8211CFA8 on the unit, Motion_SetKind(unit+70, 0xE), unit +30 |= 0x08000000; caller 821191C8 (820039E0 [2])	claude
+82118CF0	Knockback_Land	probable	(task) +98 object slot 4 with 2, clears unit +30 bit 0x08000000, Motion_Reset(unit+70, 1 if Battle_IsAllyOfActor else 0x10), own slot 4 with 2; callers 821190E8, 821191C8	claude
+82118D88	HitList_Reserve	confirmed	(list, n) frees the old array (820DF280), allocates n 0x14-byte entries (AGSTL.h line 15) at +8, capacity +10; used on the shared collision-result lists [825E20FC]/[825E2100] with n = 5	claude
+82118DF8	EffectFloat_DeletingDestructor	confirmed	EffectFloat vtable 820039E0 [0]: destructor body 82118B88, then operator_delete when bit 0 of r4	claude
+82118E48	EffectFloat_Fly	probable	(effect, dt) phase 2 of EffectFloat_Update: +84 += dt, u = min(+84/+80, 1); moves the unit (+10) from +40 + +20*u_prev to +40 + +20*u with the collision sweep 821282C8 (results in [825E20FC]); on a hit snaps to the tile centre and calls 821172E8 per object hit (damage +30), phase 4 or 3; at u = 1 motion kind 1, phase 3; BattleObject_SetPosition 8211CD68	claude
+821190E8	EffectFloat_Land	probable	(effect, dt) +84 += dt; f = Motion_Progress of the unit while its motion state +74 is 0x2C or 0x2E, else 1; unit at +40 + +20*f (8211CD68); at f >= 1 calls EffectFloat_Finish 82118CF0	claude
+821191C8	EffectFloat_Update	confirmed	EffectFloat vtable 820039E0 [2]: phase state machine (+90, next phase +94): 1 begin (82118C70, starts the +98 timer), 2 EffectFloat_Fly, 3 land or finish when the motion ends, 4 wait for motion 0x2C/0x2E, 5 EffectFloat_Land; then faces +70 (8211CFA8) and runs the +98 task (820F4988)	claude
+82119300	EffectFloat_Construct	confirmed	Constructor (EffectFloat.cpp): vtable 820039E0, kind +4 = 0, state +8 = 2, no request +C; creates the shared hit list [825E20FC] (0x14 bytes, vtable 82001FB0, HitList_Reserve 5) if missing, +98 a new FxCallback (0x24, stopped), +9C a 0x10-byte block	claude
+82119498	Fx_ExplodeCallback	probable	FxCallback function set by FxTasks_QueueExplode: (task, object) when the object's flags +30 are 0 (still on the map) calls 82117610(battle, object), the map object's blow-up	claude
 821194B4	EmptyFunction	confirmed	Single blr	claude
+821194B8	Fx_WaitUnitCallback	probable	FxCallback function set by FxTasks_WaitUnit (repeating): (task, unit) ends the task (vtable [4] request 2) once BattleUnit_ActionGroupC(unit) is non-zero	claude
+82119508	FxTasks_IsBusy	confirmed	(tasks = [battle+34]+E4) 1 when an active group (+11C) exists and its state +8 is not 2 (done)	claude
+82119530	FxTasks_IsMoving	confirmed	(tasks, unit) 1 when the active group (+11C) holds a float or pull task (kind +4 0 or 1) whose unit +10 is the given one	claude
+82119590	FxTasks_Construct	confirmed	(tasks) FxTasks_ConstructPools, +118 pending group taken from the group pool (+E0, 820D8B50), +11C active group 0, +120 0; called by BattleFx_Construct on +E4	claude
+821195E0	FxTasks_Update	probable	(tasks, dt) runs the active group (820F4988); when it reaches state 2 releases its tasks to their pools (FxTasks_Release), returns the group (820D88F0); with no active group runs the pending one and promotes it (request 1) once its state is 0 (ready), taking a new pending group; when a group has just ended and +120 is 0 calls 82117F00 and 82114750 on the battle	claude
+82119730	FxTasks_Add	probable	(tasks, task, to_active) requests 1 (run) and adds to the active group when asked and one exists, else requests 0 (ready) into the pending group; a float/pull task for a unit that already has one stops the old (request 2), resets the unit's motion to 15 (82119B38) and the new task goes back to its pool	claude
+82119860	FxTasks_QueueExplode	probable	(tasks, object) a pooled FxCallback (+70 pool) with Fx_ExplodeCallback, interval 0, one shot, added to the pending group	claude
+821198B8	FxTasks_WaitUnit	probable	(tasks, unit) a pooled FxCallback with Fx_WaitUnitCallback, repeating, added to the active group: keeps the group open until the unit's action ends; used after a missed hit (motion 0xB)	claude
+82119910	Fx_QueueExplodeCallback	probable	FxCallback function: (task, object) FxTasks_QueueExplode([[825E1FC4]+34]+E4, object), so the explosion runs in the next group	claude
+82119928	FxTasks_AddFloat	probable	(tasks, unit, damage, displacement vec, duration f1) takes an EffectFloat from the pool at +0, its vtable [6] Start (82118C10), FxTasks_Add to the active group	claude
+82119990	FxTasks_AddPull	probable	(tasks, unit, damage, displacement vec, duration f1) takes an EffectPull from the pool at +38, vtable [6] Start (82118C10), FxTasks_Add to the active group	claude
+82119A00	FxTasks_AddDelayedHit	probable	(tasks, attacker, target) takes a 0x3C task (vtable 820039C4) from the pool at +A8, 82118B10 (0.45 s timer, then 82118A08: 82117238 and a camera shake), FxTasks_Add active	claude
+82119A48	FxTasks_AddExplode	probable	(tasks, object) a pooled FxCallback with Fx_QueueExplodeCallback, interval 0, one shot, into the active group; used for map objects of kind +74 = 2 that are hit	claude
+82119AA0	BattleFx_Destruct	confirmed	(fx = [battle+34]) destructor body: FxTasks_Destruct on +E4, the base task vtable 8201BF88 back on the +54 FxCallback (82204230); called by 820E09E8	claude
+82119AD8	BattleFx_FlushCamera	probable	(fx) when +20 is set, hands the two vectors at +0 and +10 to the GlobalManager's +14 object (820C5ED8: its +100, +110; clears its +120) and clears +20	claude
+82119B38	BattleUnit_PlayMotionUnless15	probable	(unused, unit, motion) Motion_Reset(unit+70, motion) unless the unit's motion player kind (+70) is already 15	claude
 82119B54	EmptyFunction	confirmed	Single blr	claude
+82119B58	BattleFx_BeginHitBatch	confirmed	(fx, attacker) +A38 attacker, +A34 1 (queueing on), +A30 count 0; hits arriving in BattleFx_ApplyHit are queued until BattleFx_EndHitBatch; called by 82115CF0	claude
+82119B70	Matrix_MultiplyRowsByValue	probable	VMX 4x4 matrix product; one matrix passed in r5..r10 plus the stack (by value), the other by pointer r4, result to r3; callers Matrix_MultiplyRows (82119D90) and the renderer (82541B68)	claude
+82119D90	Matrix_MultiplyRows	probable	(out, a, b) copies a (48 bytes in registers + its 4th row) and calls Matrix_MultiplyRowsByValue, stores the four result rows to out; 6 callers incl. the renderer	claude
+82119E10	Matrix_Combine	probable	(out, m, mode) VMX: mode 0 copies m to out, modes 1 and 2 multiply out and m in one or the other order (transposed products); used by BattleFx_AttackCamera	claude
+82119F48	BattleFx_Construct	confirmed	(fx) +54 an FxCallback (8211C608), +E4 FxTasks_Construct, +A34 and +A38 0; called by 820E0EC0 (the battle objects' setup, [825E1FC4]+34)	claude
+82119F90	BattleFx_LoadCamera	confirmed	"(fx) loads BATTLE\Camera.xml (sprintf 8200209C with [825C06C8], loader [825E89E0] vtable +50); in the ""Camera"" node: first child 3 floats to +30, second to +40, third float to +50; releases the document (+54); returns 1, 0 if missing"	claude
+8211A118	BattleFx_AttackCamera	probable	(fx, attacker, target, attack, out_eye, out_at) 0 for attack 1 and 2; else from the two units' positions (+10), the attacker's model matrix and the Camera.xml vectors (+30, +40) builds an eye and target, mirrored at random (821739A8 twice) and for attack type 3 (BattleUnit_AttackType); its only caller discards the result	claude
+8211A318	HitQueue_Compare	confirmed	qsort comparator for queued hits (pointers to 0x50-byte entries): same reaction type +20 of 3 or 4 sorts by the target's tile (+40 -> +4C, +4D) times the push direction (+10, +18), largest first; otherwise equal	claude
+8211A400	BattleFx_Launch	probable	(fx, target, hit) for a landed hit (+0 bit 31) on a unit (+40 = 1) of reaction type +20 3 (float) or 4 (pull): displacement = direction (+10) * tiles (+22) * the terrain's tile size, duration tiles / 6 (82003A38), damage (int)+4: FxTasks_AddFloat / FxTasks_AddPull	claude
+8211A540	BattleFx_HitReaction	probable	(fx, target, hit) skipped while the unit is floated/pulled (FxTasks_IsMoving); missed hit: motion 0xB and FxTasks_WaitUnit; landed: type 0 motion 0x10 (2 if the acting unit's ally, 82114470), 1 -> 0xD, 2 -> 0xF, never over motion 15; a map object gets MapObject_SetRequest(1)	claude
+8211A660	BattleFx_FaceAttacker	probable	(fx, target, attacker) a unit target not being floated/pulled turns toward the attacker's position (+10) with 8211FAA0	claude
+8211A6D8	BattleFx_Update	probable	(fx, dt) runs the +54 FxCallback (820F4988) and FxTasks_Update on +E4; called by 820E2028	claude
+8211A720	BattleFx_Load	confirmed	Jump to BattleFx_LoadCamera; called by 820E26F8	claude
+8211A728	BattleFx_ExplosionHit	probable	(fx, source, target, hit) the source object's MapObject_SetRequest(1), then for the target: BattleFx_FaceAttacker, BattleFx_Launch, BattleFx_HitReaction, and a landed hit on a kind-2 map object (+40 2, +74 2) blows it up too (82117610); called by 82117610 itself (chains)	claude
+8211A7C0	BattleFx_ApplyHit	probable	(fx, attacker, target, attack, hit 0x40 bytes) while a batch is open (+A34) appends {hit, target} to the queue at +210 (0x50 each, count +A30); else BattleFx_FlushCamera, BattleFx_AttackCamera, face, launch, a delayed hit for hit flag bit 28, explosion for kind-2 objects, BattleFx_HitReaction; callers 82108C68, 82117978	claude
+8211A8F0	BattleFx_ApplyHits	probable	(fx, attacker, entries, n) pointers to the n 0x50-byte entries at +78 (count +E0), qsort with HitQueue_Compare, then BattleFx_ApplyHit for each (attack 0); callers BattleFx_EndHitBatch, 821181D0	claude
+8211A990	BattleFx_CollisionHit	probable	(fx, mover, struck, attack, hit) from 821172E8 (a floated unit running into something): the mover gets motion 0x10 (unless 15) or MapObject_SetRequest(1); the struck one faces it and reacts (BattleFx_HitReaction) or, a kind-2 object, FxTasks_AddExplode	claude
+8211AA48	BattleFx_DelayedHitReaction	probable	(fx, unused, target, hit) FxTasks_AddExplode for a landed hit on a kind-2 map object, else BattleFx_HitReaction; called by 82117238 (the delayed hit's action)	claude
+8211AA80	BattleFx_EndHitBatch	confirmed	(fx) +A34 = 0; with queued hits (+A30) BattleFx_ApplyHits(fx, +A38 attacker, +210, count); called by 82115D00	claude
 8211AAA0	EmptyFunction	confirmed	Single blr	claude
+8211AAA8	EffectArray_Clear	confirmed	AGSTL array of 0xA0-byte tasks (EffectFloat and EffectPull share it): virtual destructor (vtable [0], r4 0) on each of the +10 elements at +8, frees the block, +8 and +10 = 0	claude
+8211AB38	FxCallbackArray_Clear	confirmed	Same for an array of 0x24-byte FxCallback tasks	claude
+8211ABC8	FxDelayedHitArray_Clear	confirmed	Same for an array of 0x3C-byte tasks (vtable 820039C4)	claude
+8211AC58	FxGroupArray_Clear	confirmed	Same for an array of 0x34-byte FxGroup tasks	claude
+8211ACE8	EffectFloatArray_Resize	confirmed	(array, n) EffectArray_Clear, allocates n * 0xA0 (AGSTL.h line 15), EffectFloat_Construct on each, count +10 = n	claude
+8211AD68	EffectPullArray_Resize	confirmed	(array, n) EffectArray_Clear, allocates n * 0xA0, EffectPull_Construct (8211C440) on each, +10 = n	claude
+8211ADE8	FxCallbackArray_Resize	confirmed	(array, n) FxCallbackArray_Clear, allocates n * 0x24, FxCallback_Construct on each, +10 = n	claude
+8211AE68	FxDelayedHitArray_Resize	confirmed	(array, n) FxDelayedHitArray_Clear, allocates n * 0x3C, 821188F8 (vtable 820039C4 constructor) on each, +10 = n	claude
+8211AEE8	EffectArray_DeletingDestructor	confirmed	vtable 82003A4C [0]: sets that vtable, EffectArray_Clear, operator_delete when bit 0 of r4	claude
+8211AF40	FxCallbackArray_DeletingDestructor	confirmed	vtable 82003A50 [0]: FxCallbackArray_Clear, operator_delete when bit 0 of r4	claude
+8211AF98	FxDelayedHitArray_DeletingDestructor	confirmed	vtable 82003A54 [0]: FxDelayedHitArray_Clear, operator_delete when bit 0 of r4	claude
+8211AFF0	FxGroupArray_DeletingDestructor	confirmed	vtable 82003A58 [0]: FxGroupArray_Clear, operator_delete when bit 0 of r4	claude
+8211B048	EffectPool_Destruct	confirmed	Pool of 0xA0 tasks (vtable 82003A5C): its free list at +14 (vtable 82002B08, 82178860), then the array part (vtable 82003A4C, EffectArray_Clear); used for both the float and pull pools	claude
+8211B0A8	FxCallbackPool_Destruct	confirmed	Pool vtable 82003A60: free list +14 (82178860), then array vtable 82003A50 and FxCallbackArray_Clear	claude
+8211B108	FxDelayedHitPool_Destruct	confirmed	Pool vtable 82003A64: free list +14, then array vtable 82003A54 and FxDelayedHitArray_Clear	claude
+8211B168	FxGroupPool_Destruct	confirmed	Pool vtable 82003A68: free list +14, then array vtable 82003A58 and FxGroupArray_Clear	claude
+8211B1C8	EffectPool_DeletingDestructor	confirmed	vtable 82003A5C [0]: EffectPool_Destruct, operator_delete when bit 0 of r4	claude
+8211B218	FxCallbackPool_DeletingDestructor	confirmed	vtable 82003A60 [0]: FxCallbackPool_Destruct, operator_delete when bit 0 of r4	claude
+8211B268	FxDelayedHitPool_DeletingDestructor	confirmed	vtable 82003A64 [0]: FxDelayedHitPool_Destruct, operator_delete when bit 0 of r4	claude
+8211B2B8	FxGroupPool_DeletingDestructor	confirmed	vtable 82003A68 [0]: FxGroupPool_Destruct, operator_delete when bit 0 of r4	claude
+8211B308	FxTasks_Destruct	confirmed	(tasks) destroys its five pools: +E0 groups, +A8 delayed hits, +70 callbacks, +38 pulls, +0 floats; called by BattleFx_Destruct	claude
+8211B358	FxTasks_Release	confirmed	(tasks, task) puts a task back on its pool's free list (820D88F0) by its kind +4: 0 float (+14), 1 pull (+4C), 2 callback (+84), 3 delayed hit (+BC)	claude
+8211B3B8	EffectFloatPool_Init	confirmed	(pool, n) EffectFloatArray_Resize n, +C = n, free list (+14) reserve n (82175A10) and reset (820D89C0), every element pushed on it (822005B8)	claude
+8211B428	EffectPullPool_Init	confirmed	(pool, n) EffectPullArray_Resize n, then the free list holding all n elements	claude
+8211B498	FxCallbackPool_Init	confirmed	(pool, n) FxCallbackArray_Resize n, then the free list holding all n elements	claude
+8211B508	FxDelayedHitPool_Init	confirmed	(pool, n) FxDelayedHitArray_Resize n, then the free list holding all n elements	claude
+8211B578	NodeList_DeletingDestructor	confirmed	vtable 82002B08 [0] (the AGSTL list with a node pool used by the pools and groups): frees its nodes (82178860), operator_delete when bit 0 of r4	claude
+8211B5D0	FxGroup_Update	confirmed	FxGroup vtable 82003A6C [2]: an empty group (+2C child count 0) finishes (request 2), else vtable [6] FxGroup_UpdateChildren	claude
+8211B600	FxGroup_Draw	probable	FxGroup vtable 82003A6C [3] (slot 3, empty in every leaf task): with children, vtable [7] FxGroup_DrawChildren	claude
 8211B61C	EmptyFunction	confirmed	Single blr	claude
+8211B620	FxGroup_Request	confirmed	FxGroup vtable 82003A6C [4]: empty: stores the requested state at +C and returns 1; else vtable [8] FxGroup_RequestChildren	claude
+8211B648	FxGroup_ApplyRequest	confirmed	FxGroup vtable 82003A6C [5]: empty: the task default (state +8 = request +C, +C = 0x7FFFFFFF, 1 if changed); else vtable [9] FxGroup_ApplyChildren	claude
+8211B690	EffectFloatPool_Construct	confirmed	(pool, n) vtable 82003A5C, array and free list (vtable 82002B08 at +14) zeroed, EffectFloatPool_Init when n	claude
+8211B710	EffectPullPool_Construct	confirmed	(pool, n) vtable 82003A5C (shared), zeroed, EffectPullPool_Init when n	claude
+8211B790	FxCallbackPool_Construct	confirmed	(pool, n) vtable 82003A60, zeroed, FxCallbackPool_Init when n	claude
+8211B810	FxDelayedHitPool_Construct	confirmed	(pool, n) vtable 82003A64, zeroed, FxDelayedHitPool_Init when n	claude
+8211B890	FxGroup_DeletingDestructor	confirmed	FxGroup vtable 82003A6C [0]: its child list at +10 (vtable 82002B08, 82178860), base task vtable 8201BF88, operator_delete when bit 0 of r4	claude
+8211B8F8	FxGroup_ChildrenState	confirmed	FxGroup vtable 82003A6C [10]: 1 when any child (list +1C) is running (+8 = 1), else 2 when all are done (or none), else 0	claude
+8211B960	FxGroup_UpdateChildren	confirmed	FxGroup vtable 82003A6C [6]: (group, dt) vtable [2] Update(dt) of each child whose state +8 is 1	claude
+8211B9C8	FxGroup_DrawChildren	probable	FxGroup vtable 82003A6C [7]: vtable [3] of each running child	claude
+8211BA20	FxGroup_RequestChildren	confirmed	FxGroup vtable 82003A6C [8]: (group, state) stores it at +C and calls vtable [4] request on every child; returns 1	claude
+8211BA88	FxGroup_ApplyChildren	confirmed	FxGroup vtable 82003A6C [9]: vtable [5] on every child; if any changed, the group's state +8 becomes FxGroup_ChildrenState (vtable [10], or +8 itself when empty); returns 1 when it changed	claude
+8211BB28	FxGroupArray_Resize	confirmed	(array, n) FxGroupArray_Clear, allocates n * 0x34, builds each FxGroup inline (vtable 82003A6C, +4 and +C 0x7FFFFFFF, state 2, child list vtable 82002B08 at +10), +10 = n	claude
+8211BC10	FxGroupPool_Init	confirmed	(pool, n) FxGroupArray_Resize n, then the free list holding all n groups	claude
+8211BC80	FxGroupPool_Construct	confirmed	(pool, n) vtable 82003A68, zeroed, FxGroupPool_Init when n	claude
+8211BD00	FxTasks_ConstructPools	confirmed	(tasks) the five pools (+0 floats, +38 pulls, +70 callbacks, +A8 delayed hits, +E0 groups) with 10 entries each, and each of the 10 groups' child lists reserved to 10 and reset	claude
+8211BDD0	EffectPull_Destruct	confirmed	Destructor body: vtable 82003A98, frees the shared hit list [825E2100] (Sf3_ReleaseAndFree) and clears it, frees +98 (Sf3_ReleaseAndFree) and +9C (allocator), base vtable 8201BF88	claude
+8211BE58	EffectPull_Begin	probable	Phase 1 of EffectPull_Update: +70 from the direction +20, faces it (8211CFA8), Motion_SetKind(unit+70, 0xC), sets bit 27 of the unit's +30	claude
+8211BED0	EffectPull_Finish	probable	Stops the +98 timer (request 2), clears bit 27 of the unit's +30, finishes the task (request 2)	claude
+8211BF38	EffectPull_DeletingDestructor	confirmed	EffectPull vtable 82003A98 [0]: EffectPull_Destruct, operator_delete when bit 0 of r4	claude
+8211BF88	EffectPull_Move	probable	(effect, dt) phase 2 of EffectPull_Update, the same sweep as EffectFloat_Fly (collision 821282C8 into [825E2100], 821172E8 per object struck, tile snap, phase 4 or 3, motion kind 1 at the end)	claude
+8211C228	EffectPull_Settle	probable	(effect, dt) like EffectFloat_Land with motion states 0x28/0x2A: position +40 + +20*f, EffectPull_Finish at f >= 1	claude
+8211C308	EffectPull_Update	confirmed	EffectPull vtable 82003A98 [2]: phases (+90/+94) 1 EffectPull_Begin (starts +98), 2 EffectPull_Move, 3 settle after a collision or finish once motion 0x28/0x2A is over, 4 wait for 0x28/0x2A, 5 EffectPull_Settle; then faces +70 and runs +98	claude
+8211C440	EffectPull_Construct	confirmed	Constructor (EffectPull.cpp): vtable 82003A98, kind +4 = 1, state 2, the shared hit list [825E2100] created if missing (HitList_Reserve 5), +98 a new FxCallback (stopped), +9C a 0x10-byte block	claude
+8211C5B0	FxCallback_Tick	confirmed	(task, dt) 1 when the interval +10 is 0; else +14 += min(dt, interval), 1 (and +14 -= interval) once it reaches the interval, else 0	claude
+8211C608	FxCallback_Construct	confirmed	(task) vtable 82003AD4, kind +4 = 2, state +8 = 2, no request (+C 0x7FFFFFFF), interval +10 and elapsed +14 0, repeat +18, function +1C, argument +20 = 0	claude
+8211C650	FxCallback_Start	confirmed	(task, interval f1, function, argument, repeat) +10, +1C, +20, +18, elapsed +14 = 0, then vtable [4] request 0 (ready)	claude
+8211C680	FxCallback_Update	confirmed	FxCallback vtable 82003AD4 [2]: when FxCallback_Tick says so calls function(+1C)(task, argument +20); a one-shot task (+18 = 0) then finishes (request 2)	claude
+8211C6F8	FxCallback_DeletingDestructor	confirmed	FxCallback vtable 82003AD4 [0]: base task vtable 8201BF88, operator_delete when bit 0 of r4	claude
 8211C740	BattleUnit_UpdateTile	probable	The unit's tile (+4C) from its position (+10) on the terrain (820F2EA0)	claude
-8211CA90	Model_SetMotion	probable	(model, motion, blend in f1) starts a motion by index	claude
+8211C758	BattleObject_AttachEffectToBone	probable	(object, effect, bone, arg) finds the bone through the model (+48, vtable +30) and attaches the effect to it (821762F8: effect +148 = arg, +164 = 1, effect vtable +28)	claude
+8211C7B8	BattleObject_HasColorFx	probable	(object, kind) 1 when its colour-effect list (+54) has an entry of that kind (820D7158), else 0	claude
+8211C7D0	BattleObject_StartColorFx	probable	(object, kind 1-6, duration f1, loop) returns the entry already at the head of its colour-effect list (+54) if of that kind; else takes a list (820D7420) and an entry (820D7460) from the GlobalManager's +C pools, sets it up (820D7268: kind, the model's colour), duration +C when > 0, loop bit 28, inserts it (820D7188); 0 when out	claude
+8211C8C8	BattleObject_StopColorFx	probable	(object, kind) removes that kind's entries from the colour-effect list (+54, 820D7210); an emptied list is given back (+4 bit 31 cleared) and +54 = 0	claude
+8211C928	BattleObject_SetEffect	probable	(object, effect) stops the attached effect (+50) if it is another one (820CCA80 off), +50 = effect	claude
+8211C980	BattleObject_EndEffect	probable	(object) with an attached effect (+50): spawns its closing effect at the object's position (+10): id 0xA37A0 after 0xA373C, else 0xA2670 (821762E8, 82176720), then BattleObject_SetEffect 0	claude
+8211CA00	BattleObject_ApplyFadeFlags	confirmed	(object) for each bit of the mask +5C (bits 0, 1, 2) copies the value bit 31 of +60 into bit 31, 30, 29 of the object's flags +30	claude
+8211CA50	BattleObject_FadeIn	probable	(object, mask, duration f1) +5C mask, value 0 (+60 bit 31 cleared), applies the flags at once (BattleObject_ApplyFadeFlags) and starts colour effect kind 1	claude
+8211CA90	BattleObject_FadeOut	probable	(object, mask, duration f1): mask to +5C, colour effect kind 2 (8211C7D0) kept at +58; when the fade ends 8211CB00 sets bits 31/30/29 of +30 by the mask. Called Model_SetMotion before 2026-12-22	claude
+8211CB00	BattleObject_UpdateFade	probable	(object) once the fade entry (+58) is gone from the colour-effect list (+54, 820D7128 < 0) clears +58 and applies the fade flags	claude
+8211CB60	BattleObject_BonePosition	probable	(object, bone, out) the bone's world position (its matrix (bone vtable +8) row +30) into out; 1, or 0 without the model (+48) or bone	claude
+8211CBE8	BattleObject_PlaceEffectAtBone	probable	(object, effect, bone, direction or 0, arg) puts the effect at the bone's position (BattleObject_BonePosition) facing direction or the object's +20 (82176A40)	claude
 8211CC58	BattleObject_Init	probable	Native version gives the same results; the name is read from how the game uses it	claude
 8211CC70	BattleUnit_OnTileList	confirmed	Native version gives the same results as the original	claude
 8211CCC8	BattleUnit_IsAlly	confirmed	Native version gives the same results as the original	claude
