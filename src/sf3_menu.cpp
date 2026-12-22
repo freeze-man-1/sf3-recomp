@@ -167,7 +167,7 @@ Sf3SettingsView* g_view = nullptr;
 bool g_view_tick_posted = false;  // UI thread
 int g_first_tab = 0;              // SF3_MENU_TEST=open:<tab>
 
-constexpr const char* kTabs[] = {"GAME", "DISPLAY", "AUDIO", "CONTROLS", "ACHIEVEMENTS", "ABOUT"};
+constexpr const char* kTabs[] = {"GAME", "DISPLAY", "AUDIO", "CONTROLS", "QOL", "ACHIEVEMENTS", "ABOUT"};
 constexpr int kTabCount = static_cast<int>(std::size(kTabs));
 
 class Sf3Menu final : public rex::ui::DialogBase {
@@ -209,8 +209,9 @@ class Sf3Menu final : public rex::ui::DialogBase {
       case 1: view.DrawDisplay(); break;
       case 2: view.DrawAudio(); break;
       case 3: view.DrawControls(); break;
-      case 4: view.DrawAchievements(); break;
-      case 5: view.DrawAbout(); break;
+      case 4: view.DrawQol(); break;
+      case 5: view.DrawAchievements(); break;
+      case 6: view.DrawAbout(); break;
     }
     if (tab_ != 0 && pad_back) open = false;
     focus_first_ = false;

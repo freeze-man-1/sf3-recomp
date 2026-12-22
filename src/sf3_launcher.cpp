@@ -26,7 +26,7 @@ using namespace sf3::ui;
 
 namespace {
 
-constexpr const char* kTabs[] = {"GAME", "DISPLAY", "AUDIO", "CONTROLS", "ACHIEVEMENTS", "ABOUT"};
+constexpr const char* kTabs[] = {"GAME", "DISPLAY", "AUDIO", "CONTROLS", "QOL", "ACHIEVEMENTS", "ABOUT"};
 constexpr int kTabCount = static_cast<int>(std::size(kTabs));
 
 bool IEquals(const std::string& a, const std::string& b) {
@@ -195,8 +195,9 @@ bool Sf3Launcher::Draw(ImGuiIO& io) {
     case 1: view_.DrawDisplay(); break;
     case 2: view_.DrawAudio(); break;
     case 3: view_.DrawControls(); break;
-    case 4: view_.DrawAchievements(); break;
-    case 5: view_.DrawAbout(); break;
+    case 4: view_.DrawQol(); break;
+    case 5: view_.DrawAchievements(); break;
+    case 6: view_.DrawAbout(); break;
   }
   EndPanel({{sf3::pad::kA, nullptr, "choose"},
             {sf3::pad::kLB, nullptr, nullptr},

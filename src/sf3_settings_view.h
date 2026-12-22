@@ -1,5 +1,5 @@
 // sf3 - the settings both the launcher and the in-game menu show: the Display, Audio, Controls,
-// Achievements and About tabs, and the rows the launcher's Game tab is made of.
+// QoL, Achievements and About tabs, and the rows the launcher's Game tab is made of.
 //
 // A change is written at once: a setting that can still change is set at the runtime layer and
 // saved with SettingsRegistry::Save to sf3.toml; one frozen since startup (init only) is patched
@@ -43,6 +43,7 @@ class Sf3SettingsView {
   void DrawDisplay();
   void DrawAudio();
   void DrawControls();
+  void DrawQol();
   void DrawAchievements();
   void DrawAbout();
 

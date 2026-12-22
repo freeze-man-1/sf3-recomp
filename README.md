@@ -43,10 +43,13 @@ Controls tab, and it all works with a controller alone.
   of the Xbox 360 GPU is there too, under Renderer).
 - **Better picture:** internal resolution up to 3x (4K), 4x MSAA for 3D battles, anisotropic texture filtering,
   VSync and a frame-rate target.
-- **Launcher and menu:** a themed, tabbed settings launcher before the game (game, display, audio, controls,
+- **Launcher and menu:** a themed, tabbed settings launcher before the game (game, display, audio, controls, QoL,
   achievements) and the same tabs in an in-game menu (Escape, or the controller's Guide button), usable with a
   controller alone.
 - **Your own controls:** change any controller button or key; the game and its menus follow.
+- **Battle quality of life** (QoL tab): walk through allies, click or pick a tile to walk there with the path shown,
+  always walk fast, fast-forward enemy turns, a damage forecast before you attack, the enemies' threat range on a
+  key, and items from broken boxes collected at once.
 - **Saves kept safe:** saves live in your user folder with their last 5 backups.
 - **Achievements:** the game's 40 achievements (1000 gamerscore) unlock as you play, with a notification, and are
   kept on your PC. See [the list](docs/ACHIEVEMENTS.md).

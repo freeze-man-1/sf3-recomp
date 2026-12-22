@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **A QoL tab** in the launcher and the in-game menu, for the battle options below. Each is on by default and can
+  be turned off there.
+- **Walk through allies:** your units can pass over a tile an ally stands on, though not end their move there.
+- **Walk to a tile:** in the free cursor (B), A on a tile in range walks the unit there by the shortest path.
+- **Click to move:** a left click on a tile in range walks the unit there. The tile under the pointer is lit, white
+  where a click walks and red where it can't, and the path to it is shown in amber.
+- **Faster battles:** your units always walk at the fast speed, and enemy turns play fast-forwarded, as if RT were
+  held.
+- **Damage forecast:** when you pick an attack's target, a panel shows the damage of a light, medium and hard
+  attack, a hard attack's critical hit and its chance, the target's chance to dodge, and KO when it would finish
+  the target.
+- **Enemy threat range:** on your turn, hold T (or Back on a controller) to light every tile an enemy could attack
+  next turn. The key can be changed on the QoL tab.
+- **Items from broken boxes** are collected at once, as from a chest, with no orb to walk onto.
+- More of the game is native code: battle movement, the move range, the attack ranges and the save block.
+
 ## 0.1.3
 
 - **A new launcher and in-game menu**, in the colours of the game's own menus: a night-blue panel framed in gold,

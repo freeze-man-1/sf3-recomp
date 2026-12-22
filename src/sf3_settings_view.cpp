@@ -229,7 +229,9 @@ constexpr const char* kResettable[] = {
     "sf3.music_volume", "apu.mute", "apu.mute_unfocused", "apu.force_stereo", "hid.mnk_mode",
     "hid.mnk_mouse", "hid.mnk_sensitivity", "hid.vibration", "hid.left_stick_deadzone",
     "hid.right_stick_deadzone", "hid.background_input", "kernel.user_language",
-    "ui.sdl.video_driver", "gpu.vulkan.device"};
+    "ui.sdl.video_driver", "gpu.vulkan.device", "sf3.walk_through_allies", "sf3.cursor_walk",
+    "sf3.click_to_move", "sf3.fast_walk", "sf3.fast_ai_turns", "sf3.damage_forecast",
+    "sf3.threat_range", "sf3.threat_key", "sf3.auto_collect_items"};
 
 std::vector<std::string> SplitList(const std::string& text) {
   std::vector<std::string> out;
@@ -842,6 +844,40 @@ void Sf3SettingsView::DrawAudio() {
   Section("OUTPUT");
   ToggleRow("Stereo only", "apu.force_stereo",
             "Mixes surround down to two channels even on a surround device.");
+}
+
+void Sf3SettingsView::DrawQol() {
+  Section("MOVING IN BATTLE");
+  ToggleRow("Walk through allies", "sf3.walk_through_allies",
+            "Your units can pass over a tile an ally stands on, though not stop there.");
+  ToggleRow("Walk to the cursor", "sf3.cursor_walk",
+            "In the free cursor (B), A on a tile in range walks the unit there by the shortest "
+            "path.");
+  ToggleRow("Click a tile to move", "sf3.click_to_move",
+            "A left click on a tile in range walks the unit there. The tile under the pointer is "
+            "lit, white where a click walks and red where it cannot, with the path in amber.");
+
+  Section("SPEED");
+  ToggleRow("Always walk fast", "sf3.fast_walk",
+            "Your units walk at the game's fast speed, as if RT were held.");
+  ToggleRow("Fast-forward enemy turns", "sf3.fast_ai_turns",
+            "The enemy's turns play at the game's fast-forward speed. Holding RT still works as "
+            "before.");
+
+  Section("INFORMATION");
+  ToggleRow("Damage forecast", "sf3.damage_forecast",
+            "When you choose an attack's target, a panel shows the damage of a light, medium and "
+            "hard attack, a hard attack's critical hit, and KO when it would finish the target.");
+  ToggleRow("Enemy threat range", "sf3.threat_range",
+            "On your turn, hold the key below (or Back on a controller) to light every tile an "
+            "enemy could attack on its next turn.");
+  ComboRow("Threat range key", "sf3.threat_key",
+           {{"T", "T"}, {"R", "R"}, {"Y", "Y"}, {"H", "H"}, {"N", "N"}, {"M", "M"}}, nullptr);
+
+  Section("ITEMS");
+  ToggleRow("Collect items from broken boxes", "sf3.auto_collect_items",
+            "A box you break gives its item at once, as a chest does, instead of leaving an orb "
+            "to walk onto.");
 }
 
 // ---------------------------------------------------------------------------------------------
