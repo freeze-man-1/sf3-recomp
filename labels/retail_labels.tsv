@@ -753,21 +753,250 @@ address	name	status	evidence	source
 8212E8D0	StateTraitTable_Load	confirmed	Loads ACTOR\STATE\*.AST; the natively loaded table is identical	claude
 8212E8E0	StateTraitTableSet_Add	confirmed	The natively loaded tables are identical	claude
 8212ECC8	StateTraitTableSet_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
+8212EE40	AreaIndicator_ReadAreas	probable	Counts the <Area> children of the node, allocates count*4 (82175450) and reads each Area int into it; count at +4, array at +8	claude
+8212EF00	AreaIndicator_Load	probable	Frees the old arrays (8212EDE0), finds the <Indicator> child node and reads its Areas (8212EE40); called from the battle map loader 820E1BC8	claude
+8212EF88	AreaIndicator_PreloadMarkers	probable	Collects the tiles of every area id (82128C50 into a 0x200 buffer), allocates one pointer per tile at +0x10 (count +0xC) and queues effect 0xA328C once per tile in the effect manager [825E1804] (820CD160)	claude
+8212F048	AreaIndicator_RefreshMarkers	probable	(this, withFlash): if any hide bit in +0 is set stops every marker effect (+0x10 list; vtable +0x30, +0x164=0), optionally spawning effect 0xA2670 at it; else restarts stopped ones (vtable +0x28, optional 0xA25A8 effect)	claude
+8212F1C0	AreaIndicator_SpawnMarkers	probable	From BSConditions_Enter: for each area tile converts the tile to world (Terrain_TileToWorld on [[825E1FC4]+0x10]), spawns effect 0xA328C (821762E8) there looping (82176720) and stores it at +0x10[i]	claude
+8212F2C0	AreaIndicator_SetShownByEvent	probable	Sets bit 31 of +0 to (arg==0) and, if it changed, refreshes the markers with flash (8212F048(this,1)); called from MapEvents_Run	claude
 8212F2E8	EmptyFunction	confirmed	Single blr	claude
+8212F2F0	AreaIndicator_SetShownByBattle	probable	Same as 8212F2C0 for bit 30 of +0, refresh without flash; called from 820F6580/820F6610	claude
 8212F318	EmptyFunction	confirmed	Single blr	claude
+8212F320	ListCursor_Init	probable	(cursor, count, index): +0 previous = +4 index = index, +8 count, +C repeat timer = 0.0; used by 16 menus (TSMainMenu_Reset, WSMainMap, WS2DMap...)	claude
+8212F340	ListCursor_UpdateVertical	probable	(cursor, dt): d-pad up/down (Input_IsPressed / Input_IsHeld buttons 12,13) with key repeat on the timer at +C, wraps index in 0..count-1, plays cue 5020000 on a move; returns -1/0/+1; used by WSMenu_Update, MSTopMenu_Update, OptionMenu_Update, BSPause_Update...	claude
+8212F4A0	ScrollList_Init	probable	(list, index, count, pageSize, top): +4 index, +8 count, +0x20 page size, +0x14 top row, +0x18/+0x1C index-top, +0x10 visible rows = min(count-top, page), +C timer 0	claude
+8212F4E0	ScrollList_Next	probable	(list, noWrap): index+1 scrolling the top row (+0x14) to keep it visible, or wraps to 0 when noWrap==0; updates +0x18; returns the index	claude
+8212F558	ScrollList_Prev	probable	(list, noWrap): index-1 scrolling the top row, or wraps to the last row (top = count-page) when noWrap==0; returns the index	claude
+8212F5D0	ScrollList_ScrollFraction	probable	Returns top/(count-pageSize) as a float (0 when the list fits): the scroll bar position	claude
+8212F618	ScrollList_HandleInput	probable	LT/RT (buttons 8,9) page by pageSize, d-pad up/down (12,13) move by one (ScrollList_Next/Prev); cues 5020000 move, 5020002 page, 5020004 at the end; returns the button or 0x7FFFFFFF; used by WSMission_Update, MSOrganize_Update...	claude
+8212F830	CameraCtrl_UpdateMove	probable	(cam, dt): t += dt (+0x74) over duration +0x78; ease-out lerp from start (+0x7C..) to target (+0x88..) into the camera position +8/+C/+0x10; clears the move flag +0x70 at the end	claude
+8212F8A8	CameraCtrl_SnapRotationTo45	probable	When the rotation speed +0x44 passes a threshold, rounds the angle +0x40 to the next multiple of 45 degrees in the turn direction (+0x48 = +1/-1, remaining delta +0x4C, target +0x50)	claude
+8212F9C0	CameraCtrl_SetTargetAngle	probable	(cam, angle): normalises angle into 0..360, stores it as the target +0x50, the shortest signed delta at +0x4C and the turn direction at +0x48	claude
+8212FA50	CameraCtrl_FaceDirection	probable	(cam, x, y, ..., immediate): picks one of four headings from the signs of x+-y; immediate sets the angle +0x40 at once, else turns to it (CameraCtrl_SetTargetAngle)	claude
+8212FAB8	CameraCtrl_StartMove	probable	(cam, duration, x, y, z): copies the current position to the start (+0x7C..+0x84), sets the target (+0x88..+0x90), duration +0x78, t=0 +0x74, move flag +0x70=1	claude
+8212FAF8	CameraCtrl_Create	probable	Allocates the 0xA0-byte camera controller (CameraCtrl.cpp line 0x42) into [825E2118] if empty; defaults for position/angle; +0 = the scene camera [[825E2484]+0x134]; called from GlobalManager_CreateAll	claude
+8212FBC8	CameraCtrl_UpdateRotation	probable	(cam, dt): turns the angle +0x40 by dt*speed in the direction +0x48 until the remaining delta +0x4C is used up, snapping (8212F8A8); wraps into 0..360; clears speed +0x44	claude
+8212FCB0	CameraCtrl_ApplyToCamera	probable	Builds the eye/look-at vectors from position, height (+0x34), angle (+0x40), offset (+0x10) and writes them through the camera object [+0]+8 (vtable +0x20 / +0x28)	claude
+8212FE48	CameraCtrl_Destroy	probable	Frees [825E2118] through the allocator 825C8DB0 (slot 1) and clears the pointer; from GlobalManager_DestroyAll	claude
+8212FE98	CameraCtrl_Update	probable	(cam, dt): if active (+4): rotation update, move update when +0x70, zoom clamp by vector math, then CameraCtrl_ApplyToCamera; called from WorldMapStage_Update	claude
+8212FFA8	CameraCtrl_ApplyIfActive	probable	(cam, look vector): if +4 is set, CameraCtrl_ApplyToCamera with the given look target	claude
 8212FFC8	EmptyFunction	confirmed	Single blr	claude
+8212FFD0	CameraCtrl_Activate	probable	Sets +4 = 1 and applies the camera (tail call 8212FCB0)	claude
 8212FFF0	Events_StoreToProgress	probable	Writes the event list ([GlobalManager+B8], 24-byte records) as u16s to block +1224 (low byte id%1000, high nibble id/1000) and the count to +1220	claude
 82130088	Events_LoadFromProgress	probable	The reverse of Events_StoreToProgress, after a load	claude
+82130140	EventManager_ReadEvent	probable	<Event> node: new 24-byte record at +5DD4+n*24: +0 id (attribute 82000F18), +8/+10 its first condition/action, +4/+C how many conditions/actions its children added (children through 82130708), +14 its progress u16; count +5DD0	claude
+82130208	EventManager_ReadCondition	probable	<Condition> node: Type (enum) and Para1 (s32) or Para1/Para2 (s16 pair) into the next 8-byte entry at [+2EE4]; types 1-3 are groups: their children follow and types 2/3 end with a type-9 entry	claude
+821303B0	EventManager_EvalAnyUntilEnd	probable	Evaluates conditions from the cursor [+2EE4] until a type-9 end entry; returns 1 if any was true (OR group); skips the end entry	claude
+82130420	EventManager_RunAction	probable	Switch on the action type: 0xA new round (clears job flags 821310C8, round +79FC = para), 0xB-0xD enable job groups, 0xF 820D4538, 0x11/0x12 mission unlock/done, 0x15-0x17 Progress_SetEFC (war mode 1/2/3), 0x19 a character joins nation 12 (CharStatus_SetNation), 0x1B/0x1C army values, 0x1F an entry of the list at [GM+C0]+3834 (820CA560), 0x33 a flag entry (820D8F58), 0x3D a value into [GM+100], 0x3E 820C8F00, 0x5B [GM+C0]+37A4=1	claude
+82130688	EventManager_Create	probable	Allocates the 0x7A00-byte event manager (EventManager.cpp line 0x3C) into [825E211C] with counts +0, +2EE8, +5DD0 = 0; from GlobalManager_CreateAll	claude
+82130708	EventManager_ReadNode	probable	Child callback for 821239F0: dispatches <Event> (82130140), <Condition> (82130208), <Action> (821307C8) by node name	claude
+821307C8	EventManager_ReadAction	probable	<Action> node: Type and Para1 (s32) or Para1/Para2 (s16 pair) into the next 8-byte action at [+5DCC]; count +2EE8; its children are read too	claude
+821308F8	EventManager_EvalCondition	probable	Evaluates the condition at the cursor [+2EE4] (advances it): NOT (1), OR/AND groups (821303B0/82130C10), story stage [block+6] ==, job counters >=, alive-army count +79F8, army flags, character present / in nation 12/13, entry flag in [GM+C0]+3834, army values A/B >, cell seen, mission cleared/current, campaign flags, flag entry, [GM+108]	claude
+82130C10	EventManager_EvalAllUntilEnd	probable	Evaluates conditions until a type-9 end entry; returns 1 only if all were true (AND group)	claude
+82130C80	EventManager_LoadXml	probable	Reads EVENT\GAMEFLOW.XML, STORY.XML, SHOP.XML, UITALK.XML and UNIQUE.XML through the file system [825E89E0] (vtable +0x50 open, +0x54 close), every child through EventManager_ReadNode	claude
+82130E38	EventManager_TryEvent	probable	(mgr, event): evaluates its conditions; if true runs every action (EventManager_RunAction) and sets the event state nibble of its progress u16 to 1 (happened); returns the result	claude
+82130EB0	EventManager_RunAll	probable	Copies the story stage [block+6] to +79FC, counts armies with Progress_ArmyFlag==0 into +79F8, tries every event whose state is 0 (82130E38), writes +79FC back to block+6; called from WorldMap_AdvanceMonth and the WSPerformance nodes	claude
+82130F68	MissionManager_Init	probable	memset 0x7874 then sets up the built-in mission record +7754 (id 7000000, one campaign, client army 12 at +77E0, text +77E8) and its job entry +7748	claude
+82130FF0	MissionManager_ReadCampaign	probable	Child callback: <Campaign> id (attribute 82000F18) appended to the mission record +1C[n], count +28	claude
 82131060	Missions_StoreToProgress	probable	Writes the mission list ([GlobalManager+BC], 140-byte records) to block +27C as {u32 id, u8, 0, 0, u8} and the count to +277	claude
+821310C8	MissionManager_ClearJobGroups	probable	Clears the three 9-byte job-group enable arrays at save part +78, +81, +8A (action 0xA)	claude
+82131108	MissionManager_CompleteMission	probable	The current job [+7738]: unless id 7999999/7777777 adds 1 to the client counter for its Filter (1/2/3), sets its save entry +6 = 1 (cleared), applies army value changes by GenerateType (1, 0xB, 0xC), adds the money reward ([GM+E0] 820D3908, Progress_AddMoney), remembers it at +773C/+7740/+7744 and clears the current job	claude
+821312D0	MissionManager_ClearCurrentJob	probable	+7738 = 0 and save part +4 = 0; called from 8215D380 (MSRetreat, Back Out)	claude
+821312E8	MissionManager_SetJobGroupA	probable	save part +77[index] = value (index from 1); action 0xB	claude
+821312F8	MissionManager_SetJobGroupB	probable	save part +80[index] = value; action 0xC	claude
+82131308	MissionManager_SetJobGroupC	probable	save part +89[index] = value; action 0xD	claude
+82131318	MissionManager_UnlockMission	probable	(id): every mission record with that id whose save state (+5) is 0 gets state 1; action 0x11	claude
+82131368	MissionManager_SetMissionDone	probable	(id): save state (+5) = 2 for the record with that id; action 0x12	claude
+821313B0	MissionManager_IsMissionCleared	probable	(id): 1 if a record with that id has its cleared byte (save entry +6) set; condition	claude
+82131400	MissionManager_IsCurrentMission	probable	(id): 1 if the current job [+7738] is the mission with that id	claude
+82131428	MissionManager_CampaignFlagAIfCurrent	probable	(campaign id): the s8 save part +9 when the current job is on that campaign (record +1C[stage]), else 0; condition 0x47	claude
+82131470	MissionManager_CampaignFlagBIfCurrent	probable	(campaign id): +7840 when the current job is on that campaign, else 0; condition 0x48	claude
+821314B0	MissionManager_CanArmyOfferJobs	probable	(army): 0 if Progress_ArmyFlag(army-1) is set (army gone), else 1 when story stage/100 > 1 or army == 3	claude
+82131528	MissionManager_JobAt	probable	Returns this + 0x6D6C + index*12 (the job entries)	claude
+82131538	MissionManager_AcceptJob	probable	(job): current = job (+7738), save part +4 = job index+1, stage +8 = 0, accepted count +0 += 1; called from MissionDetail_Update	claude
+82131578	MissionManager_SetSpecialCampaigns	probable	(count, ids): copies the campaign ids of the built-in record into +7770, count +777C	claude
+821315B0	MissionManager_StartSpecialMission	probable	(id, name, money): sets up the built-in record +7748/+7754 (id, client name wcscpy into +77EC, money +7768) as the current job; save part +4 = -id, stage 0; called by 820CA7B8 (mission 7777777)	claude
+82131618	MissionManager_SetCampaignFlagA	probable	If there is a current job: save part +9 = 1	claude
+82131638	MissionManager_ClearCampaignFlags	probable	save part +9 = 0 and +7840 = 0	claude
+82131650	MissionManager_SetCampaignFlagB	probable	If there is a current job: +7840 = 1	claude
+82131668	MissionManager_AdvanceStage	probable	After a battle: stage (save part +8) += 1; when it reaches the record campaign count (+28) completes the mission (82131108); clears both campaign flags; called from 820E05C0	claude
+821316E0	MissionManager_IsLastStage	probable	1 if the current job stage == campaign count-1	claude
+82131718	MissionManager_CurrentCampaignId	probable	The current job campaign id (record +1C[stage]) or 0	claude
+82131750	MissionManager_Create	probable	Allocates the 0x7874-byte mission manager (MissionManager.cpp line 0x37) into [825E2120] and runs MissionManager_Init; from GlobalManager_CreateAll	claude
+821317D0	MissionManager_ReadMission	probable	<Mission> node: ID, Filter, 82004CEC, GenerateType, Target, Money, 82004CAC, MaxRound, ClientName into the next 140-byte record; inserts it sorted by GenerateType into the list of its Filter/group (+76C8/+76EC/+7710); reads its <Campaign>s; text from [GM+94]	claude
 82131A30	Missions_LoadFromProgress	probable	After a load: reads the mission entries at block +27C (count +277) and the jobs list at +8BC (count +278) back	claude
+82131C08	MissionManager_GenerateRandomJobs	probable	(list, count): for each army 1..10 that can offer jobs picks two random missions of the group (82173948 random) and appends them as jobs (+6D6C, saved at part +6D8 {id, army}); marks the army offer state +7844	claude
+82131D68	MissionManager_GenerateArmyJobs	probable	(list, count): for each mission whose Target army is alive, offers it from every army in that army list ([GM+E0] +0x28 per army) that can offer jobs	claude
+82131E98	MissionManager_GenerateStoryJobs	probable	(list, count): every mission whose save state is 1 (unlocked) becomes a job from army 12	claude
+82131F40	MissionManager_LoadXml	probable	Reads MISSION\MISSION.XML (every <Mission> through 821317D0), points +0 at block +1E4 and stores the list (Missions_StoreToProgress)	claude
+82132008	MissionManager_GenerateJobsFromList	probable	(list head, storyPass): walks the GenerateType-sorted list in runs of equal type; type 1 random jobs, 0xB/0xC army jobs, 0x15 (story pass only) story jobs	claude
+821320D0	MissionManager_GenerateJobs	probable	New month: [GM+E0] 820D36C0, job count 0, offer states cleared, then for the 9 groups of each of the three Filter lists enabled in part +78/+81/+8A generates jobs, then a second pass for story jobs	claude
+82132250	MissionManager_RefreshStoryJobs	probable	Cuts the job list at the first story job (type 0x15) and adds the story jobs again for every enabled group; called from 821406E0/8214FCA8 (HQ menus)	claude
+82132348	NationWar_ReleaseTextures	probable	Releases the war word textures +4CC..+4D8 and the six warning icons +4DC.. through the file system [825E89E0] vtable +0x44	claude
+82132418	NationWar_Init	probable	+0/+4 phase 0, +8 = block +EFC (the war mode bytes), +478 = 0; ten army entries of 12 bytes from +14 {army id, alive, can fight} = 1 when Progress_ArmyFlag is clear	claude
+821324A0	NationWar_PickWeightedArmy	probable	(armies, count): reads Progress_ArmyValueA of each and picks one at random, weaker armies more likely (weight (max+min-v)/sum); returns its index	claude
+821325E0	NationWar_AddBattle	probable	(attacker, defender, a, b, defenderFalls): appends a 20-byte battle to +98 (count +90, at most 21); defenderFalls clears the defender entry flag and counts it at +C	claude
+82132648	NationWar_AddPlayerMissionResult	probable	From the last completed mission (+773C of [825E2120]): GenerateType 0xC adds a battle client vs Target that the Target loses; 0xB a battle without loss; +10 = the kind, +474 the client army	claude
+82132730	NationWar_AttackRandomNation	probable	Picks an attacking army (alive, tier Nation_TierOf <= war limit block +EFC) by NationWar_PickWeightedArmy, a random neighbour from [GM+E0] (40 bytes per army), adds the battle (defender falls), hands the territory over (820D3840) and gives the winner +3 ArmyValueA	claude
+82132868	NationWar_RandomSkirmishes	probable	After story stage 1: every alive army except the player client may (random < limit) fight a random neighbour; the battle is recorded without a fall and ArmyValueA goes +1 to the winner, -1 to the loser	claude
+821329F8	NationWar_SimulateMonth	probable	(war, withPlayer): clears the battles, adds the player mission result, then while war mode (block +EFC) is on attacks EFD/(EFE+1) times (rounded at random), counts both down (mode off when EFD is 0), then the skirmishes	claude
+82132B60	NationWar_FindArmy	probable	(army id): the 12-byte army entry with that id among the ten at +14, or 0	claude
+82132BA0	NationWar_BindUiNodes	probable	Looks up the War.uia nodes by name (Group311, Group31, Group3, Group1, Group2, Group, 0_DUMMY*, 0_README, mapa, mapa_l) into +480..+4BC and the Ruin.uia nodes into +4FC..+508, sets the war word textures, gets three arrow parts +4C0 and +4F4	claude
+82132F28	NationWar_SetupBattleText	probable	For battle +8C: names of both armies (820C9700) and texts 10129-10134 into the wide strings +23C/+2C8/+354/+3E0 (swprintf "%s %s %s %s."), banners (820DCF08) on the name nodes, node visibility	claude
+821331D8	NationWar_ShowWinner	probable	Puts the winner/loser word textures (+4D4/+4D8) on the nodes by battle +8, dims the loser name colour to 0x40, shows the mapa nodes	claude
+821332B8	NationWar_LoadRuinTextures	probable	(defender): loads the ruin picture (%s%s%07d with (army+25001)*100), ICON\WORD\damp01, damp02 and ICON\CNAME\nameNN once each into +50C..+518 and puts them on the Ruin.uia nodes	claude
+82133478	NationWar_ReleaseRuinTextures	probable	Clears the Ruin.uia node textures and releases +50C..+518 through the file system	claude
+82133548	NationWar_Draw	probable	Draws the war screen by phase: the 2D map (WS2DMap_Draw) and War.uia, the attack arrows from the attacker regions (820DBB68), the texts (821788B8), the button help (text 1007, 820DE2B0); phases 0xB-0xD draw Ruin.uia	claude
+82133930	NationWar_Create	probable	Allocates the 0x520-byte nation war object (NationWar.cpp line 0x80) into [825E2124] and runs NationWar_Init; from WorldMapStage_CreateManagers	claude
+82133998	NationWar_LoadUi	probable	Loads the World layouts War.uia (+47C) and Ruin.uia (+4F8), ICON\WORD\war00-03 and ICON\ETC\waring1-6, binds the nodes (82132BA0); from WorldMapStage_Load	claude
+82133B30	NationWar_DrawIfShown	probable	NationWar_Draw unless the phase (+0) is 0, 9, 10 or 14; called from 82158E08	claude
 82133B58	EmptyFunction	confirmed	Single blr	claude
+82133B60	NationWar_UpdatePhase	probable	Updates WS2DMap, waits for the layout animations (82201E18/82201DF8) and fades, picks the next phase into +4 (1..0xE; 0xE done, next battle +8C++), A (button 0) or a timer skips ahead	claude
+82133DF0	NationWar_Delete	probable	Releases the textures (82132348) and frees the object through the allocator 825C8DB0	claude
+82133E38	NationWar_Destroy	probable	Deletes [825E2124] (82133DF0) and clears it	claude
+82133E78	NationWar_Start	probable	Battle index +8C = 0; with battles: phase 1, 820DD580([825E1FB8],4), +478 = 1, WS2DMap colours; none: phase 0xE and release the ruin textures; called from 82158D68	claude
+82133F08	NationWar_Update	probable	Runs the entry action of a new phase (texts, 2D map highlights 82135B28, 3D map on via [825E2128]+8, scene focus 82135468, conquest effect 82135500, ruin textures), plays cue 5030068, then NationWar_UpdatePhase; returns 0 when done (phase 0xE); called from 82158D68	claude
+82134270	WorldMap_AdvanceMonth	probable	Month counter ([GM+C0] 820C8B18 / 820C8B40) +1; after the first month, a completed 0xC mission hands the Target territory to the client (820D3840); EventManager_RunAll, NationWar_SimulateMonth, MissionManager_GenerateJobs	claude
+82134310	WorldMapStage_CreateManagers	probable	Creates the WorldSceneManager (+C), NationWar, 8217ADF0/8217AE00, the WS2DMap data and its regions; unless [GM+C0]+379C/+37A0 is set, WorldMap_AdvanceMonth	claude
 82134390	WorldMapStage_Update	probable	WorldMapStage vtable 82004E78 [2] (as TitleStage 82005A58); the world map stage; instance at [825E2128]	claude
+82134480	WorldMapStage_Draw3D	probable	vtable 82004E78 [3]: when the 3D map is shown (+8): [GM+18] 820C7F98, the scene models (821353A8), [GM+1C] 820C84E8, the effects ([825E1804] 820CD668)	claude
+821344E8	WorldMapStage_FreeInstance	probable	vtable 82004E78 [5]: releases [825E2128] (Sf3_ReleaseAndFree) and clears it	claude
+82134528	WorldMapStage_Constructor	probable	Base 820E02C8, vtable 82004E78, WorldMapStage_CreateManagers, 821590F8, +8 = 0, audio mode by Sf3Audio_GetManager	claude
+821345B0	WorldMapStage_Load	probable	vtable 82004E78 [1]: waits for the loader, loads the World UI, nation banners (820DCC40), WS2DMap_Load, NationWar_LoadUi, 04161.xaf, the flow (82158F50), the scene (82134FD0), the month scene SCENE\0416xxx.SCN, sfx 5020010/5020011/5030068 and the BGM of the story stage (%07i)	claude
 821349B8	WorldMapStage_Draw	probable	WorldMapStage vtable 82004E78 [4] (as TitleStage 82005A58); the world map stage; instance at [825E2128]	claude
+82134A40	WorldSceneManager_Delete	probable	Runs its destructor (82134C40) and frees it through the allocator 825C8DB0	claude
+82134A88	WorldMapStage_Create	probable	Allocates the 0x10-byte stage (WorldMapStage.cpp line 0x40) into [825E2128] and constructs it; called from 821742D0	claude
+82134AF8	WorldMapStage_DestroyManagers	probable	Releases the scene models, deletes the scene manager (+C), NationWar and WS2DMap data, 820C01A8, unloads the scene file [[825E2344]]	claude
+82134B88	WorldMapStage_Teardown	probable	Destructor body: vtable reset, flow [825E2194] vtable +4, WorldMapStage_DestroyManagers, the World UI (821F5BC0), base 820E02E0	claude
 82134BF0	WorldMapStage_Destructor	probable	WorldMapStage vtable 82004E78 [0] (as TitleStage 82005A58); the world map stage; instance at [825E2128]	claude
+82134C40	WorldSceneManager_Destructor	probable	Clears [825E212C] and tail-calls the 3D scene base destructor 820FBDE8	claude
+82134C50	WorldSceneManager_ReleaseModels	probable	Releases the 13+13 nation models (+143C, +1470) and +14A4 through the file system vtable +0x34, 823D4C30 on the camera, the scene root +1434	claude
+82134D68	WorldSceneManager_UpdateSelectionEffects	probable	Moves the two selection effects (+14C0, +14C4) to the camera controller target (vtable +0x20)	claude
+82134DF8	WorldSceneManager_DrawUi	probable	Draws the UI node +14CC (UINode_GetRootAndDispatch); from WorldMapStage_Draw	claude
+82134E00	WorldSceneManager_ShowSelectionEffects	probable	(show): spawns effects 0xA3354/0xA33B8 looping into +14C0/+14C4, or stops them (vtable +0x2C); stores the flag at +14C8; from WSMainMap_Update	claude
+82134F08	WorldMap_MoveCameraToNation	probable	(nation 1..11): starts a camera move (CameraCtrl_StartMove) to the fixed view of that nation; called from 82140F80	claude
 82134F44	EmptyFunction	confirmed	Single blr	claude
+82134F48	WorldMap_MoveCameraHome	probable	Starts a camera move (CameraCtrl_StartMove) to the default view; called from 82141CD0	claude
+82134F78	WorldSceneManager_Constructor	probable	3D scene base constructor (820FC360), camera target +14B0, +14C0/+14C4/+14C8 = 0	claude
+82134FD0	WorldSceneManager_LoadScene	probable	Loads SCENE\04161\0416100.XXM (the map) as the scene root +1430, for the 13 nations the model variant of their state (NationWar entry: alive/fallen, SCENE\04161\0%d.XXM ids 416xxx) into +143C/+1470, preloads the war effects 0xA31C4/0xA3228 per battle and 0xA3354/0xA33B8, the World UI +14CC, the camera	claude
+821353A8	WorldSceneManager_DrawModels	probable	Z on, blend 6/7, draws the scene root +1430 and the 13 nation models +143C (vtable +0x10), then [GM+DC] 820D4328	claude
+82135468	WorldSceneManager_FocusNation	probable	(nation, apply): the nation model (12 maps to 3) world position becomes the camera target +14B0; apply: CameraCtrl_ApplyIfActive	claude
+82135500	WorldSceneManager_PlayConquest	probable	(nation): spawns effects 0xA31C4 and 0xA3228 at the nation model, then swaps its two model slots (+143C and +1470) so the fallen variant shows	claude
+82135630	WorldSceneManager_Create	probable	Allocates the 0x14D0-byte scene manager (WorldSceneManager.cpp line 0x48) into [825E212C] and constructs it	claude
+821356A0	WS2DMap_CreateData	probable	Allocates the 0x2FC-byte 2D map data (WS2DMap.cpp line 0xF5) into [825E2134]	claude
+82135700	WS2DMap_NationRegionCentres	probable	(map, nation, xs, ys, count): walks the region list of the nation (+C4+nation*32, next +10) and writes each region centre, count in *count	claude
+82135758	WS2DMap_Load	probable	Loads World Map2D.uia (+244), the nodes Group3 (+2F4), 0_DUMMY21 (+2F8) and the 40 region nodes map_NN1 (+248..), builds 11 regions of fixed node index lists with their centres, three highlight materials +2E8..+2F0	claude
+82135A38	WS2DMap_AssignRegions	probable	For the 11 nations: state 0, colour from [GM+C0] 820C9CB8(i)+8 into +E8/+EC, empty region list; then links each region to its owner (Progress_Byte70At(i)-1, region 10 = 10)	claude
+82135B28	WS2DMap_SetNationHighlight	probable	(nation, mode 0..3): nation state +E0 = mode and its overlay +F8 = none / +2E8 / +2EC / +2F0	claude
+82135BA8	WS2DMap_SetAllHighlights	probable	(mode): WS2DMap_SetNationHighlight for nations 1..10	claude
+82135BE8	WS2DMap_TransferRegions	probable	(from, to): appends the region list of the second nation to the first list end and empties it (a conquest)	claude
+82135C28	WS2DMap_Draw	probable	(map, nation): draws Map2D.uia and, for nation > 0, its name (820C9700) as a label (821788B8)	claude
+82135D10	WS2DMap_Create	probable	Allocates the 0x80-byte WS2DMap state node (WS2DMap.cpp line 0x27, StateNode ctor 82175160, vtable 82004F24) into [825E2130]; from 821552F0	claude
+82135DA0	WS2DMap_FreeInstance	probable	vtable 82004F24 [1]: releases [825E2130] (Sf3_ReleaseAndFree) and clears it	claude
+82135DE0	WS2DMap_Destructor	probable	vtable 82004F24 [0]: vtable reset, StateNode base dtor 82175188, operator_delete when flag bit 0	claude
+82135E38	WS2DMap_Open	probable	(node, nation index): assigns regions, lists the alive armies 1..10 plus 11 at +54 (count +50), cursor +40 (ListCursor_Init) on the given one, highlights it; from WSMainMap_Update	claude
+82135F50	WS2DMap_DrawNode	probable	vtable 82004F24 [5]: WS2DMap_Draw for the selected nation and the button help (text 1008, 820DE2B0)	claude
+82135FC0	WS2DMap_UpdateNationColours	probable	For the 11 nations: with an overlay, its colour scaled by the overlay alpha (821FF238 animates it), else the base colour, into +EC	claude
+821360A0	WS2DMap_FreeData	probable	Frees [825E2134] through the allocator 825C8DB0 and clears it	claude
+821360F0	WS2DMap_ApplyColours	probable	WS2DMap_UpdateNationColours, then writes each nation colour into the colour bytes (+40..+43) of every region node of the nation	claude
+821361A8	WS2DMap_Update	probable	vtable 82004F24 [4]: ListCursor_UpdateVertical on +40; on a change moves the highlight from the old to the new nation; colours; B (button 1) closes the 2D map on WSMainMap (821548E8)	claude
+821362C8	CharEntry_CompareByOrder	probable	qsort comparator for 82136310: by the s16 at entry+0x48 (CharStatus_Order), then by address	claude
+82136310	WSArrange_BuildCharList	probable	Lists the characters of nation 12 (the player): for each, order, id, name (820C9368), class name, level, exp, max HP/SP, attributes and resistances into 0x50-byte entries from +210 (count +2970), sorts pointers at +2790 with qsort (821362C8); army name +B8; called from 82136528 and 82136F48	claude
+82136528	WSArrange_ReturnFromChild	probable	Called by WSChangeEquip/WSEquipCustomize/WSCharDetail updates on g_WSArrange: transition 8, rebuilds the member list (82136310), replays the arrow at the cursor row (+0x54 row * +0x98 + +0x94), phase +0x30 = 1 when arg < 4	claude
+821365C8	WSArrange_ShowCursorFace	probable	Loads the face image (ImageMgr kind 0) of the highlighted member (entry +0x44 via sorted list +0x2790) into node +0xA0 and moves/plays the 'CurFace' animation +0x9C at the cursor row	claude
+82136690	WSArrange_Update	probable	WSArrange vtable 82004F7C [4]: phase +0x2C/+0x30; 1 = list input (scroll, L/R page), B returns to WSMenu or MSTopMenu (+0x2974), Y opens WSCharDetail, A opens WSChangeEquip (mode 0) or WSEquipCustomize (mode 1, +0x70); 2 = runs the child (StateNode_Update)	claude
+82136A40	WSArrange_DrawList	probable	Called from WSArrange_Draw in phase 1; draws the member rows (name, class, level, HP/SP, attributes) with swprintf/DrawText, ceil for scroll	claude
+82136EB0	WSArrange_ReleaseInstance	probable	vtable 82004F7C [1]: if [825E2138] set, Sf3_ReleaseAndFree it and clear the global	claude
+82136EF0	WSArrange_Destructor	probable	vtable 82004F7C [0]: resets vtable, StateNodeParent dtor 82175328, operator_delete when flag bit 0	claude
+82136F48	WSArrange_Open	probable	(this, return target +0x2974, mode +0x70): finds the 'Arrange' UI scene and its nodes (botton_R1U/L1U/LR, scrollbar, Arrow, CurFace), title text 0x2738/0x2739, builds the member list, scroll list (9 rows), loads Arrange.uia; called by WSArrangeSelect_Update, WSMenu_Update, MSTopMenu_Update	claude
+82137270	WSArrange_SelectNext	probable	ScrollList_Next on +0x3C, refreshes face and arrow, returns the new member's key (entry +0x44); called from WSChangeEquip/WSEquipCustomize/WSCharDetail to switch character	claude
+821372F0	WSArrange_SelectPrev	probable	ScrollList_Prev on +0x3C, refreshes face and arrow, returns the new member's key (entry +0x44)	claude
+82137370	WSArrange_Draw	probable	vtable 82004F7C [5]: phase +0x2C 1 -> WSArrange_DrawList, 2 -> StateNode_DrawChild	claude
 8213738C	EmptyFunction	confirmed	Single blr	claude
+82137390	WSArrange_Constructor	probable	StateNodeParent ctor, vtable 82004F7C, adds children WSChangeEquip, WSEquipCustomize, WSCharDetail (their GetInstance) to the child vector	claude
+82137410	WSArrange_GetInstance	probable	Creates [825E2138] once: allocator (0x2990 bytes, WSArrange.cpp line 0x6C) + WSArrange_Constructor	claude
+82137480	WSArrangeSelect_DrawMenu	probable	Called from WSArrangeSelect_Draw in phase 1; draws the three-choice menu in the 'World' scene (0_DUMMY2/4, Group) with DrawText	claude
+82137678	WSArrangeSelect_ReleaseInstance	probable	vtable 82005054 [1]: Sf3_ReleaseAndFree [825E213C] and clear it	claude
+821376B8	WSArrangeSelect_Destructor	probable	vtable 82005054 [0]: StateNodeParent dtor + optional operator_delete	claude
+82137710	WSArrangeSelect_Update	probable	vtable 82005054 [4]: phase +0x48/+0x4C; 1 = cursor +0x38 (3 choices), B returns to MSTopMenu, A: 0 -> WSArrange_Open(1,0), 1 -> WSArrange_Open(1,1), 2 -> WSEquipList_Open, jump to it (phase 2); sets [825E2140]+0x1604, MarshalingStage +0x4C/+0x50	claude
+82137898	WSArrangeSelect_Draw	probable	vtable 82005054 [5]: phase +0x48 1 -> WSArrangeSelect_DrawMenu, 2 -> StateNode_DrawChild	claude
 821378B4	EmptyFunction	confirmed	Single blr	claude
+821378B8	WSArrangeSelect_Constructor	probable	StateNodeParent ctor, vtable 82005054, children WSArrange and WSEquipList (GetInstance)	claude
+82137930	WSArrangeSelect_GetInstance	probable	Creates [825E213C] once: allocator (0x54 bytes, WSArrangeSelect.cpp line 0x21) + constructor	claude
+821379A0	WSChangeEquip_Constructor	probable	StateNodeBase ctor, vtable 82005098, skill list at +0x4C (820EEAB0), two embedded 0x1C objects (vtable 82001F98) at +0x19C00/+0x19C1C with -1 fields	claude
+82137A40	WSChangeEquip_DestructBody	probable	Restores vtable 82005098, embedded objects' vtable 82001F80, StateNodeBase dtor; called by WSChangeEquip_Destructor	claude
+82137AA8	WSChangeEquip_ComputePreviewStats	probable	Equips the candidate item (+0x19C70) in slot +0x19C38 with CharStatus_SetEquip, records attack/defense/magic/accuracy/evasion, attributes, resistances, move/jump/HP/SP/element, skills into the preview arrays (+0x19B50..), formats them, then restores	claude
+82138250	WSChangeEquip_LoadItemDetail	probable	For the highlighted item (+0x19C78 when choosing, else equipped +0x19C74): its ability (+0x18 <= 1000, Tables_FindAbility) or skill (Tables_FindSkill -> skill text), cost/stat bytes into +0x19AA8.., accuracy/evasion with the item equipped	claude
+82138530	WSChangeEquip_CalcEquipCost	probable	Sums the cost byte (+4) of the character's 10 equipped items (status +0x10..+0x34, Tables_FindEquip) for a player-army member (nation 0xC) into +0x19C40, copies to +0x19C0C, capacity +0x19C3C to +0x19C28, ratio to +0x19CA4	claude
+82138668	WSChangeEquip_BuildItemList	probable	Builds the list of items that fit slot (+0x14): memset, inventory counts per item kind (820C9130..820C9298), Tables_FindEquip, class restriction (CharStatus_Class), items worn by other army members, item names; ScrollList_Init	claude
+82138D18	WSChangeEquip_DrawItemDetail	probable	Called from WSChangeEquip_Draw when the item has an ability/skill (+0x19D04/+0x19FD0): draws the item's ability/skill panel (Group3-5, 0_icon_sword1, skill panel 820EEAF0)	claude
+8213A280	WSChangeEquip_DrawComparison	probable	Called from WSChangeEquip_Draw in phase 2: draws the item list and the before/after stat comparison (preview arrays +0x19BC0.., CP_ne cost)	claude
+8213B248	WSChangeEquip_DrawCharPanel	probable	Called from WSChangeEquip_Draw in both phases: character panel (face, name, class, level, EXP to next W_next/W_EXP_02, element, equipped items and their costs)	claude
+8213BCF8	WSChangeEquip_GetInstance	probable	Creates [825E2144] once: allocator (0x19FD4 bytes, WSChangeEquip.cpp line 0xDB) + WSChangeEquip_Constructor	claude
+8213BD70	WSChangeEquip_ReleaseInstance	probable	vtable 82005098 [1]: Sf3_ReleaseAndFree [825E2144] and clear it	claude
+8213BDB0	WSChangeEquip_Destructor	probable	vtable 82005098 [0]: WSChangeEquip_DestructBody + optional operator_delete	claude
+8213BE00	WSChangeEquip_LoadCharacter	probable	(this, key): reads the character's move, jump, element, EXP to next (500 - status+4, '--' above level 98), name, class, cost capacity, HP/SP/start SP (capped 9999) and the names and costs of the items in each slot into text buffers; then WSChangeEquip_CalcEquipCost	claude
+8213C240	WSChangeEquip_Draw	probable	vtable 82005098 [5]: phase +0x44 2 -> char panel + comparison (+ detail), button guide 4 entries; 1 -> char panel (+ detail), button guide	claude
+8213C400	WSChangeEquip_Open	probable	(this, key) called by WSArrange_Update: loads character, finds Status/Group6/0_9_02 nodes, slot labels (Text_Get), ChangeE.uia/ChangeES.uia, face, skill panel, scrollbar geometry, cursors	claude
+8213CE58	WSChangeEquip_SwitchCharacter	probable	(this, key) called from the update after L/R: clears preview state (-1 arrays +0x19BA4..), stores key +0x19C6C, WSChangeEquip_LoadCharacter, reloads face and skill panel, LoadItemDetail	claude
+8213D0D0	WSChangeEquip_ResetSelection	probable	Clears slot/item/cost selection fields (+0x19C38, +0x19C70, +0x19C3C, ...) and reloads the character (WSChangeEquip_LoadCharacter)	claude
+8213D198	WSChangeEquip_Update	probable	vtable 82005098 [4]: phase +0x44; 1 = choose slot (9 slots, Skill/Ability tabs), 2 = choose item from the list, A equips (CharStatus_SetEquip for slot 0..8, BuildSkills), X removes, L/R switch character (WSArrange_SelectNext/Prev), B returns to WSArrange; sounds 5020001-7	claude
+8213EB18	WSCharList_CompareEntries	probable	qsort comparator passed by WSCharList_BuildList: entry word +0x48 (order, leader flag) descending, ties by address	claude
+8213EB60	WSCharList_FindScene	probable	Finds the 'CharList' UI scene (+0x2770) and the title text 0x2721 (+0x28AC)	claude
+8213EBB8	WSCharList_BuildList	probable	(this, nation): fills 0x50-byte entries from +0x10 for roster members of the nation (key, order, leader flag vs nation +2, name, class, level, HP, SP, EXP, 6 attributes, 6 resistances), pointer list +0x2590, qsort	claude
+8213EE18	WSCharList_SelectNext	probable	ScrollList_Next on +0x28CC, returns the selected entry's key (+0x44); called by WSCharDetail	claude
+8213EE60	WSCharList_SelectPrev	probable	ScrollList_Prev on +0x28CC, returns the selected entry's key (+0x44); called by WSCharDetail	claude
+8213EEA8	WSCharList_ReleaseNameImage	probable	Releases texture +0x2778 through the texture manager [825E89E0] vtable +0x44 and clears it	claude
+8213EF00	WSCharList_ReadScrollbar	probable	Reads scrollbar node positions (botton_scrollbar/1/scroll) into +0x28F0..+0x2904 (top, track length)	claude
+8213F000	WSCharList_GetInstance	probable	Creates [825E2148] once: allocator (0x2908, WSCharList.cpp line 0x58), StateNodeBase ctor, vtable 820051F0, WSCharDetail_GetInstance	claude
+8213F090	WSCharList_ReleaseInstance	probable	vtable 820051F0 [1]: Sf3_ReleaseAndFree [825E2148] and clear it	claude
+8213F0D0	WSCharList_Destructor	probable	vtable 820051F0 [0]: StateNodeBase dtor + optional operator_delete	claude
+8213F128	WSCharList_Open	probable	(this, flag +0x28B8, nation +0x28BC) from WSCountryStatus_Update: date text (year 1000+(turn-1)/12, month), labels, builds list, scroll list (9 rows), nation emblem (image kind 0xB), name image ICON\CNAME\NAME%02d, CharList.uia; phase 3	claude
+8213F350	WSCharList_ReturnFromDetail	probable	Called by WSCharDetail: [g_WorldMapStage]+8 = 1, transition 8, phase 1, re-finds scene and rebuilds the list	claude
+8213F3B8	WSCharList_Update	probable	vtable 820051F0 [4]: phase +0x28C0/+0x28C4: 3 opening anim, 1 list (B -> 4, A/Y -> WSCharDetail_Open, map hidden), 2 runs WSCharDetail, 4 closing anim then WSCountryStatus_ReturnFromCharList	claude
+8213F628	WSCharList_DrawList	probable	Called from WSCharList_Draw: draws rows of the nation's characters (name, class, level, HP/SP, attributes)	claude
+8213FD30	WSCharList_Draw	probable	vtable 820051F0 [5]: phase 2 -> WSCharDetail Draw (vtable +0x14), 1/3/4 -> WSCharList_DrawList	claude
+8213FD70	WSCharTalk_Constructor	probable	StateNodeBase ctor, vtable 82005264, image holder at +0x3C	claude
+8213FDB8	WSCharTalk_DestructBody	probable	vtable 82005264, image holder dtor +0x3C, StateNodeBase dtor	claude
+8213FE00	WSCharTalk_ShowFaces	probable	For each listed conversation (+0x28 rows from +0x2C) loads the speaker face (image kind 0, entry +0x84) into the row nodes +0x7A0..	claude
+8213FEA0	WSCharTalk_ReadLayout	probable	Reads positions of 0_DUMMY11/0_DUMMY111 into +0x7B4..+0x7C4 (cursor box)	claude
+8213FF40	WSCharTalk_LoadPortrait	probable	Loads image kind 0xA id 0xE7 into holder +0x3C and sets it on node 0_DUMMY5	claude
+8213FFB8	WSCharTalk_DrawCursor	probable	Draws the cursor box (DrawRect) and the 'new' marks/texts and the button guide (texts +0x7E0/+0x7E4)	claude
+82140130	WSCharTalk_GetInstance	probable	Creates [825E214C] once: allocator (0x800, WSCharTalk.cpp line 0x45) + WSCharTalk_Constructor; called from WSMenu	claude
+821401A0	WSCharTalk_ReleaseInstance	probable	vtable 82005264 [1]: Sf3_ReleaseAndFree [825E214C] and clear it	claude
+821401E0	WSCharTalk_Destructor	probable	vtable 82005264 [0]: DestructBody + optional operator_delete	claude
+82140230	WSCharTalk_BuildList	probable	Gets up to 100 available conversations from [GM+0xF4] (820D9278), unseen ones first with flag 1 (+0x608), then seen ones (+0x478 ids); count +0x798; ScrollList_Init (4 rows); finds row nodes 0_DUMMY3.. and loads faces	claude
+821403F8	WSCharTalk_InputList	probable	Phase 1 input: B -> phase 4, A -> remember conversation id +0x7B0 and phase 2, else scroll (refresh faces) and move scrollbar	claude
+82140508	WSCharTalk_Draw	probable	vtable 82005264 [5]: phase +0x10 == 1 -> UI root draw, list, cursor; else draw the scene	claude
+82140558	WSCharTalk_Open	probable	Called from WSMenu_Update (Converse): phase 0/1, 'CharTalk' scene, texts 0x2719/0x2743, scrollbar geometry, BuildList, ReadLayout, LoadPortrait	claude
+821406E0	WSCharTalk_Update	probable	vtable 82005264 [4]: phases +0x10/+0x14: 1 list input, 2 queues the conversation on the event player [GM+0x100] and runs it, marks it seen (820D9040), refreshes managers, rebuilds list, 3 waits for the player, 4 returns to WSMenu	claude
+82140828	WSCharTalk_DrawList	probable	Called from WSCharTalk_Draw: draws conversation rows (titles via Text_Get, swprintf) in the 'World' scene	claude
+82140BF0	WSCountryStatus_DestructBody	probable	vtable 820052CC, releases g_WSCharList (its vtable [1]), StateNodeBase dtor	claude
+82140C48	WSCountryStatus_Open	probable	(this, nation) called from WSMainMap_Update: 'World' scene, nation emblem (kind 0xB), date text, labels 0x2721/0x3F0/0x2762-4, nation text, counts the nation's characters (+0x64), finds the leader (+0x68, name +0x58, portrait kind 0xA), name image, CStatus.uia, phase	claude
+82140F80	WSCountryStatus_Enter	probable	vtable 820052CC [2]: highlights nation +0x18 on the map ([825E212C], 82134F08)	claude
+82140F90	WSCountryStatus_Update	probable	vtable 820052CC [4]: phase +0x70: 1 input (B -> 4, A/Y -> 5), 2 runs WSCharList, 3 opening anim, 4 closing anim then WSMainMap_ReturnFromChild, 5 panel anim then WSCharList_Open, 6 panel anim back -> 1	claude
+82141188	WSCountryStatus_DrawPanel	probable	Draws the nation panel: leader, character count, army values (Progress_ArmyValueB), nation stats (820C8E60)	claude
+82141AA8	WSCountryStatus_ReturnFromCharList	probable	Called from WSCharList_Update: reloads the leader portrait (kind 0xA, nation +2) into World/0_DUMMY, phase 6	claude
+82141B58	WSCountryStatus_ReleaseNameImage	probable	Releases texture +0x6C through [825E89E0] vtable +0x44, clears it	claude
+82141BB0	WSCountryStatus_GetInstance	probable	Creates [825E2150] once: allocator (0x78, WSCountryStatus.cpp line 0x49), StateNodeBase ctor, vtable 820052CC, WSCharList_GetInstance; called from WSMainMap ctor	claude
+82141C40	WSCountryStatus_ReleaseInstance	probable	vtable 820052CC [1]: Sf3_ReleaseAndFree [825E2150] and clear it	claude
+82141C80	WSCountryStatus_Destructor	probable	vtable 820052CC [0]: DestructBody + optional operator_delete	claude
+82141CD0	WSCountryStatus_Exit	probable	vtable 820052CC [3]: clears the map highlight (82134F48), releases the name image	claude
+82141D10	WSCountryStatus_Draw	probable	vtable 820052CC [5]: phase 2 -> WSCharList Draw (vtable +0x14), 1 and 3..6 -> WSCountryStatus_DrawPanel	claude
+82141D50	WSEquipCustomize_OnMessageClosed	probable	Message box callback passed by WSEquipCustomize_Update to 820D8EB0: closes the box ([GM+0xF8], 820D8E58 0)	claude
+82141D80	WSEquipCustomize_OnConfirm	probable	Choice box callback (passed to 820D8D38 by WSEquipCustomize_Update): if the box is +0x1F4, closes it and sets +0x1F8 = 1 (yes, 820D8318) or 2, clears +0x1F4	claude
+82141DF8	WSEquipCustomize_DestructBody	probable	vtable 82005328, four embedded objects' vtable 82001F80 (+0xB88..+0xBDC), StateNodeBase dtor; called by BSLevelUp_Destructor	claude
+82141E20	WSEquipCustomize_CalcEquipCost	probable	Sums the cost byte of the character's 10 equipped items (+0xB8) and the cost capacity (CharStatus_Cost, +0xBC; raised to the sum outside the player army), copies to +0xB94/+0xBB0, ratio +0x64	claude
+82141F48	WSEquipCustomize_SaveAttributes	probable	Copies the character's 6 own attribute points (status bytes +8..+0xD) into +0x9C..+0xB0 (for cancel/compare)	claude
+82141FB0	WSEquipCustomize_CalcStats	probable	Fills HP/SP (battle: unit +0xBF8 current HP/SP), move, jump, attack/defense/magic/accuracy/evasion, 6 resistances, 6 own attributes into +0x110..+0x16C	claude
+82142188	WSEquipCustomize_BuildTexts	probable	Formats class, HP/SP, move/jump (marks changed values), level, EXP, element, stats into texts; calls CalcEquipCost	claude
+82142730	WSEquipCustomize_Draw	probable	vtable 82005328 [5] and BSLevelUp 82003408 [5]: draws the attribute screen (face, stats, Red1 changed values, W_next/W_EXP_02, level-up icon)	claude
 82144310	Sf3_ReleaseAndFree	probable	Virtual dtor(0) + global allocator free (100 callers)	gemini
+82144368	WSEquipCustomize_ReleaseInstance	probable	vtable 82005328 [1]: releases textures +0x2C/+0x28 ([825E89E0] vtable +0x44), Sf3_ReleaseAndFree [825E2158]	claude
+821443F8	WSEquipCustomize_Constructor	probable	StateNodeBase ctor, vtable 82005328, four embedded 0x1C objects (vtable 82001F98, -1 fields) at +0xB88..+0xBF4; called by WSEquipCustomize_GetInstance and the BSLevelUp ctor 820FF840	claude
+821444B8	WSEquipCustomize_Destructor	probable	vtable 82005328 [0]: restores vtables, StateNodeBase dtor, optional operator_delete	claude
+82144528	WSEquipCustomize_Open	probable	(this, key +0x54, in battle +0x94, battle unit +0xBF8): saves attributes; in battle applies pending level-ups to the unit (BattleUnit_TakeLevelUps, UpdateStats, BuildSkills), formats the level-up message, cue 5020010; finds 'Arrange' scene nodes (Arrow, Arrow2/3, Red1), levelup icons, calc stats, texts; called by WSArrange_Update, BSLevelUp and itself	claude
+82144C90	WSEquipCustomize_Update	probable	vtable 82005328 [4] and BSLevelUp 82003408 [4]: message box (level-up message), cursor over 6 attributes, +/- points, EXP pool in 500 steps (820C8D80, CharStatus_TakeLevelUps), confirm box (OnConfirm), L/R switch character, B returns to WSArrange; sounds 5020000-5020010	claude
 821548B8	WSMainMap_Enter	probable	WSMainMap vtable 820056A0 [2]; the world map itself; instance at [825E2164]	claude
 821548D0	WSMainMap_Exit	probable	WSMainMap vtable 820056A0 [3]; the world map itself; instance at [825E2164]	claude
 8215491C	EmptyFunction	confirmed	Single blr	claude
@@ -787,38 +1016,120 @@ address	name	status	evidence	source
 82158748	WSPerformance3_Update	confirmed	WSPerformance3 vtable 82005878 [4]; a world map event (the mission briefing dialogue ran under it); instance at [825E217C]; seen running at that screen (tools/battle_driver.py Scene)	claude
 82158E20	EmptyFunction	confirmed	Single blr	claude
 82159010	WSWorldMapFlow_Destructor	probable	WSWorldMapFlow vtable 82005938 [0]; the world map flow (its child: the map, HQ menu, events); instance at [825E2194]	claude
-821591E0	LogoStage::dtor	probable	Destructor called by scalar deleting destructor 82159590 (82005974[0])	gemini
-82159590	LogoStage::scalar_deleting_destructor	probable	In vtable 82005974[0]; calls operator_delete/free (821E88B8/8220BF38)	gemini
+82159168	LogoStage_Constructor	probable	Stage base ctor 820E02C8, vtable 82005974, state +8=0 next +0xC=1 timer +0x10=0, clears 4 {buffer,size} pairs at +0x18; called only by LogoStage_Create	claude
+821591E0	LogoStage_DestructorBody	probable	Resets vtable 82005974, frees the 4 movie buffers at +0x18/+0x20/+0x28/+0x30 through the allocator [825C8DB0]+4, then stage base dtor 820E02E0	claude
+82159240	LogoStage_LoadMovies	probable	vtable 82005974 [1]: reads IFLogo.wmv, NLand.wmv, XPECLogo.wmv, ATLUSLogo.wmv whole into allocated buffers (+0x18+8i) and sizes (+0x1C+8i)	claude
+82159378	LogoStage_ApplySoundOptions	probable	Reads 3 option bytes of [GM+0xC4] as indices into [GM+0xC0] word tables (0xE02,0xDF8,0xDFD), sets the sound object [825E2834] via 8217D828 and its +0x1F4/+0x1F8 floats; called by LogoStage_Update	claude
+821594B0	LogoStage_Create	probable	Allocates 0x38 bytes (LogoStage.cpp line 0x18D), LogoStage_Constructor, stores [825E2198]	claude
+82159520	BackgroundLoader_Create	probable	Singleton.h: allocates 0x8C bytes into [825E17F8], ctor 8217ACF8 creates a thread; [825E17F8] is waited on with 8217A780 (WaitForSingleObject, 0 timeout) before stages load	claude
+82159590	LogoStage_Destructor	probable	vtable 82005974 [0]: LogoStage_DestructorBody, operator_delete if flag bit 0	claude
+821595E0	LogoStage_Destroy	probable	vtable 82005974 [5]: Sf3_ReleaseAndFree([825E2198]) and clears it	claude
+82159620	LogoStage_Update	probable	vtable 82005974 [2]: state machine +8/+0xC (9 states, jump table 82005A40): ATLUS, IF, NLand, XPEC logos from memory (8217C928), then movies 2004800 and OP, START/A skips (8217E238), state 9 sets AppFlow next stage 4 (82174418) and +4=1	claude
 821598B8	TitleStage_Update	confirmed	TitleStage vtable 82005A58 [2]: updates managers, then the title flow [825E21A4] (vtable +0x10)	claude
 82159938	TitleStage_Draw	confirmed	TitleStage vtable 82005A58 [4]: draws the title flow [825E21A4] (vtable +0x14) and two managers	claude
-82159A40	TitleStage_VFunc5	probable	TitleStage vtable 82005A58 [5]	claude
-82159A80	TitleStage_VFunc1	probable	TitleStage vtable 82005A58 [1]	claude
+82159988	TitleStage_Constructor	probable	Stage base ctor, vtable 82005A58, TSTitle_Create, TSTitle_Reset([825E21A4]); called by TitleStage_Create	claude
+821599D8	TitleStage_DestructorBody	probable	vtable 82005A58 reset, unloads UI modules ([GM+0xE8] 821F5BC0), destroys TSTitle through its vtable [1], 820C01A8, stage base dtor	claude
+82159A40	TitleStage_Destroy	probable	vtable 82005A58 [5]: Sf3_ReleaseAndFree([825E219C]) and clears it (was TitleStage_VFunc5)	claude
+82159A80	TitleStage_Load	probable	vtable 82005A58 [1] (was TitleStage_VFunc1): loads UI module 'Title' (821F5E80), TSTitle_SetupUI, sound cues 82173D78, SFX wav, title BGM %07i from [GM+0xC0]+0x37C4, texture list of 41 ids into [GM+0x114]	claude
+82159D00	TitleStage_Create	probable	Allocates 8 bytes (TitleStage.cpp line 0xBA), TitleStage_Constructor, stores [825E219C]	claude
 82159D70	TitleStage_Destructor	probable	TitleStage vtable 82005A58 [0]	claude
+82159DC0	TSMainMenu_SetupUI	probable	Finds UI page of module 'Title' into +0x2C, elements aglogo1 (+0x30), 0_newgame/0_continue/0_option (+0x34/+0x38/+0x3C, alpha 0xFF), then Option setup UI 82163C50([825E2208])	claude
+82159F88	TSMainMenu_ReturnToMenu	probable	(menu) +0x60 next phase=1, +0x58 idle timer=0, screen wipe 820DD580([825E1FB8],8); called by the load list, Option and SLCheckDevice when backing out	claude
+82159FB0	TSMainMenu_ShowStorageMessage	probable	swprintf of game texts 0x27B2 with 0x27B3/0x27B4, XShowMessageBoxUI wrapper 8217FDD8 on [825E2838] with title 0x27B0 and 2 buttons; used when no save device was found	claude
 8215A050	TSMainMenu_Destructor	probable	TSMainMenu vtable 82005A98 [0] (the title's New Game / Continue / Option menu)	claude
-8215A0A8	TSMainMenu_VFunc1	probable	TSMainMenu vtable 82005A98 [1]	claude
+8215A0A8	TSMainMenu_Destroy	probable	vtable 82005A98 [1] (was TSMainMenu_VFunc1): Sf3_ReleaseAndFree([825E21A0]) and clears it	claude
 8215A0E8	TSMainMenu_Update	confirmed	TSMainMenu vtable 82005A98 [4]: phases at +0x5C (current) / +0x60 (next); cursor at +0x40 (0 New Game, 1 Continue, 2 Option)	claude
 8215A500	TSMainMenu_Draw	probable	TSMainMenu vtable 82005A98 [5]	claude
 8215A520	EmptyFunction	confirmed	Single blr	claude
 8215A528	TSMainMenu_Reset	probable	Called on [825E21A0] before the title flow switches to it: phase +0x60 = 1, checks for saves (Continue)	claude
+8215A640	TSMainMenu_Constructor	probable	StateNode ctor 821753D8, vtable 82005A98, children SLCheckDevice_Create (82168A88) and Option_Create (82163B28) through StateNode_AddChild 821753A0	claude
+8215A6B8	TSMainMenu_Create	probable	Allocates 0x64 bytes (TSMainMenu.cpp line 0x167), TSMainMenu_Constructor, stores [825E21A0], returns it	claude
 8215A728	TSTitle_Update	confirmed	TSTitle (the title flow, [825E21A4], vtable 82005B10) [4]: phases at +0x48 / +0x4C; phase 2 runs its child (StateNode_Update); Start jumps to TSMainMenu	claude
+8215ACB0	TSTitle_Reset	probable	+0x38=0, phase +0x48=0, next +0x4C=1, floats +0x3C..+0x44, 82180610 on [825E2838], Sf3Audio_SetMode0 if needed; called by TitleStage_Constructor and TSTitle_RestartFromMenu	claude
+8215AD38	TSTitle_SetupUI	probable	Page of module 'Title' into +0x2C, elements aglogo1 (+0x30) and 0_ps_button (+0x34) with alpha 0, then TSMainMenu_SetupUI([825E21A0]); called by TitleStage_Load	claude
+8215AE40	TSTitle_RestartFromMenu	probable	TSTitle_Reset, then hides 0_ps_button (+0x34 alpha byte +0x40 = 0); called by TSMainMenu_Update when the attract movie ends	claude
 8215AE78	TSTitle_Destructor	probable	TSTitle vtable 82005B10 [0]	claude
-8215AED0	TSTitle_VFunc1	probable	TSTitle vtable 82005B10 [1]	claude
+8215AED0	TSTitle_Destroy	probable	vtable 82005B10 [1] (was TSTitle_VFunc1): Sf3_ReleaseAndFree([825E21A4]) and clears it	claude
 8215AF10	TSTitle_Draw	probable	TSTitle vtable 82005B10 [5]	claude
 8215AF40	EmptyFunction	confirmed	Single blr	claude
+8215AF48	TSTitle_Constructor	probable	StateNode ctor, vtable 82005B10, children TSMainMenu_Create and the WSPerformance node [825E2180] (821587A8) via StateNode_AddChild	claude
+8215AFC0	TSTitle_Create	probable	Allocates 0x50 bytes (TSTitle.cpp line 0x1CD), TSTitle_Constructor, stores [825E21A4]	claude
 8215B030	MarshalingStage_Update	probable	MarshalingStage vtable 82005B60 [2] (as TitleStage 82005A58); the party select stage; instance at [825E21A8]	claude
+8215B0D8	MarshalingStage_Render	probable	vtable 82005B60 [3]: draws UI module 'Marshal' (821F59E0) unless MSTopMenu phase is 3 and +0x50 is 0; MSSceneManager_Draw(+8) unless +0x4C	claude
 8215B150	MarshalingStage_Draw	probable	MarshalingStage vtable 82005B60 [4] (as TitleStage 82005A58); the party select stage; instance at [825E21A8]	claude
+8215B1A0	MarshalingStage_ReleaseSceneManager	probable	Calls vtable [0] of +8 (MSSceneManager_Destroy), clears +8, then 820C01A8; part of MarshalingStage_DestructorBody	claude
+8215B1E8	MarshalingStage_ClearChosen	probable	Read in full: stores 0 at +0x2C (count of chosen sortie members)	claude
+8215B1F8	MarshalingStage_AddChosen	probable	If +0x10 + +0x2C < 6 stores id at +0x30[+0x2C] and increments +0x2C; called by MSOrganize_CommitParty	claude
+8215B228	MarshalingStage_GetChosen	probable	(stage, i): +0x30[i] if 0 <= i < +0x2C else 0	claude
+8215B258	MarshalingStage_GetPreset	probable	(stage, i): +0x14[i] if 0 <= i < +0x10 else 0 (the members filled by Actors_CollectShown)	claude
+8215B288	MarshalingStage_GetMember	probable	(stage, i): preset members first (+0x14, count +0x10), then chosen (+0x30, count +0x2C), else 0	claude
+8215B2D0	MarshalingStage_MemberCount	probable	Read in full: returns +0x2C + +0x10 (chosen + preset members)	claude
+8215B2E0	MSSceneManager_Create	probable	Singleton.h: allocates 0x1610 bytes, MSSceneManager_Constructor, stores [825E2140]; called by MarshalingStage_Constructor	claude
+8215B350	MarshalingStage_Destroy	probable	vtable 82005B60 [5]: Sf3_ReleaseAndFree([825E21A8]) and clears it	claude
+8215B390	MarshalingStage_DestructorBody	probable	vtable 82005B60 reset, unloads UI modules, destroys MSTopMenu via vtable [1], MarshalingStage_ReleaseSceneManager, unregisters +0xC from [825E2344] (82174C40) and frees it (8254EDA8), stage base dtor	claude
+8215B420	MarshalingStage_Load	probable	vtable 82005B60 [1]: loads .CPN (PlacedActors_Load), %05d.xaf pack 0x1042, the .SCN scene, preset members (+0x10=6 cap, Actors_CollectShown into +0x14), +0x2C=0, +0x48=Actors_CountRecruits, MSSceneManager_LoadParty, UI 'Marshal', MSTopMenu_Load, cue 5020010, BGM, copies 0x3798 bytes of progress into [GM+0xC0]+4	claude
+8215B810	MarshalingStage_Constructor	probable	Stage base ctor, vtable 82005B60, +0x2C/+0x4C/+0x50=0, +0xC=821E0CD0(0) registered with [825E2344], +8=MSSceneManager_Create, MSTopMenu_Create, MSTopMenu_Reset	claude
 8215B890	MarshalingStage_Destructor	probable	MarshalingStage vtable 82005B60 [0] (as TitleStage 82005A58); the party select stage; instance at [825E21A8]	claude
+8215B8E0	MarshalingStage_Create	probable	Allocates 0x54 bytes (MarshalingStage.cpp line 0x36), MarshalingStage_Constructor, stores and returns [825E21A8]; used as the instance getter by 4 callers	claude
+8215B950	MSTopMenu_OnSortieConfirm	probable	Message-box callback (passed by MSTopMenu_ShowSortieConfirm): Yes -> Progress_ClearPending, Progress_PushPending for each chosen member, close box, pending child [825E2188], StateNode_ApplyPending, +0x40=2; No -> close box, +0xC8=0, MSTopMenu_SetPhase(1)	claude
+8215BA28	MSTopMenu_ShowSortieConfirm	probable	Cursor +0x30=5 (Sortie), opens a 2-choice message box (texts 0x3F0/0x3EF, message 0x277F) on [GM+0xF8] with callback MSTopMenu_OnSortieConfirm, box at +0xC8	claude
+8215BAB0	MSOrganize_Constructor	probable	StateNode base 82175160, vtable 82005BA0, clears +0x34..+0x4C; called by MSOrganize_Create	claude
+8215BB10	MSOrganize_DestructorBody	probable	vtable 82005BA0 reset, frees each list node from +0x3C following +0x14, base reset 82175188	claude
+8215BB70	MSOrganize_CompareByOrder	probable	qsort comparator for 12-byte {id, status, order}: by order (+8), then by address	claude
+8215BBB0	MSOrganize_BuildPresetList	probable	(this, &head, &tail): for each preset member (MarshalingStage_GetPreset) gets status (820C9028) and CharStatus_Order, qsort, makes 0x18-byte nodes {id, status, selected=1, orig prev, prev, next}; returns the count	claude
 8215BD08	MSOrganize_Enter	probable	MSOrganize vtable 82005BA0 [2]; the party list (Sortie members); instance at [825E21B0]	claude
 8215BD68	MSOrganize_Exit	probable	MSOrganize vtable 82005BA0 [3]; the party list (Sortie members); instance at [825E21B0]	claude
+8215BD78	MSOrganize_CommitParty	probable	MarshalingStage_ClearChosen, MarshalingStage_AddChosen for each of the +0x40 selected nodes from +0x44, then MSTopMenu_SetPhase(MSTopMenu_Create(), 1); slot 2 in MSOrganize_Update	claude
+8215BDE0	MSOrganize_IsListed	probable	(this, id): 1 if id is among the first +0x38 + +0x40 list nodes (preset and selected) from +0x3C	claude
+8215BE30	MSOrganize_SelectNode	probable	(this, node): moves the node to the end of the selected run (before +0x4C), fixes +0x3C/+0x44/+0x4C, node+8=1, +0x40++, +0x48--	claude
+8215BEF0	MSOrganize_UpdateFace	probable	Face of the character at the cursor (+0x14): 820DCF08 into a UI image, set on +0x9C, moves 'CurFace' (+0x98) to the cursor row	claude
+8215BFC8	MSOrganize_PrevChar	probable	Cursor (+0x10) up without wrap (8212F558), MSOrganize_UpdateFace, arrow, returns the id at the cursor; called by the character detail screen 821711D0	claude
+8215C058	MSOrganize_NextChar	probable	Cursor (+0x10) down without wrap (8212F4E0), MSOrganize_UpdateFace, arrow, returns the id at the cursor; called by 821711D0	claude
+8215C0E8	MSOrganize_ReturnFromDetail	probable	Puts the cursor on the first unselected row (min(+0x38 + +0x40, +0x34 - 1)), face and arrow, State_SetNext(this, this); called by 821711D0	claude
+8215C190	MSOrganize_Create	probable	Allocates 0xAC bytes (MSOrganize.cpp line 0x49), MSOrganize_Constructor, stores [825E21B0]	claude
+8215C200	MSOrganize_Destroy	probable	vtable 82005BA0 [1]: Sf3_ReleaseAndFree([825E21B0]) and clears it	claude
 8215C240	MSOrganize_Destructor	probable	MSOrganize vtable 82005BA0 [0]; the party list (Sortie members); instance at [825E21B0]	claude
+8215C290	MSOrganize_BuildList	probable	Preset members first (MSOrganize_BuildPresetList; +0x38 and +0x34 = count), then every roster entry (820C8FA8, 0xB8 bytes) with state byte 0xC not already listed, sorted by CharStatus_Order, appended unselected (+0x44 first selectable, +0x4C first unselected, +0x48 count); +0x50 = 824161E0(stage)	claude
+8215C468	MSOrganize_SetupUI	probable	Page of 'Marshal', cursor +0x10 (count +0x34, 9 rows), Arrow, CurFace, Arrange.uia, scrollbar positions +0x70..+0x88; called by MSTopMenu_Update for Party Select	claude
+8215C708	MSOrganize_DrawList	probable	Draws the visible rows: name, class, max HP, max SP (CharStatus_*) with 821788B8 text draws into 0_DUMMY* boxes	claude
+8215CA68	MSOrganize_DrawHelp	probable	Button help bar (820DE2B0 on [825E1FBC]) with texts 0x2719/0x271A/0x2720/0x277D chosen by +0x40, +0x48, +0x50	claude
+8215CC20	MSOrganize_DeselectNode	probable	(this, node): node back after its nearest unselected original predecessor (+0xC chain) or to the end of the selected run; node+8=0, +0x40--, +0x48++	claude
 8215CD40	MSOrganize_Update	confirmed	MSOrganize vtable 82005BA0 [4]; the party list (Sortie members); instance at [825E21B0]; seen running at that screen (tools/battle_driver.py Scene)	claude
 8215D0E8	MSOrganize_Draw	probable	MSOrganize vtable 82005BA0 [5]; the party list (Sortie members); instance at [825E21B0]	claude
 8215D330	MSRetreat_Draw	probable	MSRetreat vtable 82005C24 [5]; Back Out from party select; instance at [825E21B4]	claude
+8215D380	MSRetreat_OnConfirm	probable	Message-box callback (passed by MSRetreat_ShowConfirm): Yes -> close box, [GM+0xC0]+0x37A0=1, 821312D0([825E2120]), Progress_AddMoney(+0x14 penalty), money clamped to >= 0, AppFlow next stage 2, [825E21A8]+4=1; No -> close box, MSTopMenu_SetPhase(1)	claude
+8215D458	MSRetreat_Create	probable	Allocates 0x18 bytes (MSRetreat.cpp line 0x28), base 82175160, vtable 82005C24, stores [825E21B4]	claude
+8215D4E8	MSRetreat_Destroy	probable	vtable 82005C24 [1]: Sf3_ReleaseAndFree([825E21B4]) and clears it	claude
 8215D528	MSRetreat_Destructor	probable	MSRetreat vtable 82005C24 [0]; Back Out from party select; instance at [825E21B4]	claude
+8215D580	MSRetreat_ShowConfirm	probable	Penalty +0x14 = -([[GM+0xBC]+0x7738]+4)->+0x14 / 10, message from texts 0x2780/0x2781 with the amount, Yes/No box with callback MSRetreat_OnConfirm, box at +0x10; called by MSTopMenu_StartRetreat	claude
+8215D648	MSSceneManager_UnloadModel	probable	(mgr, object): releases the three model/animation parts at object+0x90/+0x94/+0x98 through the resource manager [825E89E0] and clears their slots in [GM+8]	claude
+8215D840	MSSceneManager_DestructorBody	probable	vtable 82005C7C reset, frees +0x1448/+0x1444, unloads and frees the 6 objects at +0x15EC, +0x15D0=0, base vtable 82005C78, clears [825E2140]	claude
+8215D8F0	MSSceneManager_Draw	probable	If +0x1604 (visible): Z on, alpha blend, draws each of the +0x15D0 objects at +0x15EC whose +0x48 is set (82121320); returns 1	claude
+8215D998	MSSceneManager_LoadModel	probable	(mgr, object, char id): loads ACTOR\MODEL\%07d.XXM and ACTOR\ANIM\%07d.XXA for the character's three parts (+0x3C/+0x40, +0x4C/+0x50, +0x44/+0x48 of its data) and attaches them	claude
+8215DC68	MSSceneManager_Destructor	probable	vtable 82005C7C [1]: MSSceneManager_DestructorBody, operator_delete if flag	claude
+8215DCB8	MSSceneManager_LoadParty	probable	+0x15D0 = chosen count of [825E21A8]; for each, member id at +0x15D4+4i and MSSceneManager_LoadModel into the object at +0x15EC+4i; called by MarshalingStage_Load	claude
+8215DD30	MSSceneManager_Destroy	probable	vtable 82005C78 [0] / 82005C7C [0]: frees [825E2140] (8217C6F0) and clears it	claude
+8215DD70	MSSceneManager_Update	probable	If +0x1604: for each party member (MarshalingStage_MemberCount/GetMember) reloads a slot whose id changed (UnloadModel, LoadModel, placement +0x1470), unloads slots past the count, sets +0x15D0, animates (821214E8)	claude
+8215DEC0	MSSceneManager_Constructor	probable	Assert MSSceneManager.cpp; camera and light objects at +0x1440..+0x1448 (821E0B70), 6 BattleObject_Init objects at +0x15EC, +0x1604=1	claude
+8215E228	MSTopMenu_SetupUI	probable	Page of 'Marshal' (0_DUMMY9, Group1, 0_README, Arrow) and 'World' (ASList.uia) elements, six menu labels from game texts, two submenu cursors (8212F320); called by MSTopMenu_Load	claude
+8215E5B8	MSTopMenu_Reset	probable	Cursor +0x2C over 6 items at 0, phase +0x3C=0, next +0x40=1, +0x44 = 1 unless progress byte +0x1EC is set (Back Out allowed), +0x154=0; called by MarshalingStage_Constructor	claude
 8215E618	MSTopMenu_Enter	probable	MSTopMenu vtable 82005CDC [2]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
+8215E638	MSTopMenu_DrawMenu	probable	(this, flag): draws the top menu and its submenus (Group2, highlight bars, labels via 821788B8/82179048); called by MSTopMenu_Draw and 82137480	claude
+8215E9B0	MSTopMenu_DrawHelp	probable	Help bar by phase +0x3C: phases 4/7 texts 0x2719/0x271A, phase 10 one entry, else 0x2719/0x277C/0x277D (820DE2B0)	claude
+8215EAA0	MSTopMenu_OnQuitConfirm	probable	Message-box callback (message 0x278F from MSTopMenu_Update): close box; Yes -> stage +4=1 and AppFlow next stage 4 (title); No -> [825E21B8]+0x40=7	claude
+8215EB18	MSTopMenu_Destroy	probable	vtable 82005CDC [1]: Sf3_ReleaseAndFree([825E21B8]) and clears it	claude
+8215EB58	MSTopMenu_DestructorBody	probable	vtable 82005CDC reset, destroys the children MSOrganize, MissionDetail, WSArrangeSelect, SLCheckDevice, OptionMenu, MSRetreat through their vtable [1], StateNode dtor	claude
+8215EC30	MSTopMenu_Load	probable	MSOrganize_Create, MSOrganize_BuildList, MSTopMenu_SetupUI; returns 1; called by MarshalingStage_Load	claude
+8215EC70	MSTopMenu_SetPhase	probable	(menu, phase): wipe 820DD580 when leaving a child, phase stored (+0x40, +0x3C when cursor is 1), 3D party visible ([825E2140]+0x1604=1), arrow moved to the row of the menu or submenu (+0xFC phase 4, +0x148 phase 7); 11 callers return to the menu this way	claude
 8215EDC0	MSTopMenu_Draw	probable	MSTopMenu vtable 82005CDC [5]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
+8215EE80	MSTopMenu_StartRetreat	probable	If +0x44: cursor 4 (Back Out), MSRetreat_ShowConfirm, StateNode_JumpTo(MSRetreat), party visible, next phase 2, returns 1; else 0	claude
 8215EF00	MSTopMenu_Destructor	probable	MSTopMenu vtable 82005CDC [0]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
 8215EF50	MSTopMenu_Update	confirmed	MSTopMenu vtable 82005CDC [4]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]; seen running at that screen (tools/battle_driver.py Scene)	claude
+8215F7E0	MSTopMenu_Constructor	probable	StateNode ctor, vtable 82005CDC, 8 children: MSOrganize, MissionDetail, WSArrangeSelect, SLCheckDevice, Option, MSRetreat, WSCharDetail, WSPerformance [825E2188]	claude
+8215F888	MSTopMenu_Create	probable	Allocates 0x158 bytes (MSTopMenu.cpp line 0x81), MSTopMenu_Constructor, stores and returns [825E21B8]	claude
+8215F8F8	DialogRenditionStage_Destroy	probable	vtable 82005D34 [5] (DialogRenditionStage.cpp debug stage): [GM+0xF0]+0x10F0=0, Sf3_ReleaseAndFree([825E21F8])	claude
+8215F948	AGPtrArray_Init	probable	(array, n): 820DF280 reset, allocates n*4 bytes (AGSTL.h line 0xF) at +8, capacity +0x10=n; called by the DialogRenditionStage constructor 8215FF10	claude
+8215F9B8	DialogRenditionStage_DestructorBody	probable	vtable 82005D34 reset, closes the message box (820D8E58 1), 820D5358([GM+0xF0]), array at +8 reset, stage base dtor; called by 8215FD90	claude
 82160160	EmptyFunction	confirmed	Single blr	claude
 82160168	CopyVec2_0x14_to_0x24	probable	Copies two floats from r3+0x14/+0x18 to r3+0x24/+0x28 (21 callers)	gemini
 821617CC	EmptyFunction	confirmed	Single blr	claude
@@ -841,7 +1152,23 @@ address	name	status	evidence	source
 82168550	SLCheckDevice_Update	probable	SLCheckDevice vtable 82006438 [4] ([825E2210]; storage device check before the file list); calls StateNode_Update	claude
 821689A0	SLCheckDevice_Destructor	probable	SLCheckDevice vtable 82006438 [0]; the storage device check before the load or save list; instance at [825E2210]	claude
 821689F8	SLCheckDevice_Draw	probable	SLCheckDevice vtable 82006438 [5]; the storage device check before the load or save list; instance at [825E2210]	claude
+82173218	GameClearStage_Draw	probable	vtable 820065B8 [4]: draws [825E221C] (GSFlow, vtable +0x14), [GM+0xF0], [GM+0xF8]	claude
+82173268	GameClearStage_Create	probable	Allocates 8 bytes (GameClearStage.cpp line 0x7A), stage base ctor, vtable 820065B8, GSFlow_Create, stores [825E2218]	claude
+821732F8	GameClearStage_ReturnToTitle	probable	Read in full: stage +4=1 (done), AppFlow next stage 4 (title) via 82174418	claude
+82173310	GameClearStage_GoToBattle	probable	Read in full: stage +4=1 (done), AppFlow next stage 1 (battle) via 82174418	claude
+82173328	GameClearStage_Destructor	probable	vtable 820065B8 [0]: body 82172FA0, operator_delete if flag	claude
+82173378	GameClearStage_Destroy	probable	vtable 820065B8 [5]: Sf3_ReleaseAndFree([825E2218]) and clears it	claude
+821733B8	GSFlow_Start	probable	+0x2C=0; next phase +0x30 = 6 (after 820CA7B8) if progress u16 +0x147C is 6, else 1 (staff roll); called by GameClearStage_Load 82172FF8	claude
+82173410	GSFlow_Draw	probable	vtable 820065F8 [5]: draws the child only in phase 4 (saving)	claude
 82173420	EmptyFunction	confirmed	Single blr	claude
+82173428	GSFlow_OnSaveChoice	probable	(flow, yes): yes -> progress u16 +0x147E += 1 (clear count), Progress_Reset(1), SLCheckDevice set up for saving (821682B8 mode 3), StateNode_JumpTo(SLCheckDevice), phase 4; no -> phase 5	claude
+821734B8	GSFlow_OnSaved	probable	Read in full: next phase +0x30 = 5; called by the save screens 821666C0/821684F8 when the save is done	claude
+821734C8	GSFlow_SaveConfirmCallback	probable	Message-box callback (set by GSFlow_Update phase 3): reads the choice (820D8318), closes the box, GSFlow_OnSaveChoice	claude
+82173520	GSFlow_Destroy	probable	vtable 820065F8 [1]: Sf3_ReleaseAndFree([825E221C]) and clears it	claude
+82173560	GSFlow_Destructor	probable	vtable 820065F8 [0]: StateNode dtor, operator_delete if flag	claude
+821735B8	GSFlow_Update	probable	vtable 820065F8 [4]: phases +0x2C/+0x30: 1 staff roll movie 'Staff' until closed, 2 fade [GM+0x100] until done, 3 save prompt (820D8EB0 message 7, callback GSFlow_SaveConfirmCallback), 4 save child, 5 back to title, 6 fade then 7 to battle	claude
+82173778	GSFlow_Constructor	probable	StateNode ctor, vtable 820065F8, one child SLCheckDevice_Create (82168A88)	claude
+821737E8	GSFlow_Create	probable	Allocates 0x34 bytes (GSFlow.cpp line 0x38), GSFlow_Constructor, stores [825E221C]	claude
 82173E20	Camera_StickToWorld	probable	(stick xy, out): the stick turned into a world direction on the ground by the battle camera [825E2344]	claude
 82173FCC	EmptyFunction	confirmed	Single blr	claude
 82173FEC	EmptyFunction	confirmed	Single blr	claude

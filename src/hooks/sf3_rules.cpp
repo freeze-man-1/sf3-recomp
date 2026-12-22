@@ -51,6 +51,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 #include "sf3_rules.h"
 
 #define SF3_RULE(name, symbol, result, output)                  \
@@ -1534,6 +1535,8 @@ AttackForecast ForecastAttack(PPCContext& ctx, uint8_t* base, uint32_t attacker,
 // Each hook logs the first native call, to show which ones a session reached.
 #define SF3_RULE(name, symbol, result, output)                                      \
   REX_HOOK_RAW(symbol) {                                                            \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     const Mode mode = GetMode();                                                    \
     if (mode == Mode::kOff) return __imp__##symbol(ctx, base);                      \
     if (mode == Mode::kCheck) return Checked(kRule_##name, ctx, base);              \
