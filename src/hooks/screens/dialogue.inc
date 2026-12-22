@@ -207,6 +207,10 @@ void Native_DialogScenarioManager_Destructor(PPCContext& ctx, u8* base) {
 // DialogScenarioManager_StartLineAudio(box): on the first line (+D54 == 0) of a scene with music
 // (+D1C, a BGM id; +D08 says so) keeps the name of the music playing (+10E0, empty if none), fades
 // it out over half a second and starts the scene's ("%d"); then the line's voice.
+void W_StartLineAudio(std::vector<Range>& w, const PPCContext& c, const u8* base) {
+  w.push_back({c.r3.u32, 0x10F8});
+  w.push_back({Load32(base, kAudio) + 0x219, 0x40});  // the music's name, which the new music replaces
+}
 void Native_DialogScenarioManager_StartLineAudio(PPCContext& ctx, u8* base) {
   const uint32_t box = ctx.r3.u32;
   Frame frame(ctx, base, 0xA0);

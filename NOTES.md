@@ -1730,3 +1730,60 @@ no longer decide anything).
   (two runs), 0 differences. Native play-tests: four battles (first battle three times, "Hunt in the
   Forest 1" from a later save, won by tools/battle_driver.py), no crash. BSImpulse_Setup was never
   called (which wheel command 0x18 is, is not known).
+
+## Dialogue, message boxes and the shared screens (2026-12-22)
+
+820D4E10..820E0010 and 8215FA28..82173218: 392 functions, all named, all but 11 native.
+
+How they work:
+- Dialogue scenes: DialogScenarioManager (825E17D0, 0x10F8 bytes), a state machine: load
+  DIALOG\<id>.txt, load the background and the two speakers' pictures, show a line, wait. A shows
+  the whole line, then the next one; Start skips to the end. +D10 the table of lines (0x28 bytes a
+  row), +D38 the text player (its typewriter is DialogText_Update). The labels 820D4C58 and
+  820D4CC8 "MotionPlayer_*" are that text player.
+- Message boxes: MsgBoxManager ([GlobalManager+F8]) has a pool of five (0x4E8 bytes each: +444 the
+  choices, +464 their count, +468 the selected one, +4DC the callback). MsgBoxManager_OpenV takes
+  the text, _OpenMessage an id of TEXT\MsgBox.txt. Every screen has its own X_OnMessageBox callback.
+- Drawing: nearly every 2D screen draws through Sprite_Draw (820DBB68: one scratch sprite at
+  825E1B14 takes the position, size, colour and image each time), IconManager_ApplyIcon (820DCF08,
+  12 kinds of icon) and the text drawer 821788B8. Alignment is one byte: low half left / centre /
+  right, high half top / middle / bottom.
+- UITransitionManager ([825E1FB8]) cuts the last frame into 40x20 tiles for the screen changes;
+  UIHelpBar ([825E1FBC]) is the row of button hints; CTargetCurve ([825E1FC0]) the targeting arcs.
+- Files: SLCheckDevice (825E2210) checks the storage device, then opens LoadFileList (825E2200) or
+  SaveFileList (825E220C). Those two are the same code compiled twice, with the fields 0x10 apart:
+  the native versions share one body and an offset table. Both work from the storage manager's
+  fields at [825E2838] +F44..+F7F and +113C..+1143 (+1140 busy). Sf3Audio_GetManager (8217E160)
+  returns that storage manager, not the sound one.
+- Character detail: WSCharDetail (825E2214, 0x193B0 bytes), and the same functions for a unit in
+  battle (BSCharDetail 825E20A0). +58 the page (1 status, with the turning 3D model at +18F70),
+  +18EA4 the character, +18F74 the unit in battle. FormatStatusTexts and CollectStats fill the
+  texts and numbers, the Draw*Page functions only lay them out.
+
+Native versions: src/hooks/sf3_screens.cpp and its parts in src/hooks/screens/, sites in
+src/sites/retail/screens*_sites.h. `SF3_NATIVE_SCREENS=off` runs the originals.
+
+`SF3_NATIVE_SCREENS=check` compares every call (src/hooks/sf3_journal.h). These functions draw, load
+files and play sounds, so they cannot simply run twice. The original runs for real while a journal
+records each call it makes: target, arguments, the stack bytes behind pointer arguments, the result
+and what it changed in the watched memory. Then the memory goes back and the native version runs
+with its calls answered from the journal; it stops at the first call that differs. Compared: the
+calls in order, the result, and the memory the function owns (its watch).
+- Only a hooked function can be recorded. Generated and hand-written hooks do it themselves;
+  screens_journal_sites.h adds pass-through hooks for the rest. A virtual call to a function
+  without a hook shows up as "call N is to X, native Y", where X is something Y calls: add Y there.
+- "The original made N calls, native 0" has mostly meant that the function reads something its own
+  calls change and the watch leaves out, so the native version saw the new value.
+- Not compared: writes to UI nodes the function finds during the call, and to memory it allocates.
+- C runtime calls run again in the replay. One that writes to memory outside the watch must not:
+  the message table's memcpy did, undid the original's work, and crashed the game later on.
+
+Still recompiled (11):
+- 820D8D38 MsgBoxManager_OpenV, 820D8EB0 MsgBoxManager_OpenMessage: variable arguments, passed on
+  as the caller's saved registers.
+- 820DD7F8 UITransition_UpdateDissolve: draws from rand(), so the check cannot run it twice.
+- 820DE850 TargetCurve_Build, 820DF2D8 Matrix_FromBasis, 820DF500 UINode_SetBasisTransform,
+  820DF8A0 UIGhost_Draw, 820DFE68 UIFollow_UpdateTransform, 8216E7C0 WSCharDetail_BuildModelMatrix,
+  82170048 WSCharDetail_UpdateModelPose: VMX128 vector maths, which would have to match the
+  recompiler's rounding exactly.
+- 82170440 WSCharDetail_Init: the same (a vector length from vrsqrtefp's estimate).

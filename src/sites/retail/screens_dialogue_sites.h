@@ -5,7 +5,7 @@ SF3_SCREEN(DialogScenarioManager_LoadNextActorTextures, sub_820D57A0, 0x820D57A0
 SF3_SCREEN(DialogScenarioManager_AreActorTexturesLoaded, sub_820D5878, 0x820D5878, Int, W_None)
 SF3_SCREEN(DialogScenarioManager_Constructor, sub_820D58C8, 0x820D58C8, Int, Self<0x10F8>)
 SF3_SCREEN(DialogScenarioManager_Destructor, sub_820D5988, 0x820D5988, Void, Self<0x10F8>)
-SF3_SCREEN(DialogScenarioManager_StartLineAudio, sub_820D59E8, 0x820D59E8, Void, Self<0x10F8>)
+SF3_SCREEN(DialogScenarioManager_StartLineAudio, sub_820D59E8, 0x820D59E8, Void, W_StartLineAudio)
 SF3_SCREEN(DialogScenarioManager_ShowLine, sub_820D5B68, 0x820D5B68, Void, W_DialogScene)
 SF3_SCREEN(DialogScenarioManager_OnEnterState, sub_820D5FF0, 0x820D5FF0, Void, Self<0x10F8>)
 SF3_SCREEN(DialogScenarioManager_Update, sub_820D6100, 0x820D6100, Void, W_DialogScene)
