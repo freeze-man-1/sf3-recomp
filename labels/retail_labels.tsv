@@ -982,16 +982,84 @@ address	name	status	evidence	source
 821689A0	SLCheckDevice_Destructor	probable	SLCheckDevice vtable 82006438 [0]; the storage device check before the load or save list; instance at [825E2210]	claude
 821689F8	SLCheckDevice_Draw	probable	SLCheckDevice vtable 82006438 [5]; the storage device check before the load or save list; instance at [825E2210]	claude
 82173420	EmptyFunction	confirmed	Single blr	claude
+82173858	BytePair_Equal	probable	compares two 2-byte (tile coordinate) values byte by byte, returns 1 if both equal	claude
+82173888	Vec3_Equal	probable	compares three floats at +0/+4/+8 of r3 and r4 with fcmpu, returns 1 if all equal	claude
+821738C8	Vec2_Equal	probable	compares two floats at +0/+4 of r3 and r4, returns 1 if equal; used by Widget_SetPosition	claude
+821738F8	Color_PackArgb	probable	(a,r,g,b) -> a<<24|r<<16|g<<8|b with rlwimi; used by Widget_InheritColor	claude
+82173910	Color_GetA	probable	(c >> 24) & 0xFF	claude
+82173920	Color_GetR	probable	(c >> 16) & 0xFF	claude
+82173930	Color_GetG	probable	(c >> 8) & 0xFF	claude
+82173940	Color_GetB	probable	c & 0xFF	claude
+82173948	Random_FloatBetween	probable	(min,max): min + rand() * (1/32768) * (max-min); name from src/hooks/sf3_appdata.cpp	claude
+821739A8	Random_Chance	probable	Random_FloatBetween(0,1) < p	claude
+821739F8	SceneData_ReadElement	probable	XML element callback: SceneData FogOn/FogDist/FogColor/Ambient into [825E2344], ScenePostProcess Bloom/Saturate/Haze into the post-process object (8217ADF0), World Ambient into [825E2344]+0x170; name from src/hooks/sf3_appdata.cpp	claude
+82173C48	SceneData_Load	probable	resets post-process (8217ADF0/8217AE00) then walks the XML node's children with callback SceneData_ReadElement (821739F8) via 821239F0	claude
+82173CA0	Path_StageFile	probable	sprintf into 825E2220 'STAGE\%06d\%07d%s' with n/10, n, suffix; returns 825E2220	claude
+82173CF8	Path_SceneFile	probable	sprintf into 825E2220 'SCENE\%05d\%07d%s' with n/100, n, suffix; returns 825E2220	claude
+82173D50	Float_ClampUnit	probable	clamps f1 to [0,1] (fcmp with 1.0, fsel with 0.0); name from src/hooks/sf3_appdata.cpp	claude
+82173D78	Sound_LoadMenuCues	probable	loads cues '5020000'..'5020007' through 8217CF60 on the sound manager [825E2834]	claude
 82173E20	Camera_StickToWorld	probable	(stick xy, out): the stick turned into a world direction on the ground by the battle camera [825E2344]	claude
+82173EB8	Text_SetFontColors	probable	splits two packed colors into byte arrays and calls font [[825E2484]+0x13C] vtable +0xC with both	claude
+82173F30	Direction_Opposite	probable	maps 0<->1, 2<->3, other -> 4	claude
+82173F70	Pair_Set	probable	stores r4 at +0 and r5 at +4; called by Progress_Ctor	claude
+82173F80	Task_Constructor	probable	sets vtable 820066F4, +4 (update enabled) = 1, +8 (draw enabled) = 1	claude
+82173FA0	Task_Destructor	probable	sets vtable 820066F4	claude
+82173FB0	Task_UpdateIfActive	probable	if +4 nonzero tail-calls vtable +8 (update)	claude
 82173FCC	EmptyFunction	confirmed	Single blr	claude
+82173FD0	Task_DrawIfVisible	probable	if +8 nonzero tail-calls vtable +0xC (draw)	claude
 82173FEC	EmptyFunction	confirmed	Single blr	claude
+82173FF0	Task_ScalarDeletingDestructor	probable	vtable 820066F4[0]: sets vtable 820066F4, operator_delete if flag bit 0	claude
+82174038	MainScene_FreeBufferTable	probable	frees the six 0x10-byte entries' pointers of [825E2338] and the table through App_Free, zeroes 825E2324..825E2338; called by MainScene_Release	claude
+821740C0	AppFlowBase_Constructor	probable	sets vtable 82006710, +4 (running stage) = 0; base of AppFlow (82174280)	claude
+821740D8	AppFlowBase_Destructor	probable	sets vtable 82006710	claude
+821740E8	AppFlowBase_UpdateStage	probable	vtable 82006710[1]: creates the stage by vtable +0x10 when +4 is 0, updates it (stage vtable +8) until stage+4 is set, then starts a fade (820DD580 on [825E1FB8], 3), waits for [[825E1FB8]+0x1CE84]==0 and destroys it by vtable +0x14	claude
+821741D8	AppFlowBase_DrawStage	probable	vtable 82006710[2]: if stage +4 and drawable +8, tail-calls stage vtable +0xC	claude
 82174204	EmptyFunction	confirmed	Single blr	claude
+82174208	AppFlowBase_DrawStageOverlay	probable	vtable 82006710[3]: if stage +4 and drawable +8, tail-calls stage vtable +0x10	claude
 82174234	EmptyFunction	confirmed	Single blr	claude
+82174238	AppFlowBase_ScalarDeletingDestructor	probable	vtable 82006710[0]: sets vtable 82006710, operator_delete if flag bit 0	claude
+82174280	AppFlow_Constructor	probable	AppFlowBase ctor, vtable vt_AppFlow 82006728, +0xC next stage = 3 (logo), +0x10 = 0, then GlobalManager_CreateAll	claude
+821742D0	AppFlow_CreateStage	probable	vt_AppFlow[4]: applies a pending loaded save (GlobalManager +0xC0/+0xC4, Progress_ApplyLoaded), constructs the stage numbered +0xC (1 battle 820E1778, 2 world map 82134A88, 3 logo 821594B0, 4 title 82159D00, 5 party 8215B8E0, 6 82173268, 7 8215FF90), moves +0xC to +0x10, calls its vtable +4	claude
+82174400	AppFlow_DestroyStage	probable	vt_AppFlow[5]: (this, stage) tail-calls stage vtable +0x14	claude
+82174418	AppFlow_SetNextStage	probable	stores r4 at +0xC (next stage number)	claude
+82174420	AppFlow_RequestStage	probable	if a stage runs (+4): +0xC = n and stage+4 = 1 (end it)	claude
+82174440	AppFlow_Draw	probable	vt_AppFlow[2]: branches to AppFlowBase_DrawStage	claude
+82174448	AppFlow_DrawOverlay	probable	vt_AppFlow[3]: AppFlowBase_DrawStageOverlay between 821F4BC8/821F4C88 on the display object [825E89E4]	claude
+82174498	AppFlow_Update	probable	vt_AppFlow[1]: when timer +0x14 > 20 reseeds Random_Seed with it in ms, adds dt, updates the input (820C75D0 on [GlobalManager]+0), then AppFlowBase_UpdateStage	claude
+82174530	AppFlow_Destructor	probable	vtable vt_AppFlow, destroys the stage (vtable +0x14), GlobalManager_DestroyAll, deletes [825E17F8], AppFlowBase_Destructor	claude
+821745B0	AppFlow_ScalarDeletingDestructor	probable	vt_AppFlow[0]: AppFlow_Destructor then operator_delete if flag bit 0	claude
+82174600	Vec2_DistanceSquared	probable	(x1,y1,x2,y2) -> (x2-x1)^2 + (y2-y1)^2; name from src/hooks/sf3_appdata.cpp	claude
 82174618	Tile_Distance	confirmed	|r5-r3| + |r6-r4|, the tile distance attack ranges use	claude
+82174638	Direction_ToVector	probable	out = 0 vector, then dir 0: x=-1, 1: x=1, 2: z=-1, 3: z=1	claude
+821746A0	TilePos_DirectionTo	probable	(a,b signed byte pairs): 0 if b left, 1 right, 2 up, 3 down, 4 same or diagonal	claude
+82174718	TilePos_Step	probable	(pos u16, dir): 0 x-1, 1 x+1, 2 y-1, 3 y+1, returns the new pair	claude
 82174778	Weights_PickRandom	confirmed	Random index in proportion to integer weights, -1 if none	claude
 82174808	Weights_Normalize	confirmed	Divides the positive floats by their sum	claude
 82174870	Array_AddUnique	confirmed	Appends a value unless present or full	claude
+821748D8	Compare_Int32	probable	qsort comparator on two int32: -1, 0 or 1	claude
+82174908	Array_SortInt32	probable	qsort(r5, r3, r4, Compare_Int32)	claude
+82174928	MainScene_Construct	probable	stores this in [825E2344], memset 0x180, +0x170 (world ambient) = 0xFF000000	claude
+82174988	MainScene_Init	probable	(825E2344): FONT\JAPFONT.XBF path (loader stubbed to ReturnZero) into [825E26A0], new AppFlow (main.cpp line 0x84) into +0x114 and g_AppFlow 825E2340, light 821E0B70(0) into +8 and its vtable +0x18	claude
+82174A98	MainScene_Update	probable	light +8 vtable +0x28 (apply), then AppFlow +0x114 vtable +4 (update, dt)	claude
+82174B00	MainScene_Draw	probable	Z on, fog state from +0x160/+0x164/+0x168 via 821E0300, then AppFlow vtable +8 (draw)	claude
+82174B88	MainScene_DrawOverlay	probable	fog off, Z off, blend SrcAlpha/InvSrcAlpha, then AppFlow vtable +0xC	claude
+82174C10	Object_SetName	probable	copies a C string to +0x14 (the root path) with memcpy; name from src/hooks/sf3_appdata.cpp	claude
+82174C40	MainScene_SetWorld	probable	(825E2344, world): detaches the old world +0 from light +8, +4 and the camera [825E2484]+0x134 (vtable +0x18), attaches the new one (vtable +0x14), stores it in +0 and [825E2484]+0x130	claude
+82174D48	MainScene_SetAmbient	probable	packed color -> light +8 floats +0x20..+0x2C (each byte / 255)	claude
+82174DE0	Color_ToArgb	probable	packs light +8 floats +0x20..+0x2C times 255 into a u32; name from src/hooks/sf3_appdata.cpp	claude
+82174E70	MainScene_SetFogEnable	probable	stores r4 at +0x160	claude
+82174E78	MainScene_SetFogColor	probable	packs four bytes into +0x164	claude
+82174E90	MainScene_SetFogDistance	probable	stores f1 at +0x168	claude
+82174E98	MainScene_Release	probable	frees AppFlow +0x114 (Sf3_ReleaseAndFree), +0x150 (App_Free), light +8 (821E0CB0), clears +0, MainScene_FreeBufferTable; called by AGApp_Shutdown	claude
+82174F10	MainScene_DrawWorld	probable	if world +0: sets ambient +0x170, applies light, world vtable +0x10(0), restores the ambient	claude
+82174FB0	MainScene_CopyCameraVectors	probable	camera [[825E2484]+0x134]+8 vtable +8, copies its vectors +0x20/+0/+0x10 into +0x120/+0x130/+0x140	claude
+82175028	BytePairs_Contains	probable	(count, list, pair): 1 if a 2-byte entry equals pair; name from src/hooks/sf3_appdata.cpp	claude
+82175080	Rect_Intersect	probable	signed byte rect: out[0..1] = max, out[2..3] = min of a and b; used by MoveGrid_SetupRange	claude
+82175108	BytePairs_Find	probable	(pair, count, list): 1 if found; name from src/hooks/sf3_appdata.cpp	claude
+82175160	State_Constructor	probable	sets vtable 8200676C, +4 parent 0, +8 0, +0xC 1	claude
+82175188	State_Destructor	probable	sets vtable 8200676C; called by ~50 scene node destructors	claude
 82175198	State_SetNext	probable	(state, next): the state machine changes to next on its next update	claude
+821751A8	State_ScalarDeletingDestructor	probable	vtable 8200676C[0]: sets the vtable, operator_delete if flag bit 0	claude
 821751F0	StateNode_ApplyPending	confirmed	If a state is pending at +0x14: Exit (vtable +0xC) of the current one at +0x10, the pending one becomes current, its Enter (vtable +8), pending cleared	claude
 82175260	StateNode_DrawChild	probable	Calls the current child's (+0x10) vtable +0x14; shared by every state node vtable	claude
 8217527C	EmptyFunction	confirmed	Single blr	claude
@@ -1001,10 +1069,102 @@ address	name	status	evidence	source
 821752BC	EmptyFunction	confirmed	Single blr	claude
 821752C0	StateNode_JumpTo	confirmed	Sets the pending state (+0x14) to r4 and clears the current one (+0x10) without its Exit; read at runtime as the title flow's child changes	claude
 821752D0	StateMachine_Update	confirmed	(machine, dt in f1) calls the current state's update (vtable +10), e.g. BSMove_Update; also StateNode_Update: StateNode_ApplyPending, then the current child's (+0x10) update (vtable +0x10) with the frame time; the game's scene and menu tree are nodes like this	claude
+82175328	StateMachine_Destructor	probable	vtable 82006784: calls vtable +4 on each child of the array +0x20 (count +0x24), frees the array object +0x18 (820DF280), State_Destructor; called by the scene node destructors	claude
+821753A0	StateMachine_AddState	probable	appends to the array +0x20 if count +0x24 < capacity +0x28, sets child+4 (parent) = this	claude
+821753D8	StateMachine_Constructor	probable	State_Constructor, vtable 82006784, +0x10/+0x14 (current/pending) 0, array object +0x18 (vtable 82001FB0) empty	claude
+82175438	AppPlatform_Get	probable	returns [825E7EB8], the platform object (vtable 82006918) that gives the screen size	claude
+82175448	App_Malloc	probable	branches to malloc; name from src/hooks/sf3_appdata.cpp	claude
+82175450	App_AllocZeroed	probable	malloc then memset 0; name from src/hooks/sf3_appdata.cpp	claude
+82175498	App_Free	probable	free(p), returns p; name from src/hooks/sf3_appdata.cpp	claude
+821754C8	Float_LerpClamped	probable	a + (b-a)*clamp(t,0,1); name from src/hooks/sf3_appdata.cpp	claude
+82175500	Widget_Destructor	probable	sets vtable 8200679C then Task_Destructor	claude
+82175510	Widget_ComputeAnchoredPos	probable	(out, widget, parent, pos, size, flags): x anchor by flags&0xF (left/center/right), y by flags&0xF0, plus parent +0x20	claude
+821755D8	Widget_InheritColor	probable	(this, parent, color): if parent, multiplies each channel with parent +0x34 /255 (Color_Get*, Color_PackArgb)	claude
+82175688	Widget_Update	probable	vtable 8200679C[2]: calls vtable +0x20 then +0x24 (position, color)	claude
+821756D8	Widget_Constructor	probable	Task_Constructor, vtable 8200679C, +0x14 flags, +0x18 pos, +0x28 size, +0x30/+0x34 color -1, computes +0x20 with Widget_ComputeAnchoredPos	claude
+821757A8	Widget_ScalarDeletingDestructor	probable	vtable 8200679C[0]	claude
+82175800	Widget_SetPosition	probable	if new pos differs (Vec2_Equal) stores it at +0x18 and sets dirty bit 1 in +0x10	claude
+82175860	Widget_SetColor	probable	if differs stores +0x30 and sets dirty bit 2 in +0x10	claude
+82175890	Widget_UpdatePosition	probable	vtable 8200679C[8]: if dirty bit 1, recomputes +0x20 relative to parent +0xC, returns 1 if it changed, clears the bit	claude
+82175928	Widget_UpdateColor	probable	vtable 8200679C[9]: if dirty bit 2, +0x34 = Widget_InheritColor(parent, +0x30), returns changed, clears the bit	claude
+821759B0	WidgetGroup_ChildCount	probable	returns +0x54 (the child list's count)	claude
+821759B8	AGList_ScalarDeletingDestructor	probable	vtable 820067C4[0]: AGList_FreeStorage then operator_delete	claude
+82175A10	AGList_Reserve	probable	AGList_FreeStorage, then allocates n*12 bytes (AGSTL.h line 15) into +8, +0x20 = n	claude
+82175A80	AGList_InsertBefore	probable	links node r4 before r5 (or before the head if r5 not in the list) in the list r3 (+0 head, +4 tail)	claude
+82175B00	AGList_Erase	probable	(out, list, iter): if found in the used list +0xC, unlinks (List_Remove), moves to the free list +0x14 (List_InsertAfter), count +0x1C - 1, out = next	claude
+82175B90	WidgetGroup_AddChild	probable	sets child +0xC parent, dirty bits 1|2, pushes on list +0x38 (820D88F0)	claude
+82175C00	WidgetGroup_DetachAll	probable	clears each child's parent and marks it dirty, then clears the list +0x38 (820D89C0)	claude
+82175C68	WidgetGroup_UpdateChildren	probable	Task_UpdateIfActive on each child of the list +0x44	claude
+82175CB8	WidgetGroup_UpdatePosition	probable	vtable 820067C8[9]: Widget_UpdatePosition, marks children dirty when it moved	claude
+82175D20	WidgetGroup_UpdateColor	probable	vtable 820067C8[10]: Widget_UpdateColor, marks children color-dirty when it changed	claude
+82175D88	AGList_RemoveValue	probable	finds the node whose +8 is *r4, AGList_Erase, returns 1; else 0	claude
+82175DF0	WidgetGroup_Destructor	probable	vtable 820067C8, releases each child (Sf3_ReleaseAndFree), frees the list +0x38, Widget/Task destructor	claude
+82175E70	WidgetGroup_RemoveChild	probable	clears child parent, marks dirty, AGList_RemoveValue on +0x38	claude
+82175EE0	WidgetGroup_ReserveChildren	probable	AGList_Reserve(+0x38, n) and builds its free list (820D89C0)	claude
+82175F18	WidgetGroup_Update	probable	vtable 820067C8[3]: Widget_Update then WidgetGroup_UpdateChildren	claude
+82175F60	WidgetGroup_DrawChildren	probable	vtable 820067C8[4]: Task_DrawIfVisible on each child	claude
+82175FA0	WidgetGroup_RemoveInactive	probable	removes every child whose +4 (active) is 0	claude
+82176008	WidgetGroup_Constructor	probable	Widget_Constructor, vtable 820067C8, list at +0x38 (vtable 820067C4) zeroed	claude
+82176078	WidgetGroup_ScalarDeletingDestructor	probable	vtable 820067C8[0]: WidgetGroup_Destructor then operator_delete	claude
+821760C8	RandomState_Seed	probable	Knuth subtractive generator: 55 words from seed (index 21*i mod 55), 4 mixing rounds, +0xE0 = 31, +0xDC = 0; state used by Random_Below	claude
+82176160	Random_Seed	probable	RandomState_Seed(825E2360, seed)	claude
 82176170	Random_Below	confirmed	Subtractive lagged random generator at 825E2360, modulo r3	claude
+821761F8	Sound_PlayCueById	probable	if id > 0: sprintf '%07d', Sf3Audio_PlayCue([825E2834], name, id/100000 == 17, 0)	claude
+82176268	Sound_PlayBgmById	probable	if id > 0: sprintf '%07d', Sf3Audio_PlayBgmWma([825E2834], name)	claude
+821762B0	Camera_StickToWorldOut	probable	(out, stick): Camera_StickToWorld(stick, out), returns out	claude
+821762E8	Effect_StopById	probable	820CCFA8([825E1804], id): sets the running (state 2) effect with that id to state 3	claude
+821762F8	Actor_LinkAndPlayMotion	probable	(actor, other, motion): 820CCC18 links other (+0x178), +0x148 motion, +0x164 = 1, vtable +0x28(1,1)	claude
+82176368	Model_GetPosition	probable	model vtable +8 (world matrix), copies its row +0x30 (x,y,z) to out	claude
+821763C8	Actor_SetPosition	probable	moves actor model +8 by target - current position through model vtable +0x20(delta, 2)	claude
+821764A0	Actor_RotateAboutSelf	probable	rotates the model +8 by angle f1 about axis r4 around its own position (model vtables +4, +0x20, +0x28)	claude
+821765B0	Matrix_OrientTowards	probable	turns a 4x4 matrix's rows to face a target point (normalize with rsqrt estimate, eps 1e-10), 0 if too close	claude
+82176720	Actor_PlaceAndPlayMotion	probable	Actor_SetPosition, +0x148 motion, +0x164 = 1, vtable +0x28(1,1)	claude
+82176788	Actor_TurnToDirection	probable	normalizes the direction (820C76D0), angle from the model's facing with acos in degrees, Actor_RotateAboutSelf about (0,1,0)	claude
+821768B8	Model_LookAtPoint	probable	copies the model matrix (vtable +8), Matrix_OrientTowards the point, sets it back (vtable +0x2C)	claude
+82176970	Model_LookAtModel	probable	as Model_LookAtPoint with the other model's position (+0x30 of its vtable +8 matrix)	claude
+82176A40	Actor_PlaceTurnAndPlayMotion	probable	Actor_SetPosition, Actor_TurnToDirection, +0x148 motion, +0x164 = 1, vtable +0x28(1,1)	claude
+82176AA8	AGApp_Constructor	probable	821DDF80 base ctor, vtable 820067FC, +0x14C 0, [825E2484] = this, root 'game:\' (821DE248), XSetFileCacheSize(0x200000)	claude
+82176B20	AGApp_Destructor	probable	sets vtable 820067FC, clears [825E2484], tail-calls 821DE018	claude
+82176B40	AGApp_ReadPad	probable	copies the active pad (821E3018 array + 0x60 * manager+4) into the input block +0x148 (825E2444): connected, buttons, triggers, sticks * 1000; zeroed while a fade runs ([[825E1FB8]+0x1CE84]==1)	claude
+82176D68	AGApp_Update	probable	AGApp vtable 820067FC[4]: fade 820DD938, sound 8217D6B8, closes a finished movie, profile changes (82180CD0: gamer names into 825E2490, on sign-out back to the title via AppFlow_SetNextStage 4), then AGApp_ReadPad, MainScene_CopyCameraVectors, post-process 8217B5E0 and MainScene_Update	claude
+82177090	Model_DrawShadow	probable	draws model +0x1C (vtable +0x10, 0x20) with shader [825E2478] (Shadow.obj), then restores [825E2468] (Basic.obj)	claude
+821770F0	AGApp_DrawOverlay	probable	font [[825E2484]+0x13C] vtable +0x10 (begin), MainScene_DrawOverlay, vtable +0x20 (end)	claude
+82177158	AsyncWorker_CreateInstance	probable	Singleton.h: [825E2114] = new 0x8C object 8217C748 (CreateEventA, CreateThread) if not yet made	claude
 821771C8	AGApp::scalar_deleting_destructor	probable	In vtable 820067FC[0]; calls operator_delete/free (821E88B8/8220BF38)	gemini
+82177230	AGApp_Init	probable	AGApp vtable 820067FC[1] (AGApp.cpp): camera (821E0AE0) +0x134, video settings [825E2840], AppResMgr, four fonts 'Font\HGRSMP360.ttf' at +0x138, MainScene [825E2344], sound [825E2834], movie [825E2830], profile [825E2838], shaders Basic/BasicEffect/Shadow/BasicWorld/BasicOccluder/Particle.obj	claude
+82177770	AGApp_DrawSceneCallback	probable	passed by AGApp_Frame to the post-process (8217B070): MainScene_Draw, then the post-process debug text 8217BCD8 when enabled	claude
+821777B0	Battle_DrawUnitShadows	probable	for each unit record of [g_Battle+0x58] (TableRecords_At): Model_DrawShadow of +0xB0, and +0xB4/+0xB8 when the motion allows	claude
 82177870	AGApp_Frame	probable	AGApp vtable 820067FC [5]: per-frame update and draw of the managers and the app's current scene	claude
 821779F0	AGApp_Shutdown	probable	AGApp vtable 820067FC [2]: releases the global managers (825E2344, 825E2834, 825E2830 ...)	claude
+82177BC0	File_ReadAll	probable	(path, size*): AppResMgr [825E89E0] vtable +0x60; returns the data, size to *r4; sf3_tables.cpp calls it 'reads a whole file'	claude
+82177C28	Camera_ProjectToScreen	probable	projects a world point with the camera [[825E2484]+0x134] view/projection (vtables +0x44/+0x48) and the display scale [825E89E4]; scales off-screen points by 2	claude
+82177E50	GridMesh_EmitCellQuad	probable	writes 4 vertices (stride 0x30) and 8 index words (two triangles plus flag) for one grid cell	claude
+82177EE8	GridMesh_BuildCells	probable	walks the grid's rows +0 and columns +4 (cells 2 bytes, rows 0x50 bytes from +0x24), GridMesh_EmitCellQuad for each flagged cell, returns vertex and index counts	claude
+82177FF0	GridMesh_BuildNetwork	probable	builds the '%sNetwork' textured mesh of the grid into +0xCAC (GridMesh_BuildCells, AppResMgr vtable +0x40 texture, packs vertices 0x18 and u16 indices)	claude
+82178198	GridMesh_BuildQuad	probable	builds a 4-vertex 2-triangle mesh into +0xCB4	claude
+82178340	SaveFiles_CheckForPad	probable	(out[2], pad 0..3): 8217F268 then for 'SF3NewMission' and 'SF3NewMission2' out[i] = 8217F3D0 found; called by TSTitle_Update	claude
+821783D8	AppPlatform_Constructor	probable	821DDA28 base ctor, vtable 82006918, +0x10 = 0	claude
+82178420	AppPlatform_Destructor	probable	sets vtable 82006918, tail-calls 821DDA50	claude
+82178430	AppPlatform_SetupHeaps	probable	vtable 82006918[9]: 821DE548 with sizes {0x4000000, 0x2000000, 0x2000000, 0x2000000}	claude
+82178470	AppPlatform_VFunc12	probable	vtable 82006918[12]: branches to 821DF200	claude
+82178478	AppPlatform_GetFrameRate	probable	vtable 82006918[4]: returns 60.0 (at 820038F0)	claude
+82178488	AppPlatform_GetWidth	probable	vtable 82006918[5]: float of [825C0A08]	claude
+821784A8	AppPlatform_GetHeight	probable	vtable 82006918[6]: float of [825C0A0C]	claude
+821784C8	AppPlatform_GetTimeSeconds	probable	vtable 82006918[7]: u32 from 821815B8 (labelled GetProcessHeap) times 0.001	claude
+82178508	AppPlatform_SetResolution	probable	vtable 82006918[10]: [825C0A08] = 1280, [825C0A0C] = 720	claude
+82178528	AppPlatform_CreateDevice	probable	vtable 82006918[11]: fills 0x7C-byte present parameters (1280x720, A8R8G8B8 18280186, D24S8 2D200196) and calls 821E09D0	claude
+821785C0	AppPlatform_VFunc14	probable	vtable 82006918[14]: branches to 821E0D50	claude
+821785C8	AppPlatform_ScalarDeletingDestructor	probable	vtable 82006918[0]	claude
+82178620	GridMesh_Draw	probable	sets texture +0 (821DFFE8), draws (821E05F8) with vertices +4/+8, indices +0xC/+0x10, primitives +0x14, matrix +0x20	claude
+82178688	GridMesh_Free	probable	releases texture +0 (AppResMgr vtable +0x44), frees +0xC and +4	claude
+821786E0	GridMesh_InitTransform	probable	stores an identity matrix at +0x20..+0x5F	claude
+82178720	ScreenQuad_SetColor	probable	packs (a,r,g,b) into the four vertex colors of the quad at 825E2708	claude
+82178750	Draw_FilledRect	probable	fills the quad 825E26A8 (x,y,w,h, color), no texture, UIRenderer_DrawIndexedUP 4 vertices 2 triangles	claude
+82178810	Text_FontVFunc2	probable	tail-calls vtable +8 of the font [[825E2484] + 0x138 + 4*(r3+0x38)]	claude
+82178838	Text_Measure	probable	tail-calls vtable +4 (text width) of the font [[825E2484] + 0x138 + 4*(r3+0x38)]	claude
+82178860	AGList_FreeStorage	probable	frees +8 through the allocator [825C8DB0]+4, zeroes +8 and +0x20	claude
+821788B8	Text_Draw	probable	font by +0x38: align 1 center / 2 right by measured width, color (vtable +0xC), draws at x,y plus the screen offset [825E2840]+0x38/+0x3C (vtable +0x1C)	claude
+821789F8	Text_DrawInRect	probable	font by +0x38: color (vtable +0xC), draws text in a rectangle offset by [825E2840]+0x38/+0x3C (vtable +0x14)	claude
 82178B10	Draw2D_DrawTextShadowed	probable	(draw2d, x f1, y f2, ..., text r6, align r7, colour r8, shadow colour r9) calls the text draw 821788B8 twice: at x+1,y+1 (1.0 at 82000CEC) with r9, then at x,y with r8	claude
 82178BB0	Draw2D_ReserveTextureNodes	probable	(list at Draw2D+0x3C, n) frees the old block (82178860) and allocates n*0x18 node bytes through the game allocator [825C8DB0] with .\Utility\AGSTL.h, line 0xF; +8 block, +0x20 capacity	claude
 82178C20	Draw2D_ResetTextureNodes	probable	(list) clears +0xC..+0x18 and links each 0x18-byte node of the block +8 (capacity +0x20) into the free list +0x14 with List_InsertAfter; +0x1C count = 0	claude
