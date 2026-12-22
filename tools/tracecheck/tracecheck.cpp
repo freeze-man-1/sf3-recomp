@@ -157,14 +157,14 @@ void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t, uint32_t to
     if (g_change_locals)
       for (int i = 0; i < 8; ++i) {
         const uint32_t p = args[i]->u32;
-        if (p >= top || p < top - 0x8000 || (p & 3) || !g_memory.contains(p) || Draw() % 2) continue;
+        if (p >= top || p < top - 0x10000 || (p & 3) || !g_memory.contains(p) || Draw() % 2) continue;
         const uint32_t w = MadeWord(Draw());
         for (uint32_t k = 0; k < 4; ++k) SetMemory(p + k, uint8_t(w >> (8 * (3 - k))));
       }
     if (g_change_memory && !known.empty()) {
       std::vector<uint32_t> words;
       for (const auto& [a, v, used] : known)
-        if ((a & 3) == 0 && (a >= top || a < top - 0x8000) && (a < 0x82000000u || a >= 0x825D0000u)) words.push_back(a);
+        if ((a & 3) == 0 && (a >= top || a < top - 0x10000) && (a < 0x82000000u || a >= 0x825D0000u)) words.push_back(a);
       std::sort(words.begin(), words.end());
       if (!words.empty()) {
         const uint32_t a = words[Draw() % words.size()], w = MadeWord(Draw());

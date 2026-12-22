@@ -116,7 +116,7 @@ class Record {
     calls_.back().left = Read(ctx);
     segments_.emplace_back();
   }
-  bool InFrame(uint32_t a) const { return a < sp_ && a >= sp_ - 0x8000; }
+  bool InFrame(uint32_t a) const { return a < sp_ && a >= sp_ - 0x10000; }
 
   u8* base_;
   uint32_t sp_;
