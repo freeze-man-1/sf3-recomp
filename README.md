@@ -26,7 +26,7 @@ ordinary PC program.
 ## The launcher and in-game menu
 
 Every setting is in one menu, before the game and while you play (Escape, or Guide on a controller), in tabs:
-Game, Display, Audio, Controls, Achievements and About. The controller's buttons and the keys can be changed on the
+Game, Display, Audio, Controls, QoL, Achievements and About. The controller's buttons and the keys can be changed on the
 Controls tab, and it all works with a controller alone.
 
 <p align="center">
@@ -35,6 +35,14 @@ Controls tab, and it all works with a controller alone.
 <p align="center">
   <img src="docs/screenshots/launcher-display.png" alt="The Display tab: renderer, display mode, window size, VSync, frame rate limit" width="356">
   <img src="docs/screenshots/launcher-audio.png" alt="The Audio tab: volume sliders and slide switches" width="356">
+</p>
+
+The QoL tab holds the battle options: walking through allies, walking to a tile you pick or click, faster walks
+and enemy turns, a damage forecast, the enemies' threat range and items from broken boxes.
+
+<p align="center">
+  <img src="docs/screenshots/launcher-qol.png" alt="The QoL tab: walk through allies, walk to the cursor, click a tile to move, always walk fast, fast-forward enemy turns" width="356">
+  <img src="docs/screenshots/launcher-qol-2.png" alt="The QoL tab, further down: damage forecast, enemy threat range and its key, collect items from broken boxes" width="356">
 </p>
 
 ## Features
