@@ -1787,3 +1787,16 @@ Still recompiled (11):
   82170048 WSCharDetail_UpdateModelPose: VMX128 vector maths, which would have to match the
   recompiler's rounding exactly.
 - 82170440 WSCharDetail_Init: the same (a vector length from vrsqrtefp's estimate).
+
+Check runs of 2026-12-22 (`SF3_NATIVE_SCREENS=check`): options, load and save lists, HQ, equipment
+room, all character detail pages, Converse, briefing and battles. The last run of each route had no
+differences and no crash. Converse found one mistake in the check itself (the playing music's name
+was not watched); fixed and run again.
+
+Native but never reached by those runs, so only compared by reading: ColorFadeList_HasType and
+_IndexOf, CutIn_Draw and _LoadAnimation, DialogRenditionStage_* (3, a debug screen),
+DialogScenarioManager_Destructor, GameClearStage_Init, MissionTextTable_Destructor,
+MsgBoxFrame_Draw9Slice, SceneLight_ApplyLights, _DetachLights, _Release and _SetLightParams,
+SelectMenu_DrawItems, _GetFrameRect, _Layout and _MoveCursor, TargetCurve_ShowWhole,
+UIAnimGroup_DrawTrail, _Release and _Update. Cut-ins, scene lights and unit animations belong to
+Impulse and special attacks; a battle where those are used would cover most of them.
