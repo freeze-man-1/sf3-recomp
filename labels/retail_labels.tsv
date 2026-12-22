@@ -85,12 +85,51 @@ address	name	status	evidence	source
 820C7370	Input_Stick	probable	(input, out, dead zone in f1) copies the input's first 16 bytes (a stick's x, y and more) to out, x and y within the dead zone made 0, all 0 while the gate (Input_SetGate) is closed; returns whether x or y is left non-zero	claude
 820C7428	Input_Update	confirmed	(input, dt in f1, ...): per frame, each button's slot from the pad: 0 up, 1 pressed, 2 held. Buttons: 0 A, 6 LB, 7 RB, 8 LT, 9 RT, 12-15 d-pad (keys held on the window, slots read back)	claude
 820C8758	swprintf	confirmed	PowerPC varargs wrapper: saves r5..r10 to stack and calls vswprintf (8220A7D0), 345 callers	gemini
+820C8C00	Game_PlayTime	confirmed	Returns the progress block's u32 +10, the play time Save_Update stamps	claude
+820C8CF8	Game_Money	confirmed	Returns the progress block's u32 +1480, the money	claude
+820C8D20	Game_AddMoney	confirmed	Calls Progress_AddMoney on [GlobalManager+C4]	claude
+820C8F48	Game_ProgressStats	probable	Returns the progress block +14, the stats 82116738 writes and Progress_UpdateRecords keeps the best of	claude
 820C94F8	Tables_FindSkillText	confirmed	FindById of SKILL.DSP	claude
 820C9AB8	Tables_FindAbility	confirmed	FindById of the ability table	claude
 820C9B10	Tables_FindSkill	confirmed	FindById of the skill table	claude
 820C9C60	Tables_FindEquip	confirmed	FindById of the equipment table	claude
 820CA4F0	Inventory_AddItem	probable	(inventory = [GlobalManager+C0]+3834, item id, count) looks the item up and adds the count (ItemCounts_Add)	claude
+820CA650	Progress_Reset	probable	Keeps the best records (r3 != 0) and the play time, rebuilds the block (820CA888/820CA8E0, Progress_InitArmies), stores the mission and event lists into it (82131060, 8212FFF0)	claude
+820CA738	Progress_ApplyLoaded	probable	After a load: rebuilds the mission list (82131A30) and the event list (82130088) and the GlobalManager +F4 list from the block	claude
+820CA848	Progress_Ctor	confirmed	Constructor of the 27520-byte progress block GlobalManager_CreateAll makes for [GlobalManager+C4]	claude
+820CA900	Progress_InitHeader	confirmed	Sets the block's bytes +0..+2 to 3 and +3 to 1 (before the saved part)	claude
+820CA920	Progress_ClearRuntime	confirmed	Clears the 13248 bytes at +37A0, the part after the saved 14232 bytes	claude
+820CA958	Progress_CharRecordAt	confirmed	i in [0,120): block +1B7C + i*3C, the saved character record (level, nation, exp, points, equipment, id)	claude
+820CA9F0	Progress_ItemSlotAt	confirmed	i in [0,840): block +14A8 + i*2, the item slot (count byte, flags byte)	claude
 820CAA18	ItemCounts_Add	confirmed	Adds to a count, kept in 0 to 99, and marks it as seen	claude
+820CAA90	Progress_Byte70At	confirmed	i in [0,10): pointer to block +70+i	claude
+820CAAB8	Progress_Byte7AAt	confirmed	i in [0,360): pointer to block +7A+i	claude
+820CAAE0	Progress_PendingAt	confirmed	u16 at block +6B62+2i, i below the count at +6B60 (runtime part, not saved)	claude
+820CAB10	Progress_PushPending	confirmed	Appends a u16 to the list at +6B62, at most 4, count at +6B60	claude
+820CAB48	Progress_ClearPending	confirmed	Clears +6B60..+6B68	claude
+820CAB68	Progress_WordAt	confirmed	i in [0,8): u32 at block +1B5C+4i	claude
+820CAB90	Progress_SetWordAt	confirmed	i in [0,8): stores a u32 at block +1B5C+4i	claude
+820CABB0	Progress_UpdateRecords	confirmed	Keeps the best of +14,+16,+1C,+20,+24,+30 (and the lowest of +18) in +1488..+14A4	claude
+820CAC50	Scale_Cell	confirmed	Cell 1..25 of a 5x5 grid from two 1..50 values: (5-(a-1)/10)*5-(b-1)/10	claude
+820CAC78	Progress_AddScaleA	confirmed	Adds to the s8 at block +4, kept in 1..50	claude
+820CACB8	Progress_AddScaleB	confirmed	Adds to the s8 at block +5, kept in 1..50	claude
+820CACF8	Progress_AddMoney	confirmed	Adds to the u32 money at block +1480, at most 999999	claude
+820CAD20	Progress_AddCounterC	confirmed	Adds to the s32 at block +C, kept in 0..99999	claude
+820CAD58	Progress_CellSeen	confirmed	Bit i (1..25) of the u32 at block +1484	claude
+820CAD88	Progress_ArmyFlag	confirmed	i in [0,10): u16 at block +34+6i	claude
+820CADB0	Progress_SetArmyFlag	confirmed	i in [0,10): stores (r5 != 0) at block +34+6i	claude
+820CADE0	Progress_ArmyValueA	confirmed	i in [0,10): u16 at block +36+6i	claude
+820CAE08	Progress_AddArmyValueA	confirmed	Adds to block +36+6i, kept in 1..100	claude
+820CAE58	Progress_ArmyValueB	confirmed	i in [0,10): u16 at block +38+6i	claude
+820CAE80	Progress_SetArmyValueB	confirmed	i in [0,10): stores a u16 at block +38+6i	claude
+820CAEA0	Progress_AddArmyValueB	confirmed	Adds to block +38+6i unless it is negative, at most 100	claude
+820CAEF8	Progress_SetEFC	confirmed	Stores bytes +EFE, +EFC (0..3) and +EFD	claude
+820CAF28	Progress_Byte70	confirmed	i in [0,10): the byte at block +70+i	claude
+820CAF50	Progress_SetByte70	confirmed	i in [0,10): stores a byte 1..10 at block +70+i	claude
+820CAF80	Progress_MarkScaleCell	confirmed	Scale_Cell of the bytes +4/+5; sets that bit of +1484 if it was clear and returns the cell, else 0	claude
+820CB010	Progress_FindEntry	confirmed	Finds the {id, value} entry with this id among the 8-byte entries at block +F00 (as many as [[GlobalManager+F4]+C])	claude
+820CB090	Progress_InitArmies	probable	New-game values: +4 = 25, +5 = 1, the ten 6-byte army entries at +34 and the bytes at +70 from the [GlobalManager+C0] tables	claude
+820CB1D0	Progress_AddEntry	confirmed	Progress_FindEntry(id), or the first free one (id 0), and stores the id	claude
 820CB220	TableRecords_At	confirmed	Native version gives the same results as the original	claude
 820CB378	IdValueList_Find	confirmed	Native version gives the same results as the original	claude
 820CB6A0	TableRecords_Free	confirmed	Frees the pointer it holds and clears it	claude
@@ -656,6 +695,10 @@ address	name	status	evidence	source
 8212F2E8	EmptyFunction	confirmed	Single blr	claude
 8212F318	EmptyFunction	confirmed	Single blr	claude
 8212FFC8	EmptyFunction	confirmed	Single blr	claude
+8212FFF0	Events_StoreToProgress	probable	Writes the event list ([GlobalManager+B8], 24-byte records) as u16s to block +1224 (low byte id%1000, high nibble id/1000) and the count to +1220	claude
+82130088	Events_LoadFromProgress	probable	The reverse of Events_StoreToProgress, after a load	claude
+82131060	Missions_StoreToProgress	probable	Writes the mission list ([GlobalManager+BC], 140-byte records) to block +27C as {u32 id, u8, 0, 0, u8} and the count to +277	claude
+82131A30	Missions_LoadFromProgress	probable	After a load: reads the mission entries at block +27C (count +277) and the jobs list at +8BC (count +278) back	claude
 82133B58	EmptyFunction	confirmed	Single blr	claude
 82134F44	EmptyFunction	confirmed	Single blr	claude
 8213738C	EmptyFunction	confirmed	Single blr	claude

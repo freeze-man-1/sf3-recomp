@@ -910,15 +910,48 @@ Battle profile and the GPU wait (src/hooks/sf3_present.cpp, 2026-12-18).
   against a damaged save. Tested with a New Game in a test folder: first save (nothing to back up),
   second save over it, backup holds the first version.
 - The file (2026-12-21): Save_Update (82167280) copies the progress block, [GlobalManager+0xC4]+4
-  (GlobalManager is 825E16E0), 14232 bytes, sets its play time (+0xC) and writes it through
+  (GlobalManager is 825E16E0), 14232 bytes, sets its play time and writes it through
   Storage_WriteFile (82180960) as save:\savegame.txt; the file is 14336 bytes, the rest stack
-  leftovers, with no checksum, so an edited file loads. In it: +0x29 the month, +0x147E the money
-  (u16), +0x1479 where the save was made; the story and mission flags change around +0x237..+0x27E
-  and +0x1763..+0x18FF when a mission is won; item counts are u16s near +0x18E0..+0x1920 (three
-  went up when three items were picked up). The live block can be dumped from memory through the
-  state folder's peek and compared before and after an event to find a field.
+  leftovers, with no checksum, so an edited file loads. The block is 27520 bytes (Progress_Ctor
+  820CA848); +0..+3 are not saved, +4..+379F are the file, the rest is runtime (Progress_ClearRuntime
+  820CA920). The live block can be dumped through the state folder's peek and compared before and
+  after an event to find a field. The full layout is in "Save file format" below.
 - The game's first save prompt is after the second battle (the first battle leads straight into
   the second). Test runs pass --app.user_root=<scratch folder> so they never use the shared one.
+
+## Save file format (2026-12-21)
+
+savegame.txt is the progress block from +4: file offset = block offset - 4. Big-endian. Read from
+the block's accessors (labels Progress_*, 820CA848-820CB1D0, and the Game_* wrappers before them
+that fetch [GlobalManager+C4]) and checked against saves before and after a won mission (POW
+Rescue) and three item pickups (Hunt in the Forest 1).
+
+| File | Block | What |
+|---|---|---|
+| 0x0, 0x1 | +4, +5 | two s8 scales, each kept in 1..50 (Progress_AddScaleA/B); a new game sets 25 and 1. Scale_Cell turns the pair into a cell 1..25 of a 5x5 grid |
+| 0x2, 0x4 | +6, +8 | u16s; both went up by 1 when a mission was won |
+| 0x8 | +C | s32 kept in 0..99999 (Progress_AddCounterC) |
+| 0xC | +10 | u32 play time (Save_Update stamps it; Progress_Reset keeps it) |
+| 0x10..0x2F | +14..+33 | stats the battle code writes (82116738: u16 +14/+16/+18, u32 +1C/+20/+24); 0x29 is the month |
+| 0x30 | +34 | ten 6-byte army entries: u16 flag (Progress_ArmyFlag), u16 1..100 (ArmyValueA), u16 0..100 (ArmyValueB) |
+| 0x6C | +70 | ten bytes 1..10, one per army (1..10 in every save seen) |
+| 0x76 | +7A | 360 bytes, all zero in every save seen |
+| 0x1E0 | +1E4 | the mission list's saved part (Missions_StoreToProgress / Missions_LoadFromProgress): 0x273 the mission count, 0x274 the jobs count, 0x278 the missions, 8 bytes each: u32 mission id (1500020, 1500030, ... 1540320; 178 of them), u8 0xFF, u8 state (0 → 2 once done), u8, u8 |
+| 0x8B8 | +8BC | the jobs on offer: {u32 mission id, u32 3}, as many as 0x274 (6 after POW Rescue: 1511050, 1511040, 1511720, ...) |
+| 0xEF8 | +EFC | three bytes (Progress_SetEFC: +EFC 0..3, +EFD, +EFE) |
+| 0xEFC | +F00 | up to 100 {u32 id, u32 value} entries, ids 1800010, 1800020, ... (Progress_FindEntry/AddEntry; count from [[GlobalManager+F4]+C]); value bit 31 is a flag |
+| 0x121C | +1220 | u32 event count (283), then the events (Events_StoreToProgress): a u16 each, first byte id%1000, second byte (id/1000)<<4 plus the event's state in the low nibble (0x10 → 0x11 when it has happened) |
+| 0x1478 | +147C | u16 (Game wrappers 820C8B78/820C8BA0); Progress_ApplyLoaded checks it for 2 |
+| 0x147A | +147E | u16; 0 after Progress_Reset without records |
+| 0x147C | +1480 | u32 money, at most 999999 (Progress_AddMoney). Correction: the earlier "u16 money at 0x147E" is the low half of this |
+| 0x1480 | +1484 | u32 bitmask, bits 1..25: the grid cells the two scales have reached (Progress_MarkScaleCell) |
+| 0x1484..0x14A3 | +1488..+14A7 | best records of the stats at +14..+30 (Progress_UpdateRecords) |
+| 0x14A4 | +14A8 | 840 item slots, 2 bytes each (Progress_ItemSlotAt), indexed by the item's place in the item table ([GlobalManager+84]): first byte the count 0..99, second byte flags; ItemCounts_Add sets 0x40 when an item is added, so a picked-up item reads 01 40 |
+| 0x1B58 | +1B5C | eight u32s (Progress_WordAt) |
+| 0x1B78 | +1B7C | 120 character records of 0x3C bytes (Progress_CharRecordAt), the "record" in sf3_rules.cpp: +0 level, +1 nation (bit 7: left the player's army), +2 points to spend, +3 weapon element, +4 exp, +8 points spent on each attribute, +10 equipment ids (13xxxxx), +38 character id. The file ends at 0x3798 |
+
+Runtime, not saved: +6B60 a count and +6B62 up to four u16s (Progress_PushPending), cleared by
+Progress_ClearPending.
 
 ## Native renderer inventory (2026-12-18)
 
