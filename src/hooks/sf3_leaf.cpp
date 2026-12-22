@@ -37,6 +37,7 @@
 #include <rex/ppc/recompiled_code.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 
 extern "C" void sub_821DD698(PPCContext& __restrict, u8*);  // the engine's malloc
 extern "C" void sub_821E88B8(PPCContext& __restrict, u8*);  // and free
@@ -558,6 +559,8 @@ void Checked(Entry& e, PPCContext& ctx, u8* base) {
 }
 
 void Dispatch(Entry& e, PPCContext& ctx, u8* base) {
+  if (sf3::Journaling()) [[unlikely]]  // a check elsewhere records this call (sf3_journal.h)
+    return sf3::JournalCall(e.address, e.hook, ctx, base);
   const Mode mode = GetMode();
   if (mode == Mode::kNative) [[likely]]
     return e.native(ctx, base);
@@ -594,6 +597,8 @@ using sf3leaf::Indirect;
   REX_HOOK_RAW(sub_##address) {                                               \
     if (sf3leaf::g_checking && sf3leaf::t_stub) [[unlikely]]                   \
       return sf3leaf::Stub(ctx, 0x##address);                                 \
+    if (sf3::Journaling()) [[unlikely]]                                        \
+      return sf3::JournalCall(0x##address, sub_##address, ctx, base);         \
     SF3_D3D_COUNT_HIT(0x##address##u, ctx);                                   \
     SF3_NATIVE_DRAW_HIT(0x##address##u, ctx, base);                           \
     __imp__sub_##address(ctx, base);                                          \

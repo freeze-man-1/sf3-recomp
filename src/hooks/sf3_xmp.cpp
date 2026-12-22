@@ -23,6 +23,8 @@
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
 
+#include "sf3_journal.h"
+
 // The music hooks (src/hooks/sf3_bgm.cpp).
 extern "C" void Sf3XmpCreate(u32 songs, u32 count, u32 song_handles_out, u32 handle_out);
 extern "C" void Sf3XmpPlay(u32 playlist, u32 song);
@@ -482,6 +484,8 @@ bool NativeEnabled() {
 // Logs the first call of each native function, to show which ones a session reached.
 #define SF3_XMP(name, symbol)                                                    \
   REX_HOOK_RAW(symbol) {                                                         \
+    if (::sf3::Journaling()) [[unlikely]] /* a journal check records it */       \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     if (!NativeEnabled()) return __imp__##symbol(ctx, base);                     \
     static std::atomic_flag called;                                              \
     if (!called.test_and_set()) REXLOG_INFO("[sf3 xmp] first call: " #name);     \

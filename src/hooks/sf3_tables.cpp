@@ -16,12 +16,15 @@
 // part of the table given by the id's fifth digit), "sorted" (binary search) and "linear".
 //
 // The comments on the row functions give the file's own column captions. Addresses are in
-// src/sites/retail/table_sites.h.
+// src/sites/retail/table_sites.h. The same file also has the id range of the generic id indexes
+// and two functions of the effects manager (FXManager.cpp), which live in this part of the code.
 //
 // SF3_NATIVE_TABLES=off runs the recompiled originals. =check runs the originals, and
 //   - on the first table load, runs the testable functions on random input (SF3_TABLE_TEST_SEED),
 //   - for every row the game reads, reads it natively too and compares the records,
-//   - for every file the game loads, loads it natively too and compares the tables.
+//   - for every file the game loads, loads it natively too and compares the tables,
+//   - for every call of an SF3_TABLE_CALL function, runs it natively, undoes its writes, runs the
+//     original and compares the result and what each wrote.
 
 #ifdef SF3_RETAIL
 
@@ -43,6 +46,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 
 // The functions themselves: originals and hooked symbols.
 #define SF3_TABLE(name, symbol)                                 \
@@ -53,7 +57,9 @@
 #define SF3_TABLE_LOAD SF3_TABLE
 #define SF3_TABLE_TEXTS SF3_TABLE
 #define SF3_TABLE_SET SF3_TABLE
+#define SF3_TABLE_CALL(name, symbol, output) SF3_TABLE(name, symbol)
 #include "sites/retail/table_sites.h"
+#undef SF3_TABLE_CALL
 #undef SF3_TABLE
 #undef SF3_TABLE_ENUM
 #undef SF3_TABLE_ROW
@@ -335,6 +341,79 @@ void Native_TableLinear_FindById(PPCContext& ctx, u8* base) {
     if (CallVirtual(ctx, base, records() - 4, 0, record) == id) return Ret(ctx, record);
   }
   Ret(ctx, 0);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Id indexes over a record list (map events, map layout, the roster, motion sets)
+// ------------------------------------------------------------------------------------------------
+// An index object: +0 its virtual functions (slot 0 the id of a record for the sorted kind, slot
+// 2 for the slot kind), +4 a record list {size, count, data}, +10 the smallest id, +14 the
+// largest, +18 its sorted pairs or slots.
+
+// The smallest and largest id of records first..last (inclusive), from virtual function `slot`.
+void IdIndexRange(PPCContext& ctx, u8* base, uint32_t slot) {
+  const uint32_t index = ctx.r3.u32;
+  const int32_t first = S32(ctx.r4.u64), last = S32(ctx.r5.u64);
+  Frame frame(ctx, base, 0x80);
+  Store32(base, index + 0x14, 0x80000000u);  // TableRecords_ResetIdRange(index + 4)
+  Store32(base, index + 0x10, 0x7FFFFFFFu);
+  for (int32_t i = first; i <= last; ++i) {
+    const uint32_t record = RecordAt(ctx, base, index + 4, i);
+    const int32_t id = S32(CallVirtual(ctx, base, index, slot, record));
+    if (S32(Load32(base, index + 0x10)) > id) Store32(base, index + 0x10, uint32_t(id));
+    if (S32(Load32(base, index + 0x14)) < id) Store32(base, index + 0x14, uint32_t(id));
+  }
+}
+// IdSlotIndex_ComputeRange(index, first, last): ids from virtual function 2 (MapEvents_Load).
+void Native_IdSlotIndex_ComputeRange(PPCContext& ctx, u8* base) { IdIndexRange(ctx, base, 2); }
+// IdIndex_ComputeRange(index, first, last): ids from virtual function 0 (the roster, motion sets).
+void Native_IdIndex_ComputeRange(PPCContext& ctx, u8* base) { IdIndexRange(ctx, base, 0); }
+
+// ------------------------------------------------------------------------------------------------
+// The effects manager (.\Module\FXManager.cpp, the one instance at 825E1804)
+// ------------------------------------------------------------------------------------------------
+// 650 slots of 0x17C bytes (an engine effect object), then +3C4D8 the slots in use and +3C4DC how
+// many of them are temporary (a stage's, at the end). Slot +160 its state (0 free, 1 requested,
+// 2 loaded, 3 playing), +168 how it plays (1 normal, 2 fading out), +16C the effect id, +170
+// temporary, +174 looped, +178 the object it follows.
+constexpr uint32_t kFxSlot = 0x17C, kFxSlots = 650, kFxUsed = 0x3C4D8, kFxTemporary = 0x3C4DC;
+constexpr uint32_t kFxState = 0x160, kFxMode = 0x168, kFxId = 0x16C;
+
+// FxManager_SortPending(fx): bubble sort by id (unsigned) of the slots before the temporary ones,
+// as long as every pair it looks at is still requested; it stops at the first that is not.
+void Native_FxManager_SortPending(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  const int32_t n = S32(Load32(base, fx + kFxUsed) - Load32(base, fx + kFxTemporary)) - 1;
+  for (int32_t pass = 0, left = n; pass < n; ++pass, --left) {
+    for (int32_t i = 0; i < left; ++i) {
+      const uint32_t slot = fx + uint32_t(i) * kFxSlot, next = slot + kFxSlot;
+      if (Load32(base, slot + kFxState) != 1 || Load32(base, next + kFxState) != 1) return;
+      const uint32_t a = Load32(base, slot + kFxId), b = Load32(base, next + kFxId);
+      if (a > b) {
+        Store32(base, slot + kFxId, b);
+        Store32(base, next + kFxId, a);
+      }
+    }
+  }
+}
+
+// The first loaded slot (state 2) with this effect id, or 0.
+uint32_t FxFindLoaded(const u8* base, uint32_t fx, uint32_t id) {
+  const int32_t used = S32(Load32(base, fx + kFxUsed));
+  for (int32_t i = 0; i < used; ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlot;
+    if (Load32(base, slot + kFxId) == id && Load32(base, slot + kFxState) == 2) return slot;
+  }
+  return 0;
+}
+// FxManager_Play(fx, id): starts the first loaded slot of the effect (state 3, mode 0); the slot or 0.
+void Native_FxManager_Play(PPCContext& ctx, u8* base) {
+  const uint32_t slot = FxFindLoaded(base, ctx.r3.u32, ctx.r4.u32);
+  if (slot != 0) {
+    Store32(base, slot + kFxState, 3);
+    Store32(base, slot + kFxMode, 0);
+  }
+  Ret(ctx, slot);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1186,6 +1265,7 @@ struct Entry {
 #define SF3_TABLE_LOAD(name, symbol)
 #define SF3_TABLE_TEXTS(name, symbol)
 #define SF3_TABLE_SET(name, symbol)
+#define SF3_TABLE_CALL(name, symbol, output)
 #define SF3_TABLE_ENUM(name, symbol)
 #define SF3_TABLE_ROW(name, symbol) {#name, 0, __imp__##symbol, Native_##name},
 const Entry kRows[] = {
@@ -1202,6 +1282,7 @@ const Entry kEnums[] = {
 #undef SF3_TABLE_LOAD
 #undef SF3_TABLE_TEXTS
 #undef SF3_TABLE_SET
+#undef SF3_TABLE_CALL
 #undef SF3_TABLE_ROW
 #undef SF3_TABLE_ENUM
 
@@ -1563,6 +1644,62 @@ void CheckSet(const char* name, GuestFn original, NativeFn native, PPCContext& c
 }
 
 // ------------------------------------------------------------------------------------------------
+// The SF3_TABLE_CALL functions: checked on every call the game makes (they work on the game's
+// own objects): the native version runs, its writes are undone, the original runs, and r3 and
+// the memory each may write are compared.
+// ------------------------------------------------------------------------------------------------
+
+struct Range {
+  uint32_t at, size;
+};
+enum class Output { IdRange, FxSlots, FxPlay };
+
+std::vector<Range> OutputsOf(Output output, const PPCContext& ctx, const u8* base) {
+  const uint32_t r3 = ctx.r3.u32;
+  switch (output) {
+    case Output::IdRange: return {{r3 + 0x10, 8}};
+    case Output::FxSlots: return {{r3, std::min(Load32(base, r3 + kFxUsed), kFxSlots) * kFxSlot}};
+    case Output::FxPlay: {
+      const uint32_t slot = FxFindLoaded(base, r3, ctx.r4.u32);
+      return {{slot + kFxState, 0xC}};
+    }
+  }
+  return {};
+}
+
+void CheckCall(const char* name, GuestFn original, NativeFn native, Output output, PPCContext& ctx, u8* base) {
+  std::vector<Range> ranges = OutputsOf(output, ctx, base);
+  std::erase_if(ranges, [](const Range& r) { return r.at < 0x10000 || r.size == 0; });
+  thread_local std::vector<u8> before, mine;
+  before.clear();
+  mine.clear();
+  for (const Range& r : ranges) before.insert(before.end(), base + r.at, base + r.at + r.size);
+  const PPCContext args = ctx;
+  native(ctx, base);
+  const uint32_t n3 = ctx.r3.u32, sp = ctx.r1.u32;
+  for (const Range& r : ranges) mine.insert(mine.end(), base + r.at, base + r.at + r.size);
+  const u8* from = before.data();
+  for (const Range& r : ranges) {
+    std::memcpy(base + r.at, from, r.size);
+    from += r.size;
+  }
+  ctx = args;
+  original(ctx, base);
+  ++g_cases;
+  if (output == Output::FxPlay && ctx.r3.u32 != n3) Fail(name, std::format("r3 {:08X} / native {:08X}", ctx.r3.u32, n3));
+  if (sp != args.r1.u32) Fail(name, "the stack pointer moved");
+  const u8* expected = mine.data();
+  for (const Range& r : ranges) {
+    const auto diff = std::mismatch(base + r.at, base + r.at + r.size, expected);
+    if (diff.first != base + r.at + r.size) {
+      Fail(name, std::format("memory at {:08X}+{:X}", r.at, diff.first - (base + r.at)));
+      return;
+    }
+    expected += r.size;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
 
 enum class Mode { kNative, kOff, kCheck };
 Mode GetMode() {
@@ -1603,6 +1740,8 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
   if (!called.test_and_set()) REXLOG_INFO("[sf3 tables] first call: " #name);
 #define SF3_TABLE(name, symbol)                                \
   REX_HOOK_RAW(symbol) {                                       \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     if (!UseNative()) return __imp__##symbol(ctx, base);       \
     SF3_FIRST_CALL(name)                                       \
     Native_##name(ctx, base);                                  \
@@ -1610,6 +1749,8 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
 #define SF3_TABLE_ENUM SF3_TABLE
 #define SF3_TABLE_ROW(name, symbol)                                                                \
   REX_HOOK_RAW(symbol) {                                                                           \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     if (GetMode() == Mode::kCheck && t_native_load == 0)                                           \
       return CheckRow(#name, __imp__##symbol, Native_##name, ctx, base);                           \
     if (!UseNative()) return __imp__##symbol(ctx, base);                                           \
@@ -1618,6 +1759,8 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
   }
 #define SF3_CHECKED(check, name, symbol)                                                           \
   REX_HOOK_RAW(symbol) {                                                                           \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     MaybeSelfTest(ctx, base);                                                                      \
     if (GetMode() == Mode::kCheck && t_native_load == 0)                                           \
       return check(#name, __imp__##symbol, InNativeLoad<Native_##name>, ctx, base);                \
@@ -1628,6 +1771,14 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
 #define SF3_TABLE_LOAD(name, symbol) SF3_CHECKED(CheckLoad, name, symbol)
 #define SF3_TABLE_TEXTS(name, symbol) SF3_CHECKED(CheckDescriptions, name, symbol)
 #define SF3_TABLE_SET(name, symbol) SF3_CHECKED(CheckSet, name, symbol)
+#define SF3_TABLE_CALL(name, symbol, output)                                                       \
+  REX_HOOK_RAW(symbol) {                                                                           \
+    if (GetMode() == Mode::kCheck && t_native_load == 0)                                           \
+      return CheckCall(#name, __imp__##symbol, Native_##name, Output::output, ctx, base);          \
+    if (!UseNative()) return __imp__##symbol(ctx, base);                                           \
+    SF3_FIRST_CALL(name)                                                                           \
+    Native_##name(ctx, base);                                                                      \
+  }
 #include "sites/retail/table_sites.h"
 
 #endif  // SF3_RETAIL

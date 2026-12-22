@@ -30,6 +30,7 @@
 #include <rex/ppc/recompiled_code.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 #include "sf3_saves.h"
 
 // Imports (ReXGlue's implementations).
@@ -1947,6 +1948,8 @@ void RunSelfTestOnce(PPCContext& ctx, u8* base) {
 // Logs the first call of each native function, to show which ones a session reached.
 #define SF3_XAPI(name, symbol)                                                         \
   REX_HOOK_RAW(symbol) {                                                               \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     const Mode mode = GetMode();                                                       \
     if (mode != Mode::kNative) {                                                       \
       if (mode == Mode::kCheck && std::string_view(#name) == "ReadFile")               \

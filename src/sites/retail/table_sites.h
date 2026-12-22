@@ -7,6 +7,8 @@
 //   SF3_TABLE_LOAD(name, symbol)   bool f(table, path): loads one file
 //   SF3_TABLE_TEXTS(name, symbol)  bool f(table, path, texts): loads one .DSP file
 //   SF3_TABLE_SET(name, symbol)    bool f(set, path, number): loads a file into a numbered set
+//   SF3_TABLE_CALL(name, symbol, output)  a function on the game's own objects, checked on every
+//                                  call (output: what it may write, see Output in sf3_tables.cpp)
 // File names and column captions are from the disc (the captions are Big5 Chinese and English).
 
 // Records: {size, count, data}, with the table's smallest and largest id behind it.
@@ -29,6 +31,16 @@ SF3_TABLE(TableDirect_BuildSlots, sub_820CB9E8)
 SF3_TABLE(TableByCategory_IndexOfId, sub_820CBAE0)
 SF3_TABLE(TableByCategory_BuildRanges, sub_820CBB90)
 SF3_TABLE(TableLinear_FindById, sub_820CBD58)
+
+// Id indexes over a record list (map events, map layout, the roster, motion sets): +4 the
+// records, +10/+14 the smallest and largest id.
+SF3_TABLE_CALL(IdSlotIndex_ComputeRange, sub_820CB488, IdRange)
+SF3_TABLE_CALL(IdIndex_ComputeRange, sub_820CB620, IdRange)
+
+// The effects manager (.\Module\FXManager.cpp, at 825E1804): 650 slots of 0x17C bytes. Loading,
+// updating, drawing and freeing the effects stay recompiled.
+SF3_TABLE_CALL(FxManager_SortPending, sub_820CCCB0, FxSlots)
+SF3_TABLE_CALL(FxManager_Play, sub_820CCFA8, FxPlay)
 
 // Reading the text files.
 SF3_TABLE(Text_NextToken, sub_820CBDF0)

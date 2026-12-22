@@ -8,6 +8,7 @@
 #ifdef SF3_RETAIL
 
 #include "sf3_d3dcount.h"
+#include "sf3_journal.h"
 
 #include <algorithm>
 #include <array>
@@ -88,6 +89,8 @@ void OnFrame() {
 #define SF3_D3D_COUNTED(address)                                       \
   extern "C" void __imp__sub_##address(PPCContext& __restrict, u8*);   \
   REX_HOOK_RAW(sub_##address) {                                        \
+    if (sf3::Journaling()) [[unlikely]] /* a journal check records it */ \
+      return sf3::JournalCall(0x##address, sub_##address, ctx, base);    \
     SF3_D3D_COUNT_HIT(0x##address##u, ctx);                            \
     __imp__sub_##address(ctx, base);                                   \
   }
