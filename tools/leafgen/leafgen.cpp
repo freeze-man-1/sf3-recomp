@@ -1321,6 +1321,17 @@ void SubNames(std::string_view text, std::set<uint32_t>& out) {
     if (auto v = Hex8At(text, at + 4, true)) out.insert(*v);
 }
 
+// A hook source with this line only calls the functions it names without defining them, so those
+// can still be generated (a mention anywhere else keeps a function out).
+constexpr std::string_view kLeafCallsMark = "leafgen: calls only";
+
+// In such a file, the functions it defines, hooks or wraps.
+void DefinedSubNames(std::string_view text, std::set<uint32_t>& out) {
+  for (std::string_view pre : {"__imp__sub_", "REX_HOOK_RAW(sub_", "SF3_HOOKED(sub_", "void sub_"})
+    for (size_t at = text.find(pre); at != std::string_view::npos; at = text.find(pre, at + 1))
+      if (auto v = Hex8At(text, at + pre.size(), true)) out.insert(*v);
+}
+
 // Text with every "//" comment removed (to the end of its line).
 std::string StripComments(std::string_view s) {
   std::string out;
@@ -1460,7 +1471,8 @@ std::string Run(const Options& opts) {
   for (const auto& p : sources) {
     if (p.filename() == "sf3_leaf_gen.inc") continue;
     if (!ReadFile(p, text)) return "cannot read " + Text(p);
-    SubNames(text, taken);
+    if (text.find(kLeafCallsMark) != std::string::npos) DefinedSubNames(text, taken);
+    else SubNames(text, taken);
   }
   if (!ReadFile(gen / "codegen.mmio.json", text)) return "cannot read codegen.mmio.json in " + Text(gen);
   auto mmio = JsonParser(text).Parse();
