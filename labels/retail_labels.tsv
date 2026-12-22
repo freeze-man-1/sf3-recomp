@@ -233,22 +233,133 @@ address	name	status	evidence	source
 820C7B38	SkyBox_SetNodeMode	probable	callback: stores 2 in the first two words of the node	claude
 820C7B48	SkyBox_VisitNode	probable	callback: calls node vt[14] with SkyBox_SetNodeMode for each child	claude
 820C7B90	SkyBox_LoadModel	probable	(skybox, name): AppResMgr slot 12 (LoadModel), visits nodes with SkyBox_VisitNode, sets the shader ([[825E2484]+130]); returns whether a model is loaded; called by the SkyBox reader 820C7CC0	claude
+820C7C50	SkyBox_Free	probable	(skybox list {count, entries*}): releases the model of entry 0 through the resource manager [825E89E0] vtable +0x34 and frees the 12-byte entry array (+4), clears count	claude
+820C7CC0	SkyBoxXml_ReadEntry	probable	Child callback for L"SkyBox": reads L"Model" (model number to S.XXM path via 82173CF8, loads via 820C7B90 into entry +0) and L"RotationSpeed" float to entry +8, advances the entry cursor by 12	claude
+820C7D68	SkyBox_LoadXml	probable	(list, node): counts L"SkyBox" children (SkillXml_CountChildren), allocates count*12, walks the children with SkyBoxXml_ReadEntry	claude
+820C7DF8	SkyBox_Update	probable	(entry, dt f1): angle +4 += speed +8 * dt, wrapped at 360; builds a Y rotation and sets the model's world matrix through its vtable (+0x28, +0x20); uses the camera ([825E2484]+0x134)	claude
+820C7F28	SkyBox_UpdateAll	probable	(list, dt): calls SkyBox_Update for every 12-byte entry; callers Cursor_Update, WorldMapStage_Update	claude
+820C7F98	SkyBox_DrawAll	probable	Draws every sky box model (vtable +0x10) with Z test/write off (D3DDevice_SetRenderState_ZEnable/ZWriteEnable 0 then 1), saving and restoring the render-list state of [825E2344]	claude
+820C8098	LensFlareSpots_Init	probable	Sets the spot set's defaults: floats +0 +4 +8 from constants, +0x20 and +0x24 = 0; GlobalManager_CreateAll calls it	claude
+820C80D0	LensFlareSpots_Free	probable	Frees the spot array +0x2C, clears count +0x24 and capacity +0x28	claude
+820C8120	LensFlareSpots_Alloc	probable	(set, n): frees, then allocates n 16-byte spots (+0x2C), capacity +0x28 = n, count 0; returns 1	claude
+820C8198	LensFlareSpots_Add	probable	(set, texture, size f1, pos f2, color r7): appends {texture, pos, size, color} if count < capacity; returns 1 or 0	claude
+820C81F0	LensFlareSpots_Draw	probable	(set, screen w, screen h, r6): unless disabled (+0x20) projects the flare origin (+0x10) to the screen (8217DE40) and draws each spot along the line through the centre	claude
+820C82A0	LensFlareXml_ReadSpot	probable	Child callback for L"Spot": L"Pos" and L"Size" floats, L"Color" (82123B50, byte-swapped ARGB), then LensFlareSpots_Add with the current texture	claude
+820C8388	LensFlareXml_ReadTexture	probable	Child callback for L"Texture": L"ID" to ICON\FLARE\%07d.PNG, loads it (resource manager vtable +0x40) and walks its Spot children with LensFlareXml_ReadSpot	claude
+820C8450	LensFlare_Free	probable	Releases every texture (resource manager vtable +0x44), frees the texture array (+4) and the spot set (+0x10, LensFlareSpots_Free)	claude
+820C8560	LensFlare_ReadXml	probable	Element callback for L"LensFlare": frees, counts L"Texture" children and L"Spot" descendants, allocates both, walks the textures, reads L"Pos" (vector), L"IntensityMax"/L"IntensityMin" (through 82173D50) and L"BorderSize" into +0x10..+0x18	claude
+820C86F8	LensFlareXml_ReadEntryThunk	probable	Swaps r3/r4 and tail-calls LensFlare_ReadXml (the walker passes (node, context))	claude
+820C8708	LensFlare_LoadXml	probable	(flare, node): walks the node's children with LensFlareXml_ReadEntryThunk; returns 1, or 0 for no node	claude
 820C8758	swprintf	confirmed	PowerPC varargs wrapper: saves r5..r10 to stack and calls vswprintf (8220A7D0), 345 callers	gemini
+820C87A0	LevelUp_FormatGains	probable	(tables, char id, old level, new level, size, out wchar*): looks the character up (Tables_FindChar) and for each of its three special attacks (id +0x20.., level s8 +0x1B..) learnt in (old, new] appends UI strings 9000/9001 with the skill name; for character 233 also compares 821149D8/82114A10 of both levels (strings 9020, 9030); strips the last newline, wcsncpy to out; returns the number of lines	claude
+820C8A00	Game_PendingCount	probable	Returns the progress block's s16 +6B60 ([GlobalManager+C4]), the count Progress_PushPending keeps	claude
+820C8A28	Game_PendingAt	probable	Progress_PendingAt on [GlobalManager+C4]	claude
+820C8A60	Game_PushPending	probable	Progress_PushPending on [GlobalManager+C4]	claude
+820C8A98	Game_ClearPending	probable	Progress_ClearPending on [GlobalManager+C4]	claude
+820C8AC0	Game_ProgressByte3	probable	Returns the progress block's s8 +3 ([GlobalManager+C4])	claude
+820C8AF0	Game_ProgressWord6	probable	Returns the progress block's s16 +6 (goes up by 1 when a mission is won)	claude
+820C8B18	Game_ProgressWord8	probable	Returns the progress block's s16 +8	claude
+820C8B40	Game_SetProgressWord8	probable	Stores a u16 at progress block +8	claude
+820C8B78	Game_ProgressWord147C	probable	Returns the progress block's s16 +147C (Progress_ApplyLoaded checks it for 2)	claude
+820C8BA0	Game_SetProgressWord147C	probable	Stores a u16 at progress block +147C	claude
+820C8BD8	Game_ProgressWord147E	probable	Returns the progress block's s16 +147E	claude
 820C8C00	Game_PlayTime	confirmed	Returns the progress block's u32 +10, the play time Save_Update stamps	claude
+820C8C28	Game_ScaleA	probable	Returns the progress block's s8 +4, the first scale (Progress_AddScaleA)	claude
+820C8C58	Game_AddScaleA	probable	Progress_AddScaleA on [GlobalManager+C4]	claude
+820C8C90	Game_ScaleB	probable	Returns the progress block's s8 +5, the second scale	claude
+820C8CC0	Game_AddScaleB	probable	Progress_AddScaleB on [GlobalManager+C4]	claude
 820C8CF8	Game_Money	confirmed	Returns the progress block's u32 +1480, the money	claude
 820C8D20	Game_AddMoney	confirmed	Calls Progress_AddMoney on [GlobalManager+C4]	claude
+820C8D58	Game_CounterC	probable	Returns the progress block's u32 +C (kept in 0..99999 by Progress_AddCounterC)	claude
+820C8D80	Game_SetCounterC	probable	Stores a u32 at progress block +C	claude
+820C8DB8	Game_AddCounterC	probable	Progress_AddCounterC on [GlobalManager+C4]	claude
+820C8DF0	Game_ArmyFlag	probable	Progress_ArmyFlag(index) on [GlobalManager+C4]	claude
+820C8E28	Game_ArmyFlagOfNation	probable	Progress_ArmyFlag(nation - 1): the army flag by 1-based nation number	claude
+820C8E60	Game_ArmyValueAOfNation	probable	Progress_ArmyValueA(nation - 1)	claude
+820C8E98	Game_ProgressByte1EC	probable	Returns the progress block's s8 +1EC	claude
+820C8EC8	Game_ProgressWordAt	probable	Progress_WordAt on [GlobalManager+C4]	claude
+820C8F00	Game_SetProgressWordAt	probable	Progress_SetWordAt on [GlobalManager+C4]	claude
 820C8F48	Game_ProgressStats	probable	Returns the progress block +14, the stats 82116738 writes and Progress_UpdateRecords keeps the best of	claude
+820C8F70	Game_RosterCount	probable	Returns the roster's count: [V+C] of [GlobalManager+AC] through its virtual base	claude
+820C8FA8	Game_RosterEntries	probable	Returns the roster's entry array: [V+10] of [GlobalManager+AC]	claude
+820C8FE0	Game_RosterAt	probable	TableRecords_At(V+8, index) of the roster [GlobalManager+AC]	claude
+820C9028	Game_FindRosterEntry	probable	Roster [GlobalManager+AC] id accessor (V+4) virtual slot 1, FindById	claude
+820C9080	Game_RosterReserveAt	probable	TableRecords_At(V+8, [roster+10] + index): an entry after the generals, the reserve slots Roster_SetReserve sizes	claude
+820C90D0	Game_ListNationIds	probable	Roster_ListNationIds on [GlobalManager+AC] with the caller's arguments	claude
+820C9108	Tables_GeneralCount	probable	Returns the character table's +18 ([GlobalManager+74]), the count of generals (sf3_tables.cpp checks it as such)	claude
+820C9130	Tables_WeaponsFirst	probable	Item table ([GlobalManager+84]) +14: first record index of category 0 (weapons) from TableByCategory_BuildRanges	claude
+820C9158	Tables_WeaponsLast	probable	Item table +18: last record index of category 0 (weapons)	claude
+820C9180	Tables_ArmourFirst	probable	Item table +1C: first record index of category 1 (armour)	claude
+820C91A8	Tables_ArmourLast	probable	Item table +20: last record index of category 1 (armour)	claude
+820C91D0	Tables_AccessoriesFirst	probable	Item table +24: first record index of category 2 (accessories)	claude
+820C91F8	Tables_AccessoriesLast	probable	Item table +28: last record index of category 2	claude
+820C9220	Tables_SealsFirst	probable	Item table +2C: first record index of category 3 (seals)	claude
+820C9248	Tables_SealsLast	probable	Item table +30: last record index of category 3	claude
+820C9270	Tables_ItemCategory4First	probable	Item table +34: first record index of category 4 (id fifth digit 4)	claude
+820C9298	Tables_ItemCategory4Last	probable	Item table +38: last record index of category 4	claude
+820C92C0	Tables_MaterialsFirst	probable	Item table +3C: first record index of category 5 (materials, fifth digit 5+)	claude
+820C92E8	Tables_MaterialsLast	probable	Item table +40: last record index of category 5	claude
+820C9310	Tables_FindCharText	probable	FindById (id accessor slot 1) on [GlobalManager+2C], the CHAR\CHAR.DSP texts	claude
+820C9368	Tables_CharName	probable	Tables_FindCharText(id) record +4 (the name text) or null	claude
+820C93A0	Tables_FindClassText	probable	FindById on [GlobalManager+38], the CHAR\CLASS.DSP texts	claude
+820C93F8	Tables_ClassName	probable	Tables_FindClassText(id) record +4 or null	claude
+820C9430	Tables_FindAbilityText	probable	FindById on [GlobalManager+34], the CHAR\ABILITY.DSP texts	claude
+820C9488	Tables_AbilityName	probable	Tables_FindAbilityText(id) record +4 or null	claude
+820C94C0	Tables_AbilityDescription	probable	Tables_FindAbilityText(id) record +8 (second text) or null	claude
 820C94F8	Tables_FindSkillText	confirmed	FindById of SKILL.DSP	claude
+820C9550	Tables_SkillName	probable	Tables_FindSkillText(id) record +4 or null; LevelUp_FormatGains uses it for the learnt skill	claude
+820C9588	Tables_FindItemText	probable	FindById on [GlobalManager+40], the ITEM\ITEM.DSP texts	claude
+820C95E0	Tables_ItemName	probable	Tables_FindItemText(id) record +4 or null	claude
+820C9618	Tables_FindTitleText	probable	FindById on [GlobalManager+3C], the MISC\TITLE.DSP texts	claude
+820C9670	Tables_TitleName	probable	Tables_FindTitleText(id) record +4 or null	claude
+820C96A8	Tables_FindLegionText	probable	FindById on [GlobalManager+44], the LEGION\LEGION.DSP texts	claude
+820C9700	Tables_LegionName	probable	Tables_FindLegionText(id) record +4 or null	claude
+820C9738	Tables_LegionDescription	probable	Tables_FindLegionText(id) record +8 or null	claude
+820C9770	Tables_UiString	probable	FindById on [GlobalManager+70] (%sUISTRING.DSP), record +4 or null; 481 callers pass string ids such as 9000	claude
+820C97D8	Tables_CharCount	probable	Character table [GlobalManager+74] record count (V+C)	claude
+820C9810	Tables_AbilityCount	probable	Ability table [GlobalManager+78] record count (V+C)	claude
+820C9848	Game_ScaleTitleName	probable	Tables_TitleName(Scale_Cell(progress, a, b)): the title text of a cell of the two-scale grid	claude
+820C98A0	Tables_FindState	probable	FindById on [GlobalManager+9C] (constructed by 82122E80; GlobalManager_LoadActorFiles loads the state files), through its id object at +8	claude
+820C98F8	Tables_FindMotionSet	probable	FindById on [GlobalManager+98], the motion table 820D4B28 builds, through its id object at +8	claude
+820C9950	Tables_FindStateTraits	probable	FindById on [GlobalManager+A0], the state trait table set (StateTraitTableSet_Constructor)	claude
+820C99A8	Tables_CharRecords	probable	Character table [GlobalManager+74] record array (V+10)	claude
+820C99E0	Tables_CharAt	probable	TableRecords_At on the character table [GlobalManager+74]	claude
+820C9A28	Tables_FindChar	probable	FindById on the character table [GlobalManager+74]	claude
+820C9A80	Tables_AbilityRecords	probable	Ability table [GlobalManager+78] record array (V+10)	claude
 820C9AB8	Tables_FindAbility	confirmed	FindById of the ability table	claude
 820C9B10	Tables_FindSkill	confirmed	FindById of the skill table	claude
+820C9B68	Tables_FindThing	probable	FindById on the thing table [GlobalManager+80] (THING\THING.TPF)	claude
+820C9BC0	Tables_ItemAt	probable	TableRecords_At on the item table [GlobalManager+84]	claude
+820C9C08	Tables_FindItem	probable	FindById on the item table [GlobalManager+84] (ITEM\ITEM.IPF)	claude
 820C9C60	Tables_FindEquip	confirmed	FindById of the equipment table	claude
+820C9CB8	Tables_LegionAt	probable	TableRecords_At on the legion table [GlobalManager+8C]	claude
+820C9D00	Tables_FindLegion	probable	FindById on the legion table [GlobalManager+8C] (LEGION\LEGION.LPF)	claude
+820C9D58	Tables_DomainRecords	probable	Domain table [GlobalManager+90] record array (V+10)	claude
+820C9D90	Tables_DomainAt	probable	TableRecords_At on the domain table [GlobalManager+90] (LEGION\DOMAIN.DPF)	claude
+820C9DD8	Params_ReadAudioVolumes	probable	(params, L"AudioVolume" node): for each child reads L"Type" and L"V1".."V5" ints into the 0x14-byte entry params+0x38+type*0x14	claude
+820C9EF0	Params_ReadGameSettings	probable	GlobalManager_LoadParams' reader for MISC\PARAM.XML: L"BattleDialogueRange", L"TitleBGM", L"MarshalingBGM", L"BattleWinBGM", L"BattleLoseBGM", L"ChapBGM1".."5", then children L"AudioVolume" (Params_ReadAudioVolumes), L"BattleCursor" (L"Speed", L"JumpMax", L"JumpThreshold", L"CamMoveThr", L"CamStopThr"), L"FloatUI"/L"BattleUI" (L"FloatHeight", L"FloatDuration", L"ForceTimeIntervalMin/Max")	claude
+820CA310	Game_ItemSlotAt	probable	Progress_ItemSlotAt(index) on [GlobalManager+C4]	claude
+820CA348	Game_SetItemSlotFlag80	probable	(index, on): item slot flags byte (+1): the first time on, also sets 0x20; bit 0x80 = on	claude
+820CA3D8	Game_SetItemSlotFlag20	probable	(index, on): sets or clears bit 0x20 of the item slot's flags byte	claude
+820CA448	Tables_ItemIndexOfId	probable	Item table [GlobalManager+84] index object (+C) virtual slot 0: the record index of an item id (TableByCategory_IndexOfId)	claude
+820CA490	Game_ItemSlotById	probable	Progress_ItemSlotAt(Tables_ItemIndexOfId(id))	claude
 820CA4F0	Inventory_AddItem	probable	(inventory = [GlobalManager+C0]+3834, item id, count) looks the item up and adds the count (ItemCounts_Add)	claude
+820CA560	Game_SetItemFlag80ById	probable	Game_SetItemSlotFlag80(Tables_ItemIndexOfId(id), on)	claude
+820CA5A8	Game_ItemFlag20ById	probable	Bit 0x20 of the flags byte of Game_ItemSlotById(id), 0 when none	claude
+820CA5E0	Game_SetItemFlag20ById	probable	Game_SetItemSlotFlag20(Tables_ItemIndexOfId(id), on)	claude
+820CA628	Game_ProgressInitHeader	probable	Progress_InitHeader on [GlobalManager+C4]	claude
 820CA650	Progress_Reset	probable	Keeps the best records (r3 != 0) and the play time, rebuilds the block (820CA888/820CA8E0, Progress_InitArmies), stores the mission and event lists into it (82131060, 8212FFF0)	claude
 820CA738	Progress_ApplyLoaded	probable	After a load: rebuilds the mission list (82131A30) and the event list (82130088) and the GlobalManager +F4 list from the block	claude
+820CA7B8	Missions_SetupNewGame	probable	From TSMainMenu_Update: on the mission list [GlobalManager+BC] calls 82131578 with ids 1500011/1500012, 821315B0 with 7777777, UI string 10085 and 1000, then 82131618	claude
 820CA848	Progress_Ctor	confirmed	Constructor of the 27520-byte progress block GlobalManager_CreateAll makes for [GlobalManager+C4]	claude
+820CA888	Progress_ClearKeepRecords	probable	memset of block +4..+147B (0x1478 bytes) and the eight words +1B5C; Progress_Reset calls it when keeping records (play time restored after)	claude
+820CA8E0	Progress_ClearAll	probable	memset of block +4, 0x1B78 bytes	claude
 820CA900	Progress_InitHeader	confirmed	Sets the block's bytes +0..+2 to 3 and +3 to 1 (before the saved part)	claude
 820CA920	Progress_ClearRuntime	confirmed	Clears the 13248 bytes at +37A0, the part after the saved 14232 bytes	claude
+820CA940	Progress_CopyFrom	probable	memcpy(block+4, src, 0x3798): the saved part of the progress block from a loaded file	claude
 820CA958	Progress_CharRecordAt	confirmed	i in [0,120): block +1B7C + i*3C, the saved character record (level, nation, exp, points, equipment, id)	claude
+820CA980	Party_FindFreeRecord	probable	(object): first of 32 0x3C-byte records at +38E0..+4060 whose +38 (id) is 0, or null; called by 821204E8	claude
+820CA9B8	Party_FindRecord	probable	(object, id): the record at +38E0..+4060 (0x3C bytes, 32 of them) whose +38 is the id, or null	claude
 820CA9F0	Progress_ItemSlotAt	confirmed	i in [0,840): block +14A8 + i*2, the item slot (count byte, flags byte)	claude
 820CAA18	ItemCounts_Add	confirmed	Adds to a count, kept in 0 to 99, and marks it as seen	claude
 820CAA90	Progress_Byte70At	confirmed	i in [0,10): pointer to block +70+i	claude
@@ -280,8 +391,16 @@ address	name	status	evidence	source
 820CB090	Progress_InitArmies	probable	New-game values: +4 = 25, +5 = 1, the ten 6-byte army entries at +34 and the bytes at +70 from the [GlobalManager+C0] tables	claude
 820CB1D0	Progress_AddEntry	confirmed	Progress_FindEntry(id), or the first free one (id 0), and stores the id	claude
 820CB220	TableRecords_At	confirmed	Native version gives the same results as the original	claude
+820CB250	SortedIdIndex_Free	probable	(index): TableRecords_ResetIdRange(+4) and frees the {id, record} pair array at +18	claude
+820CB298	SortedIdIndex_Build	probable	(index): allocates count*8 {id, record} pairs at +18 (id from virtual slot 0), tracks min/max id (+10/+14), qsort with 821748D8; callers MapLayout_Load, 821204E8, 82122558	claude
 820CB378	IdValueList_Find	confirmed	Native version gives the same results as the original	claude
+820CB450	IdSlotIndex_Find	probable	(index, id): [+18][id - min] when min (+10) <= id <= max (+14), else null; used by MapEvent_TestConditions, MapEvents_Run	claude
+820CB488	IdSlotIndex_ComputeRange	probable	(index, first, last): resets the id range, then min/max of virtual slot 2 (id of record) over TableRecords_At(+4, first..last); MapEvents_Load	claude
+820CB508	IdSlotIndex_FreeSlots	probable	Frees the slot array +18 and clears it	claude
+820CB548	IdSlotIndex_Build	probable	Frees +18, allocates virtual slot 0 (range size) pointers, stores every record in slot = slot1(slot2(record)) unless taken; MapEvents_Load	claude
+820CB620	IdIndex_ComputeRange	probable	(index, first, last): resets the id range, then min/max of virtual slot 0 (GetId) over records first..last; Roster_Build, MotionSet_LoadXml	claude
 820CB6A0	TableRecords_Free	confirmed	Frees the pointer it holds and clears it	claude
+820CB710	IdIndex_Release	probable	Calls virtual slot 0 of the object, then TableRecords_Free(+4); GlobalManager teardown 820C01A8	claude
 820CB750	TableRecords_ResetIdRange	confirmed	Native version gives the same results as the original	claude
 820CB768	TableSorted_BinarySearch	confirmed	Native version gives the same results as the original	claude
 820CB930	TableDirect_FindById	confirmed	Native version gives the same results as the original	claude
@@ -300,6 +419,33 @@ address	name	status	evidence	source
 820CC460	CUetEntitySetBase::iLoadFromFile	confirmed	Native version gives the same results as the original	claude
 820CC5F0	CDescriptionManager_Destructor	confirmed	Frees both texts of every record, then the records	claude
 820CC6D8	CDescriptionManager::LoadFromFile	confirmed	The natively loaded tables are identical	claude
+820CC9A8	FxSlot_Construct	probable	Base constructor 821F8500, vtable 8200134C, +160 state = 0, +164 = 1; FxManager_Create runs it on 650 slots	claude
+820CC9F8	FxObject_SetResource	probable	Virtual slot 7 of 8200134C/8201B0D8/8201B2B0: stores the argument at +8, returns 1	claude
+820CCA08	FxObject_SetFlag18	probable	Virtual slot 8 of the same tables: +18 = 1	claude
+820CCA18	FxSlot_RequestPlay	probable	8200134C[10] (slot, restart, loop): +168 = 1, restarts via 821F85C8 when asked, +174 = loop	claude
+820CCA68	FxSlot_RequestFadeOut	probable	8200134C[12]: when playing (state 3) sets +168 = 2	claude
+820CCA80	FxSlot_SetActive	probable	(slot, on): on and ready (state 2) -> playing (3), +168 = 0; off: clears +178, detaches +8 from its parent if playing, state 2	claude
+820CCB30	FxSlot_Advance	probable	(slot, dt, r5): advances the effect (821F9E78); when attached (+178) copies the attachment's position (82176368/821763C8)	claude
+820CCBA8	FxSlot_CopyFrom	probable	(slot, src): copies +160..+174 from src, then 821F9540 and restart (821F85C8); FxManager_LoadAll reuses a loaded slot of the same id	claude
+820CCC18	FxSlot_AttachTo	probable	(slot, object): detaches +8 from its current parent (vslot 3 then vslot 6) and sets +178	claude
+820CCC70	VectorConstructorIterator	probable	(array, size, count, ctor): calls ctor on count elements spaced size apart (the compiler's vector constructor helper); from 820DDFE0	claude
+820CCCB0	FxManager_SortPending	probable	Bubble sort of the ids (+16C) of the slots added since the last load (count +3C4D8 minus +3C4DC), while they are requested (state 1, +170 set)	claude
+820CCD40	FxManager_FreeTemporary	probable	Releases (821FAFE0) the temporary slots counted at +3C4DC from the end, state 0; count -= them, temporary count 0; StageObjects_Unload	claude
+820CCDD8	FxManager_Update	probable	(fx, dt, r5): every playing slot advances (dt, or dt * k while fading +168 = 2); a finished one gets virtual slot 11 (FxSlot_Finish)	claude
+820CCE90	FxManager_DetachAll	probable	Detaches the object (+8) of every ready/playing slot from its parent (vslot 3, vslot 6)	claude
+820CCF28	FxManager_Clear	probable	Releases every ready/playing slot (821FAFE0), state 0, count and temporary count 0	claude
+820CCFA8	FxManager_Play	probable	(fx, id): the first ready slot (state 2) with this id becomes playing (3), +168 = 0; returns it or null; 13 callers incl. SkillPlay_RunKey	claude
+820CD020	D3DDevice_GetRenderStateCall	probable	(state, out*): *out = getter at device+0x224+state ([825E86D8]) called with the device; FxManager_Draw passes 0x38	claude
+820CD068	FxSlot_DeletingDestructor	probable	8200134C[3]: base destructor 821F7918, operator_delete when bit 0 of the flags	claude
+820CD0B8	FxSlot_Finish	probable	8200134C[11]: +168 = 0, restarts (821F85C8), and when looped (+174) FxSlot_SetActive(0)	claude
+820CD108	FxManager_Destruct	probable	FxManager_Clear, then the base destructor 821F7918 on the 650 slots from the end	claude
+820CD160	FxManager_AddRequest	probable	(fx, id, temporary): appends a slot (at most 650) with +16C id, +170 temporary, state 1; counts temporaries at +3C4DC	claude
+820CD1C8	FxManager_LoadAll	probable	Sorts the requests, then for each requested slot copies an already loaded slot of the same id or loads %s%s%07d\ + .XXM .XXA .XUV .CSE (821F87C0, 821FABB0, 821F7C40) and makes it ready (state 2)	claude
+820CD3F0	FxManager_LoadTemporary	probable	Same loading as FxManager_LoadAll for the slots from count - temporary count on; called by StageObjects_LoadStep, 82123DF0, 821277E0	claude
+820CD668	FxManager_Draw	probable	ColorWriteEnable 0xF, reads render state 0x38, draws every playing slot (vtable slot 0), restores; ColorWriteEnable 7	claude
+820CD738	FxManager_Create	probable	Allocates 0x3C4E0 bytes with source .\Module\FXManager.cpp line 585, constructs 650 slots (FxSlot_Construct), stores the instance at 825E1804	claude
+820CD7B8	FxManager_Delete	probable	FxManager_Destruct, then frees through the allocator table 825C8DB0 slot 1	claude
+820CD800	FxManager_Destroy	probable	Deletes the instance at 825E1804 (FxManager_Delete) and clears it; GlobalManager_DestroyAll	claude
 820CD840	AbilityCondition_FromWord	confirmed	Native version gives the same results as the original	claude
 820CD988	AbilityTiming_FromWord	confirmed	Native version gives the same results as the original	claude
 820CDA50	AbilityEffect_FromWord	confirmed	Native version gives the same results as the original	claude
@@ -441,28 +587,67 @@ address	name	status	evidence	source
 820D2E58	CharStatus_Evasion	confirmed	Uses status and CHAR fields named by the table captions; native version gives the same results	claude
 820D2EC0	CharStatus_ApplyLevelUp	confirmed	Applies a row of MISC\210000x.UTF; native version gives the same results	claude
 820D3020	CharStatus_GetId	confirmed	Uses status and CHAR fields named by the table captions; native version gives the same results	claude
+820D3030	Roster_Build	probable	(roster): allocates (Tables_GeneralCount + 32) 0xB8-byte entries, attaches CharStatus to Progress_CharRecordAt for each character with a nation (byte +1), sets count/+10 and IdIndex_ComputeRange; GlobalManager_LoadActorFiles	claude
+820D3168	Roster_ResetAll	probable	CharStatus_Reset and CharStatus_BuildSkills on every entry; Progress_Reset	claude
 820D31D8	Roster_SetReserve	confirmed	Native version gives the same results as the original	claude
 820D3210	Roster_ListNation	confirmed	Native version gives the same results as the original	claude
 820D32A8	Roster_ListNationIds	confirmed	Native version gives the same results as the original	claude
+820D3378	Roster_ReleaseDefeatedNations	probable	For each entry whose nation has its army flag set (Game_ArmyFlagOfNation): CharStatus_SetNation 14 if CharStatus_IsInAnyArmy, else 13	claude
+820D3408	Roster_AssignWanderers	probable	Free places per undefeated nation = legion record byte 1 - members (Roster_ListNationIds); each nation-14 character in some army goes to a random nation with room (Weights_PickRandom); the rest become 13	claude
+820D35E0	Roster_ApplyLevelUps	probable	(roster, level-up table, skip nation 12): for each 0x2C-byte row finds the character by id and CharStatus_ApplyLevelUp, clears nation bit 7	claude
 820D3698	CharStatus_IsNation11To14	confirmed	Native version gives the same results as the original	claude
+820D36C0	Nations_ListNeighbours	probable	(out 10x10 words): builds a nation adjacency matrix from the domains (owner Progress_Byte70At, five neighbours at domain +2..+6), then for each undefeated nation the count and the 1-based neighbour numbers	claude
+820D3840	Nation_Conquer	probable	(out, winner, loser): Progress_SetArmyFlag(loser-1), gives the loser's domains (Progress_Byte70) to the winner, Nations_ListNeighbours(out), Roster_UpdateNations	claude
 820D38C0	Nation_TierOf	confirmed	Native version gives the same results as the original	claude
+820D3908	Nation_ScaleByArmyValues	probable	(this, nation, value): for nation 1..11 int((ArmyValueA + ArmyValueB + k1) * value * k2), else value; BSVictory_Update etc.	claude
+820D39E8	StageObjects_LoadModelFile	probable	Loader +4: INGAME\%07d.XXM through the resource manager vtable +0x30	claude
+820D3A50	StageObjects_ReleaseModelFile	probable	Loader +8C: resource manager vtable +0x34 on the model	claude
+820D3A70	StageObjects_LoadAnimFile	probable	Loader +C: INGAME\%07d.anm through the resource manager vtable +0x38	claude
+820D3AC8	StageObjects_ReleaseAnimFile	probable	Loader +90: resource manager vtable +0x3C	claude
+820D3AE8	StageObjects_RequestEffect	probable	Loader +14: FxManager_AddRequest(825E1804, id, temporary 1), returns 1	claude
 820D3B20	StageObjects_SetLoaders	confirmed	Native version gives the same results as the original	claude
 820D3B78	StageObjects_Instance	confirmed	Native version gives the same results as the original	claude
 820D3B88	StageObjects_IsLoading	confirmed	Native version gives the same results as the original	claude
+820D3BA0	StageObjects_LoadStep	probable	Load state machine on +88: 1 L"world"/L"ObjectSection" creates the stage object (+1C, 0x34 bytes) and loads it, FxManager_LoadTemporary; 2 L"ClipSection" into +20; 3 waits; 4 ObjectSection; 5 ClipSection, releases the XML (+84), state 0x10	claude
+820D3E10	StageObjects_DrawObjects	probable	When +24 and the stage object +1C exist: 821FC090 (virtual slot 2 of each object in its list); from 820E36E0	claude
+820D3E38	StageObjects_SetObjectParam	probable	(mgr, id, value): 821FBEE0 on +1C: sets +C of the object with this id in either of its two lists	claude
+820D3E40	StageObjects_LoadModel	probable	820016F0[0] (mgr, id): model = loader +4(id), registers it with the stage object (821FBE48); returns 1	claude
+820D3E98	StageObjects_LoadAnimation	probable	820016F0[2]: animation = loader +C(id), registers it (821FBE90); returns 1	claude
+820D3EF0	StageObjects_LoadEffect	probable	820016F0[4]: calls loader +14 with the id; returns 0	claude
+820D3F20	StageObjects_ReleaseModel	probable	820016F0[6]: tail-calls loader +8C with the argument	claude
+820D3F30	StageObjects_ReleaseAnimation	probable	820016F0[7]: tail-calls loader +90 with the argument	claude
 820D3F40	StageObjects_Construct	confirmed	Native version gives the same results as the original	claude
 820D3F78	StageObjects_Stage	confirmed	Native version gives the same results as the original	claude
 820D3F80	StageObjects_Camera	confirmed	Native version gives the same results as the original	claude
+820D3F88	StageObjects_Unload	probable	Restores the camera from +30/+70..+80 (vtable +2C/+30 of the stage's camera), deletes the stage object +1C (821FC118), destroys +20 (virtual slot 0), FxManager_FreeTemporary	claude
+820D4048	StageObjects_Destructor	probable	Vtable 820016F0, StageObjects_Unload, clears the instance 825E1808	claude
+820D4080	StageObjects_Load	probable	(mgr, stage number, stage, camera): StageObjects_SetLoaders, new 0x10 object (821FB1B0) at +20, saves the camera matrix and settings, opens InGame\%08d.gwd as XML (+84), state 1; SkillPlay_RunState	claude
+820D41D8	StageObjects_Update	probable	(mgr, dt): while loading StageObjects_LoadStep; while +24 advances +20 and the stage object, unloads when finished; returns whether active	claude
 820D4298	ScreenRect_SetFrom	confirmed	Native version gives the same results as the original	claude
 820D42E0	ScreenRect_SetTo	confirmed	Native version gives the same results as the original	claude
+820D4328	ScreenRect_Draw	probable	(rect): when on, draws the two rectangles (from/to, ScreenRect_SetFrom/SetTo) with colours bytes +F/+13 via 82179158, Z off and blend 8/1, then restores	claude
+820D44F8	Roster_UpdateNations	probable	Roster_ReleaseDefeatedNations and Roster_AssignWanderers on [GlobalManager+AC]	claude
+820D4538	Roster_ApplyLevelUpTable	probable	(table id, skip): finds the table in the level-up set [GlobalManager+A4] (virtual FindById), Roster_ApplyLevelUps; returns 0 if absent	claude
 820D45A8	Motions_At	confirmed	Native version gives the same results as the original	claude
+820D45D8	MotionSetXml_ReadEntry	probable	Child callback: L"Motion" L"Start"/L"End" ints * k as floats (8-byte entry), L"Key" L"ID" and L"Frame" (* k) into the key list	claude
+820D4728	MotionSet_LoadXml	probable	(set, node): counts L"Key" descendants and L"Motion" children, allocates both lists, walks with MotionSetXml_ReadEntry, IdIndex_ComputeRange, TableDirect_BuildSlots	claude
+820D4820	MotionTable_LoadFile	probable	(table, path, id): opens the XML (resource manager +0x50), loads the next of at most 50 sets (MotionSet_LoadXml), sets its id +20, count++, min/max id, releases the XML; GlobalManager_LoadActorFiles	claude
+820D4930	MotionSetList_InitBase	probable	Virtual-base init of the set list: vtables 82003C7C/82001B00, record size 0x3C	claude
+820D49A8	MotionKeyList_InitBase	probable	Virtual-base init of a key list: same vtables, record size 8	claude
+820D4A20	MotionSet_Construct	probable	(set, most derived): vtables 82001778/82000BB8/82000C40, 82122C80, MotionKeyList_InitBase(+C), vtables 82000C58/82001770	claude
 820D4B08	MotionTable_RecordId	confirmed	Native version gives the same results as the original	claude
 820D4B18	MotionTable_FindById	confirmed	Native version gives the same results as the original	claude
+820D4B28	MotionTable_Construct	probable	GlobalManager +98: vtables 82001790/82001788/82004B44, MotionSetList_InitBase, 50 MotionSet_Construct of 0x3C bytes, records = +C, id range reset	claude
 820D4C38	MotionTable_Count	confirmed	Native version gives the same results as the original	claude
 820D4C40	MotionTable_FindByIndex	confirmed	Native version gives the same results as the original	claude
 820D4C48	MotionTable_CountThunk	confirmed	Native version gives the same results as the original	claude
 820D4C58	MotionPlayer_SetVtable	confirmed	Native version gives the same results as the original	claude
+820D4C68	MotionPlayer_Update	probable	82001798[6]: when playing (+4 == 1) advances the animation +20 (820D6AB8); at time 1.0 (+348) stops (+8 = 0, +14 = 0)	claude
 820D4CC8	MotionPlayer_Stop	confirmed	Native version gives the same results as the original	claude
+820D4CE0	MotionPlayer_OnMessage	probable	82001798[0] (player, message): message 2 resets the step (+1C = -1) and restarts the animation (820D69A8 with 0)	claude
 820D4CFC	EmptyFunction	confirmed	Single blr	claude
+820D4D00	MotionPlayer_Construct	probable	Base 821DDD10(2), vtable 82001798, +18 = 0, +1C = -1, floats +340..+348, 820D69A8; from 820D58C8 (GlobalManager +F0)	claude
+820D4D88	MotionPlayer_NextStep	probable	Advances +1C within the sequence +18 (0x28-byte steps, count +1C) and plays the step's motion (+8) via 820D69A8/820D6B70; returns 0 at the end	claude
 820D7410	MemsetA00	confirmed	Tail-calls memset(r3, 0, 0xA00)	claude
 820D7630	WcscpyAt44	confirmed	Tail-calls wcscpy(r3 + 0x44, r4)	claude
 820D9870	LevelUpTable_ReadRow	confirmed	Native version reads every row of the disc's files the same; fields named by the file's column captions	claude
