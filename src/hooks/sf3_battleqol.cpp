@@ -31,6 +31,10 @@
 // what its attacks hit (the game's AttackRange_Tiles); purple for normal attacks, pale purple for
 // specials only, with a caption.
 //
+// sf3.auto_collect_items: a box broken by the player's attack gives its items as a chest does (the
+// game's own list of items got by the attack) instead of leaving a white orb to walk onto. A box an
+// enemy breaks still leaves its orb, as the game has it.
+//
 // sf3.damage_forecast: while the attack wheel is up on an enemy, a panel under the game's target panel
 // (whose pair of units is at 825E2020) gives the damage of a light, middle and heavy attack (the game's panel gives
 // their chances), from the native rules without rolling anything (sf3::rules::ForecastAttack).
@@ -104,6 +108,8 @@ SF3_HOOKED(sub_82102010)  // BSCursor_Update
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
 SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 SF3_HOOKED(sub_820C7428)  // Input_Update(input, dt in f1, ...): each button's state
+SF3_HOOKED(sub_82116DB8)  // BattleAttack_HitObject(attack, hit): an attack reaching a map object
+SF3_HOOKED(sub_82121D18)  // MapObject_SetOrb(object, on): the white item orb
 #undef SF3_HOOKED
 
 namespace {
@@ -1018,6 +1024,50 @@ class ForecastPanel final : public rex::ui::DialogBase {
     return true;
   }
 };
+
+// ------------------------------------------------------------------------------------------------
+// Items from broken boxes
+// ------------------------------------------------------------------------------------------------
+
+// A map object (0x130 bytes): +30 bit 0x10000000 broken, +74 1 for a box (0 a chest), +78 bit
+// 0x80000000 its orb is out, +110 three items (random-table ids until MapObject_RollItems rolls them).
+// An attack that hits a chest (BattleAttack_HitObject) puts the chest's items straight into the
+// attack's own list (+8 count, +C up to 32 item ids), which the game hands out and announces once the
+// attack is over; a box instead breaks (MapObject_SetBroken) and puts out an orb (MapObject_SetOrb).
+// With the option on, a box broken by a player's attack goes the chest's way.
+thread_local uint32_t t_attack = 0;  // the attack context while BattleAttack_HitObject runs
+
+REX_HOOK_RAW(sub_82116DB8) {
+  const uint32_t was = t_attack;
+  t_attack = ctx.r3.u32;
+  __imp__sub_82116DB8(ctx, base);
+  t_attack = was;
+}
+
+REX_HOOK_RAW(sub_82121D18) {
+  const uint32_t object = ctx.r3.u32, attack = t_attack;
+  if (ctx.r4.u32 == 0 || attack == 0 || !Sf3Config().auto_collect_items.Get()) {
+    return __imp__sub_82121D18(ctx, base);
+  }
+  // As the chest's branch does: only for an attacker on the player's side, at most 32 items.
+  const uint32_t attacker = Load32(base, attack + 0x8C);
+  if (attacker == 0 || LoadS32(base, attacker + 0x44) != 1) return __imp__sub_82121D18(ctx, base);
+  int left = 0;
+  for (uint32_t slot = object + 0x110; slot < object + 0x11C; slot += 4) {
+    const int32_t item = LoadS32(base, slot);
+    if (item <= 0) continue;
+    const uint32_t count = Load32(base, attack + 8);
+    if (count >= 32) {
+      ++left;
+      continue;
+    }
+    Store32(base, attack + 0xC + count * 4, uint32_t(item));
+    Store32(base, attack + 8, count + 1);
+    Store32(base, slot, 0);
+    REXLOG_INFO("[sf3 battleqol] box broken: item {} goes to the attack's items", item);
+  }
+  if (left > 0) return __imp__sub_82121D18(ctx, base);  // the rest stays in an orb
+}
 
 // The camera, from a model's draw: c4 its view x projection, then c8 its view.
 REX_HOOK_RAW(sub_821E3E40) {

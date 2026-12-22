@@ -47,6 +47,8 @@ class Sf3Settings : public rex::SettingOwner {
   REX_SETTING(bool, threat_range, true,
               "In battle, holding the threat key lights every tile an enemy could attack on its next turn");
   REX_SETTING(std::string, threat_key, "T", "The key to hold for the enemies' threat range (a key name, e.g. T)");
+  REX_SETTING(bool, auto_collect_items, true,
+              "In battle, a box you break gives its item at once instead of leaving an orb to walk onto");
 };
 
 /** The port's settings, registered by Sf3App::OnConfigure. */

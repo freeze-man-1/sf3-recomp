@@ -466,6 +466,21 @@ the in-game menu). Ideas A and B of docs/qol-ideas.md.
   for AttackRange, Ex1Range and Ex2Range (a RANGED range with reach 0 takes its length, as the AI
   does). Two layers: purple for attacks, pale for specials only, and an ImGui caption. First
   battle: 13 enemies, 175 + 21 tiles.
+- Items from broken boxes (`sf3.auto_collect_items`, on by default). Map objects are the array
+  at battle +0x30 (0x130 bytes each): tile +4C/+4D, +30 bit 0x10000000 broken, +74 0 a chest or 1 a
+  box, +78 bit 31 its white orb is out, +110 three items (random-table ids until
+  MapObject_RollItems, 82121A58, rolls them). An attack reaching one runs BattleAttack_HitObject
+  (82116DB8, r3 the attack): a chest's items go straight into the attack's list (+8 count, +C up to
+  32 ids), which the game announces ("Obtained ...") and adds as the attack goes on; a box breaks
+  (MapObject_SetBroken 82121D80: roll, MapObject_PlayBreak, MapObject_SetOrb 1) and the orb waits
+  for a unit to walk onto it (BSPickup_Update 820FEAD0, through the ItemGet queue at battle +0x64).
+  The hook keeps the attack while 82116DB8 runs and, on MapObject_SetOrb 1 during a side-1
+  attacker's attack, appends the box's items to the attack's list the chest's way and puts out no
+  orb. Tested in Hunt in the Forest 1 (the next missions after POW Rescue have boxes; POW Rescue's
+  three objects are chests): melee attacks on boxes gave "Obtained Burning Fluid" and others at
+  once, no orb, and three item counts in the progress block went up. A first version fed the
+  ItemGet queue from the per-frame update instead; its message got no input during the attack.
+  Faking a box from a chest (+74 = 1) crashes in MapObject_Update (no break motion on its model).
 - Not it: 821078F8 is a flow state machine whose states 5 and 8 run the turn at dt x 3, but it
   never runs in POW Rescue (a hook on it never fired), and the frame time the battle gets does
   not change with RT held.
@@ -894,6 +909,14 @@ Battle profile and the GPU wait (src/hooks/sf3_present.cpp, 2026-12-18).
   matches; the 5 newest are kept. The game writes savegame.txt in place, so this is what protects
   against a damaged save. Tested with a New Game in a test folder: first save (nothing to back up),
   second save over it, backup holds the first version.
+- The file (2026-12-21): Save_Update (82167280) copies the progress block, [GlobalManager+0xC4]+4
+  (GlobalManager is 825E16E0), 14232 bytes, sets its play time (+0xC) and writes it through
+  Storage_WriteFile (82180960) as save:\savegame.txt; the file is 14336 bytes, the rest stack
+  leftovers, with no checksum, so an edited file loads. In it: +0x29 the month, +0x147E the money
+  (u16), +0x1479 where the save was made; the story and mission flags change around +0x237..+0x27E
+  and +0x1763..+0x18FF when a mission is won; item counts are u16s near +0x18E0..+0x1920 (three
+  went up when three items were picked up). The live block can be dumped from memory through the
+  state folder's peek and compared before and after an event to find a field.
 - The game's first save prompt is after the second battle (the first battle leads straight into
   the second). Test runs pass --app.user_root=<scratch folder> so they never use the shared one.
 

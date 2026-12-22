@@ -433,6 +433,8 @@ Achievements), saved in `sf3.toml`:
 - `sf3.step_on_first_press`
 - `sf3.battle_speed` and `sf3.battle_speed_mode`
 - `sf3.threat_range` and `sf3.threat_key` (built, idea F)
+- `sf3.auto_collect_items` (built): a box broken by the player's attack gives its items as a chest
+  does, instead of leaving a white orb to walk onto
 
 All except the speed-up can change while playing: they are read when a unit's move starts.
 
