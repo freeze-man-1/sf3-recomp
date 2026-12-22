@@ -11,53 +11,122 @@ address	name	status	evidence	source
 820C0000	TableDirect_IdRange	confirmed	Native version gives the same results as the original	claude
 820C0020	TableDirect_SlotOfId	confirmed	Native version gives the same results as the original	claude
 820C0038	GlobalManager_Get	confirmed	Returns 825E16E0, the object that GlobalManager.cpp fills	claude
+820C0048	GlobalUi_ReleaseTextureCallback	probable	UI file release callback stored at UISystem(825E89E4)+0x208 by 820C0ED0; calls AppResMgr(825E89E0) vtable slot 17 (ReleaseTexture)	claude
 820C0068	TableSorted_IndexOfId	confirmed	Native version gives the same results as the original	claude
 820C0088	Table_FindByIndexOfId	confirmed	Native version gives the same results as the original	claude
 820C00D8	TableDense_FindById	confirmed	Native version gives the same results as the original	claude
 820C00F0	TableBy100_FindById	confirmed	Native version gives the same results as the original	claude
 820C0110	CharTable_Destructor	confirmed	Frees the slots and records of the character table	claude
+820C01A8	GlobalManager_ResetSceneState	probable	resets GlobalManager members between stages: Fade_Stop(+24), icons(+114), message box(+F8), map data(+B4), sky box(+18), lens flare(+1C), overlays(+20), clears Memset1400(+8)/MemsetA00(+C), empties model and anim caches(+C8,+CC); 5 stage callers	claude
 820C0358	GlobalManager_LoadParams	confirmed	Loads MISC\PARAM.XML	claude
 820C03D8	GlobalManager_LoadTables	confirmed	Calls the loader of every table with its file name	claude
+820C0918	Roster_BaseConstructor2	probable	innermost virtual-base constructor in the roster chain (820C1F98 -> 820C0FA0 -> here); sets record size 0xB8 (roster entry size, NOTES)	claude
+820C0998	ResourceCache_BaseConstructor4	probable	innermost virtual-base constructor of the model/anim/weapon-curve caches (chain 2808/28B0/2958 -> 2038 -> 1E00 -> 0B10 -> here); record size 8 {id, handle}	claude
+820C0A18	GlobalManager_CreateSingleton17FC	probable	Singleton.h assert; creates the 0x60-byte object at 825E17FC once (constructor 82179440, vtable 8200697C); CreateAll stores it at GlobalManager+4	claude
+820C0A88	GlobalManager_CreateLoaderThread	probable	Singleton.h assert; creates the 0xA8C-byte object at 825E1800 once (constructor 8217A1B0: CreateThread, CreateEventA, ICON\ETC\0607902); CreateAll stores it at GlobalManager+FC	claude
+820C0AF8	TableDirect_FindById_VThunk	probable	virtual-base this adjustment (this - [this-4]) then tail-calls TableDirect_FindById; slot 1 of vtable 82003C84	claude
+820C0B08	Table_FindByIndexOfId_Thunk30	probable	this-0x30 then tail-calls Table_FindByIndexOfId; vtable 82000C58[11]	claude
+820C0B10	ResourceCache_BaseConstructor3	probable	resource cache constructor chain: calls 820C0998, sets vtable 82004B44 and the id accessor 820008FC	claude
+820C0B90	AnimCache_Destructor	probable	sets vtable 82000AF8 (anim cache: slot 1 builds %s\ANIM\%07d.XXA), releases all entries (820C6DC8), TableRecords_Free; called by 820C26E8 for GlobalManager+CC	claude
+820C0C30	Table_FindByIndexOfId_Thunk10	probable	this-0x10 then tail-calls Table_FindByIndexOfId; slot 1 of id-accessor vtables 82000AF0 and 82000BD0	claude
+820C0C38	WeaponCurveCache_Destructor	probable	sets vtable 82000B0C (slot 1 builds ACTOR\WPNCURVE\%07d), releases all entries (820C6DC8), TableRecords_Free; called by 820C2730 for GlobalManager+D0	claude
+820C0CD8	GlobalManager_LoadGlobalUi	probable	loads UI module 'Global' into GlobalManager+EC, Global.uia animations, the Dialog box (+F0), the MsgBox group (+F8), the arrow system and the help bar	claude
+820C0DD8	GlobalUi_LoadTexture	probable	(struct {name, out}): takes AppResMgr ownership (+224/+228), selects XAF archive 0 of 825E17F8, out = AppResMgr slot 16 (LoadTexture)(name)	claude
+820C0E80	GlobalUi_LoadTextureCallback	probable	UI file load callback stored at UISystem+0x204 by 820C0ED0: loads the texture through 820C0DD8 then calls the given function with it	claude
+820C0ED0	GlobalManager_InitUi	probable	gives the UI system the screen size (825E7EB8 vt 5/6), registers the texture load/release callbacks 820C0E80/820C0048, then GlobalManager_LoadGlobalUi	claude
+820C0FA0	Roster_BaseConstructor1	probable	roster constructor chain (820C1F98 -> here -> 820C0918); sets vtable 82004B44 and accessor 820008FC	claude
+820C1020	GlobalManager_LoadMissionData	probable	loads EventManager(+B8) XMLs (82130C80), MISSION\MissionD.txt into +94 (MissionTextTable_Load), MissionManager(+BC), DIALOG\Global.txt (+F4) and scene lights(+E4)	claude
 820C10C0	GlobalManager_LoadActorFiles	confirmed	Loads the motion, state and state trait files of all characters	claude
+820C1368	GlobalManager_LoadAll	probable	takes AppResMgr ownership, GlobalManager_InitUi, opens INIT.xaf, GlobalManager_LoadParams, LoadTables, LoadMissionData, closes the archive, LoadActorFiles	claude
 820C1420	SkillTable_BaseConstructor5	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C14B8	AbilityOrThingTable_BaseConstructor5	probable	innermost of the chain shared by AbilityTable_Constructor and ThingTable_Constructor (3B38->3300->2B98->21E0->here); record size 0x18	claude
 820C1550	LegionTable_BaseConstructor5	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C15E8	DomainTable_BaseConstructor5	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C1680	BattleDialogueOrRandomItemTable_BaseConstructor3	probable	innermost of the chain shared by BattleDialogueTable (820C31E8) and RandomItemTable (8212CA78); record size 8	claude
 820C1718	CharTable_BaseConstructor7	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C1808	ItemOrEquipTable_BaseConstructor6	probable	innermost constructor called by both ItemTable_BaseConstructor5 and EquipTable_BaseConstructor5	claude
+820C18F8	IconManager_Destroy	probable	DestroyAll: destructor 820DD058 then free of GlobalManager+114 (object loads ICON\FLAG\FL%03d, ICON\CHAR\..., ICON\RANK\ icons)	claude
+820C1940	MessageBoxManager_Destroy	probable	DestroyAll: destructor 820D8958 then free of GlobalManager+F8 (the MsgBox group, group_msgbox)	claude
+820C1988	DialogGlobalTable_Destroy	probable	DestroyAll: destructor 820D9328 then free of GlobalManager+F4 (loaded from DIALOG\Global.txt by 820D9380)	claude
+820C19D0	DialogManager_Destroy	probable	DestroyAll: destructor 820D5988 then free of GlobalManager+F0 (the Dialog box UI, 820D4F50)	claude
+820C1A18	StageObjects_Destroy	probable	DestroyAll: destructor 820D4048 then free of GlobalManager+D8 (StageObjects_Construct)	claude
+820C1A60	SceneLights_Destroy	probable	DestroyAll: destructor 820DDD18 then free of GlobalManager+E4 (loads .SCN/.LHT Light, Ambient, SceneData)	claude
+820C1AA8	SkyBox_Destroy	probable	destructor 820C7C50 then free of GlobalManager+18 (sky box, 820C7CC0 reads SkyBox/Model)	claude
+820C1AF0	LensFlare_Destroy	probable	destructors 820C8450 and 820C80D0(+10) then free of GlobalManager+1C (lens flare, 820C8560)	claude
+820C1B40	OverlayPair_Destroy	probable	destructor 8212E6F0 (two 0x20 overlays, see Overlay_Reset) then free of GlobalManager+20	claude
+820C1B88	UiModule_Destroy	probable	destructor 821F5C68 then free; GlobalManager+E8 and +EC (UI modules, 'Global' loaded into +EC)	claude
 820C1BD0	MissionTextTable_Destroy	confirmed	Destructor, then free; called for the mission text table	claude
+820C1C18	BattleMapData_Destroy	probable	destructor 821290D8 then free of GlobalManager+B4 (map data used by MapEvents_Load/Run)	claude
+820C1C60	PlainObject_Destroy	probable	trivial destructor (EmptyFunction) then free through the allocator 825C8DB0; 9 callers for plain objects	claude
+820C1CA8	GlobalBlock100_DeletingDestructor	probable	clears words 0,8,C,10 and memset 0x14..0x34, operator_delete if flag; the 0x34 block at GlobalManager+100	claude
+820C1D18	Roster_DeletingDestructor	probable	resets the id accessor, TableRecords_Free, operator_delete if flag; used for GlobalManager+AC	claude
+820C1D88	CDescriptionManager_BaseConstructor2	probable	innermost constructor of the description tables (3020/3110 -> 2F38 -> here); vtable 82003C7C, record size 0xC	claude
+820C1E00	ResourceCache_BaseConstructor2	probable	resource cache chain: calls 820C0B10, sets vtables 82000BD8/82000B08/82000AF0, TableRecords_ResetIdRange	claude
+820C1EF8	ModelCache_Destructor	probable	sets vtable 82000BC0 (slot 1 builds %s\MODEL\%07d.XXM), releases all entries (820C6DC8), TableRecords_Free; GlobalManager+C8	claude
+820C1F98	Roster_Constructor	probable	CreateAll: 0x30 object stored at GlobalManager+AC (roster, NOTES); id accessor vtable 82000BD0 {CharStatus_GetId, ...}	claude
+820C2038	ResourceCache_BaseConstructor1	probable	shared by the model, anim and weapon-curve cache constructors (2808/28B0/2958)	claude
+820C20E0	BattleDialogueOrRandomItemTable_BaseConstructor2	probable	chain 2A00 -> here -> 1680; vtable 82000C24	claude
 820C2160	SkillTable_BaseConstructor4	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C21E0	AbilityOrThingTable_BaseConstructor4	probable	chain 2B98 -> here -> 14B8; vtable 82000C24	claude
 820C2260	LegionTable_BaseConstructor4	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C22E0	DomainTable_BaseConstructor4	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2360	CharTable_BaseConstructor6	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2418	ItemTable_BaseConstructor5	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C24C0	EquipTable_BaseConstructor5	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2568	MissionTextTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C2610	GlobalBlock100_Destroy	probable	DestroyAll: 820C1CA8 then free of the 0x34 block at GlobalManager+100	claude
 820C2658	CDescriptionManager_Destroy	confirmed	Destructor, then free; called for every .DSP table	claude
+820C26A0	Roster_Destroy	probable	DestroyAll: Roster_DeletingDestructor(0) then free of GlobalManager+AC	claude
+820C26E8	AnimCache_Destroy	probable	DestroyAll: AnimCache_Destructor then free of GlobalManager+CC	claude
+820C2730	WeaponCurveCache_Destroy	probable	DestroyAll: WeaponCurveCache_Destructor then free of GlobalManager+D0	claude
+820C2778	DirectTable_Destructor	probable	TableRecords_Free, vtables 82000C58/82003C84, TableDirect_FreeSlots; run for each table of the state set (820C3758) and the motion set (820C3A90)	claude
+820C2808	ModelCache_Constructor	probable	CreateAll: 0x30 object at GlobalManager+C8, vtable 82000BC0 whose slot 1 (820C6B60) loads %s\MODEL\%07d.XXM	claude
+820C28B0	AnimCache_Constructor	probable	CreateAll: 0x30 object at GlobalManager+CC, vtable 82000AF8 whose slot 1 (820C6AD0) loads %s\ANIM\%07d.XXA	claude
+820C2958	WeaponCurveCache_Constructor	probable	CreateAll: 0x30 object at GlobalManager+D0, vtable 82000B0C whose slot 1 (820C6CF0) loads ACTOR\WPNCURVE\%07d	claude
+820C2A00	BattleDialogueOrRandomItemTable_BaseConstructor1	probable	called by BattleDialogueTable_Constructor (820C31E8) and the random item table constructor 8212CA78	claude
 820C2A80	MissionTextTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2B18	SkillTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C2B98	AbilityOrThingTable_BaseConstructor3	probable	chain 3300 -> here -> 21E0	claude
 820C2C18	ItemTable_BaseConstructor4	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2CB0	EquipTable_BaseConstructor4	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2D48	LegionTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2DC8	DomainTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C2E48	CharTable_BaseConstructor5	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C2EF0	ModelCache_Destroy	probable	DestroyAll: ModelCache_Destructor then free of GlobalManager+C8	claude
+820C2F38	CDescriptionManager_BaseConstructor1	probable	shared by both description table constructors (3020, 3110); vtables 82000BF0/82000BF8 (CDescriptionManager::LoadFromFile)	claude
+820C3020	CDescriptionManager_ConstructSorted	probable	CreateAll: 0x30 description tables at GlobalManager+2C,+30,+3C,+40,+70 (CHAR, SKILL, TITLE, ITEM, UISTRING .DSP); id lookup by sorted index (820008FC)	claude
+820C30F8	RecordId32_Get_VThunk8	probable	this - [this-4] - 8 then tail-calls RecordId32_Get; vtable 82000BF0[3] (description tables)	claude
+820C3108	Table_FindByIndexOfId_Thunk4	probable	this-4 then tail-calls Table_FindByIndexOfId; vtables 82000BF0[4], 82004B34[1]	claude
+820C3110	CDescriptionManager_ConstructDense	probable	CreateAll: 0x2C description tables at GlobalManager+34,+38,+44,+48.. (ABILITY, CLASS, LEGION, DOMAINnn .DSP); dense id lookup (82000C0C)	claude
+820C31D0	RecordId32_Get_VThunk4	probable	this - [this-4] - 4 then tail-calls RecordId32_Get; vtable 82000C0C[0]	claude
+820C31E0	TableDense_FindById_Thunk4	probable	this-4 then tail-calls TableDense_FindById; vtable 82000C0C[1]	claude
+820C31E8	BattleDialogueTable_Constructor	probable	CreateAll: 0x2C object at GlobalManager+A8, loaded by BattleDialogueTable_Load (MISC\BTLDLG.BDE)	claude
 820C3268	MissionTextTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C3300	AbilityOrThingTable_BaseConstructor2	probable	chain 3B38 -> here -> 2B98	claude
 820C33A0	SkillTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3440	ItemTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C34D8	EquipTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3570	LegionTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3610	DomainTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C36B0	CharTable_BaseConstructor4	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C3758	StateTableSet_Destructor	probable	destructs 4 direct tables of 0x34 bytes (DirectTable_Destructor); object at GlobalManager+9C (states, constructor 82122E80)	claude
+820C37B0	LevelUpTableSet_DestructTables	probable	called by LevelUpTableSet_Destructor: TableRecords_Free on 8 tables of 0x28 bytes	claude
 820C3800	MissionTextTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
 820C38A8	RecordId32_Get	confirmed	Returns the 32-bit id at the start of a record	claude
 820C38B0	RecordId32_Set	confirmed	Stores the 32-bit id at the start of a record	claude
 820C38B8	ItemTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3950	EquipTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C39E8	CharTable_BaseConstructor3	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C3A90	MotionTableSet_Destructor	probable	destructs 50 direct tables of 0x3C bytes; object at GlobalManager+98 (motions, 0xBE0, constructor 820D4B28)	claude
+820C3AE8	StateTraitTableSet_DestructTables	probable	called by StateTraitTableSet_Destructor: TableRecords_Free on 50 tables of 0x30 bytes	claude
+820C3B38	AbilityOrThingTable_BaseConstructor1	probable	called by AbilityTable_Constructor and ThingTable_Constructor	claude
 820C3BE8	SkillTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3C98	ItemTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3D30	EquipTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3DC8	LegionTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3E78	DomainTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
 820C3F28	CharTable_BaseConstructor2	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C3FD0	StateTableSet_Destroy	probable	DestroyAll: StateTableSet_Destructor then free of GlobalManager+9C	claude
 820C4018	Table_DeletingDestructor	confirmed	Frees the records, and the table itself on request; shared by the simple tables	claude
 820C4088	AbilityTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
 820C4110	AbilityId_Get	confirmed	Returns the id byte of an ability record	claude
@@ -69,20 +138,80 @@ address	name	status	evidence	source
 820C4248	ItemTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
 820C42E0	EquipTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
 820C4378	LegionTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
+820C4400	StateTraitId_Set	probable	stb r5,0(r4): sets a 1-byte record id; vtable 82000C94[0], next to the byte getter 8212ECB8 of the state trait records	claude
 820C4408	DomainTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
 820C4490	CharTable_BaseConstructor1	confirmed	Base class constructor: only called by the constructor above it, sets its virtual tables	claude
+820C4538	MotionTableSet_Destroy	probable	DestroyAll: MotionTableSet_Destructor then free of GlobalManager+98	claude
 820C4580	Table_Destroy	confirmed	Destructor, then free; shared by the simple tables	claude
 820C45C8	LevelUpTableSet_Destructor	confirmed	Called by LevelUpTableSet_Destroy; destroys its tables	claude
 820C4628	CharTable_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
 820C46D0	CharId_Get	confirmed	Returns the 16-bit id at +2 of a character record	claude
 820C46D8	CharId_Set	confirmed	Stores the 16-bit id at +2 of a character record	claude
+820C46E0	CharId_Get_VThunk	probable	this - [this-4] then tail-calls CharId_Get; vtable 82000C94[3]	claude
+820C46F0	TableDirect_FindById_VThunk4	probable	this - [this-4] - 4 then tail-calls TableDirect_FindById; vtable 82000C94[4] (char table)	claude
 820C4700	LevelUpTableSet_Destroy	confirmed	Destructor, then free; called for the level-up tables	claude
 820C4748	CharTable_Destroy	confirmed	Destructor, then free; called for the character table	claude
 820C4790	StateTraitTableSet_Destructor	confirmed	Called by StateTraitTableSet_Destroy; destroys its tables	claude
 820C47F0	GlobalManager_CreateAll	confirmed	Creates every manager and table, with GlobalManager.cpp as the allocation's source file	claude
 820C5530	StateTraitTableSet_Destroy	confirmed	Destructor, then free; called for the state trait tables	claude
 820C5578	GlobalManager_DestroyAll	confirmed	Destroys and clears the fields GlobalManager_CreateAll sets	claude
+820C5BE8	CameraView_Init	probable	CreateAll: memset 0x130 and default floats (82000CD8..CF8) for the 0x130 object at GlobalManager+14 (fields +100/+110/+120 used by 820C5ED8/820C5F18)	claude
+820C5CA0	CameraCtrl_SetPositionAndTarget	probable	passes two vectors to 8212FFA8 on the camera controller [825E2118] (CameraCtrl.cpp object), which stores them at +20/+30	claude
+820C5CB0	CameraCtrl_GetPosition	probable	copies the vector at [825E2118]+0x20 into out (3 floats)	claude
+820C5CE8	CameraCtrl_GetTarget	probable	copies the vector at [825E2118]+0x30 into out (3 floats); 3 callers incl. BSNextUnit_Update, MapEvents_Run	claude
+820C5D20	CameraCtrl_SetAngle	probable	tail-calls 8212FA50 on [825E2118]: picks a float from f1/f2 comparison, stores +40 and clears +48	claude
+820C5D30	CameraCtrl_IsMoving	probable	returns [[825E2118]+0x48] != 0	claude
+820C5D50	CameraCtrl_SetField44	probable	if [[825E2118]+0x54]==0 stores f1 at +0x44	claude
+820C5D70	CameraCtrl_SetPosition	probable	stores (x,y,z,1.0) from float[3] at [825E2118]+0x20, returns 1; 18 callers incl. BSMove_Start/Update	claude
+820C5DC0	CameraView_Apply	probable	VMX: computes from two vectors and the renderer camera ([825E2484]+0x134)+8 vt[2]; callers 820C5ED8, 820C5F18	claude
+820C5ED8	CameraView_SetAndApply	probable	CameraView_Apply then stores the two vectors at +100/+110	claude
+820C5F18	CameraView_Update	probable	mode [+120]: 1 reapplies +100/+110 with CameraView_Apply, 0 updates the camera controller (8212FE98); called by Cursor_Update	claude
+820C5F68	AppResMgr_SetRootPath	probable	vtable 82000D58[1]: strcpy(this+4, path) then engine 821E0748; called by AGApp init (82177230)	claude
+820C5F90	AppResMgr_FreeReadBuffer	probable	frees the buffer at +210 through the allocator 825C8DB0 and clears +210..+21C	claude
+820C5FF0	AppResMgr_ReleaseShared	probable	vtable 82000D58[11],[15] (anim and model-node release): tail-calls 8254EDA8(object)	claude
+820C5FF8	AppResMgr_ReleaseObject	probable	vtable 82000D58[7],[13] (light and model release): tail-calls 821E0CB0(object)	claude
+820C6000	AppResMgr_AddDefaultExtension	probable	if the name has no '.', appends '.' and the default extension from vtable slot 19 (820C6A20, +204)	claude
+820C60C8	AppResMgr_ReleaseTexture	probable	vtable 82000D58[17]: tail-calls 821E08F8(object); the release of slot 16	claude
+820C60D0	AppResMgr_MakePath	probable	strcpy(this+104, root this+4); strcat(name); returns this+104	claude
+820C6128	AppResMgr_OpenFile	probable	MakePath then 821E0F78(this+208, 1, path); returns the file object +208 or null	claude
+820C6178	AppResMgr_TextureDirOf	probable	directory of the given model path (821DDC78) with TEXTURES\ appended	claude
+820C61E8	AppResMgr_LoadXml	probable	vtable 82000D58[20]: reads the file with slot 24 and parses it into the XML parser at +230 (82124840); used by GlobalManager_LoadParams	claude
+820C6268	AppResMgr_ReleaseXml	probable	vtable 82000D58[21]: tail-calls 82123928(xml); used by GlobalManager_LoadParams	claude
+820C6270	AppResMgr_CallIfNotDeferred	probable	vtable 82000D58[23]: if vtable slot 4 (+220) is 0, calls fn(arg)	claude
+820C62C8	AppResMgr_ClearDeferFlag	probable	vtable 82000D58[3]: [this+220] = 0	claude
+820C62D8	AppResMgr_SetDefaultExtension	probable	vtable 82000D58[18]: strcpy(this+204, s)	claude
+820C6300	AppResMgr_UseArchive	probable	if [this+224] (owned) is set: [this+22C] = archive and makes it the engine's current archive (821E06E0); 24 callers	claude
 820C631C	EmptyFunction	confirmed	Single blr	claude
+820C6320	ResMgrInterface_DeletingDestructor	probable	vtable 82000D0C[0] (all other slots purecall): resets the vtable, operator_delete if flag	claude
+820C6368	AppResMgr_AllocReadBuffer	probable	AppResMgr.cpp assert (line 0x59): frees then allocates the read buffer +210 of the given size (+214); called by AGApp init	claude
+820C63D0	AppResMgr_LoadModelNode	probable	vtable 82000D58[10]: path or model dir + TEXTURES\, opens from the archive (+22C) or disc, engine 821E0CD0 (object built by 821F06E8 around a Model), vt[10]([825E246C]); used by ICON\ETC and SCENE\ XXM loaders	claude
+820C64C0	AppResMgr_LoadLight	probable	vtable 82000D58[6]: from archive or disc through 821E0BB8 (engine object 821EBCF8); used by the .LHT loaders 820DDD20, 820FA828	claude
+820C6540	AppResMgr_LoadModel	probable	vtable 82000D58[12]: like slot 10 with engine 821E0C00 (Model, vtable 8201B340), sets model+1C = [825E2468]; used by the model cache (MODEL\%07d.XXM)	claude
+820C6620	AppResMgr_LoadAnim	probable	vtable 82000D58[14]: from archive or disc through 821E0A98 (anim clip 821EAB28); used by the anim cache (ANIM\%07d.XXA)	claude
+820C66A0	AppResMgr_LoadTexture	probable	vtable 82000D58[16]: adds the default extension, sets 825E7FE8 for the call, engine 821E0778 (%s%s); used for ICON\ PNGs, UI textures and ACTOR\WPNCURVE	claude
+820C6728	AppResMgr_ReadFile	probable	vtable 82000D58[24]: reads a whole file from the archive (+22C) or disc (CreateFileA) into the buffer +210, returns {data,size} at +218; byte-swaps UTF-16 (FFFE); used by 82177BC0	claude
+820C6830	AppResMgr_OpenArchive	probable	vtable 82000D58[8]: [this+22C] = 8217AC00(825E17F8 archives, name) (PACK\%s) and makes it current	claude
+820C6870	AppResMgr_CloseArchive	probable	vtable 82000D58[9]: 8217A6B0 releases archive +22C, clears it and the engine's current archive	claude
+820C68B8	AppResMgr_DeleteXmlParser	probable	destructor 82123920 then free of the XML parser (+230)	claude
+820C6900	AppResMgrFile_DeletingDestructor	probable	vtable 82000D3C[0] (the file object at AppResMgr+208): destructor 821E1770, operator_delete if flag	claude
+820C6950	AppResMgr_Constructor	probable	AppResMgr.cpp assert; vtable 82000D58, file object vtable 82000D3C at +208, clears fields, allocates the 0x84 XML parser at +230 (821238F0); called by AGApp init	claude
+820C6A10	AppResMgr_GetRootPath	probable	vtable 82000D58[2]: returns this+4	claude
+820C6A18	AppResMgr_GetDeferFlag	probable	vtable 82000D58[4]: returns [this+220]	claude
+820C6A20	AppResMgr_GetDefaultExtension	probable	vtable 82000D58[19]: returns this+204	claude
+820C6A28	AppResMgr_Destructor	probable	resets vtable 82000D58, deletes the XML parser, frees the read buffer, destructs the file object (821E1770), engine base destructor 821F4940	claude
+820C6A80	AppResMgr_DeletingDestructor	probable	vtable 82000D58[0]: AppResMgr_Destructor, operator_delete if flag	claude
+820C6AD0	AnimCache_Load	probable	vtable 82000AF8[1]: THING if id/100000==3 else ACTOR, %s\ANIM\%07d.XXA, AppResMgr slot 14 (LoadAnim)	claude
+820C6B48	AnimCache_Release	probable	vtable 82000AF8[3]: tail-calls AppResMgr slot 15	claude
+820C6B60	ModelCache_Load	probable	vtable 82000BC0[1]: THING or ACTOR, %s\MODEL\%07d.XXM, AppResMgr slot 12 (LoadModel), then model vt[5]([[825E2484]+130])	claude
+820C6C10	ModelCache_Instantiate	probable	vtable 82000BC0[2]: out = model vt[18]() (a new instance), returns 1	claude
+820C6C58	ModelCache_Release	probable	vtable 82000BC0[3]: tail-calls AppResMgr slot 13	claude
+820C6C70	ModelCache_DetachAll	probable	for each cached model: node [handle+8], parent = node vt[3](); parent vt[6](node); called by 820E17E8 on GlobalManager+C8	claude
+820C6CF0	WeaponCurveCache_Load	probable	vtable 82000B0C[1]: ACTOR\WPNCURVE\%07d through AppResMgr slot 16 (LoadTexture)	claude
+820C6D40	WeaponCurveCache_Release	probable	vtable 82000B0C[3]: tail-calls AppResMgr slot 17	claude
+820C6D58	ResourceCache_Reserve	probable	frees the records (820CB710), allocates count * record size zeroed, stores the capacity at +10; called by GlobalManager_LoadActorFiles	claude
+820C6DC8	ResourceCache_ReleaseAll	probable	vtable 82000B08[0]: calls vt[3](handle) for every record, TableRecords_ResetIdRange, clears +8	claude
+820C6E70	ResourceCache_Acquire	probable	by id: existing entry (vt[2] may make a new instance) or vt[1] load; appends {id, handle}, updates count and min/max id; 10 callers	claude
+820C6FC8	ResourceCache_Find	probable	accessor vt[1] FindById(id), returns the record's handle or 0; used for GlobalManager+D0 by 8211E650	claude
 820C7018	Input_Reset	probable	Zeroes the input's +120, +124 and +128, its stick floats, and both players' 16 button slots (state 0, repeat timer = +12C)	claude
 820C7078	Input_SetField124	probable	(input, value) sets +124 and returns its old value	claude
 820C7088	Input_SetGate	probable	(input, value) sets +128; while +120 is set and +128 is neither it nor [825C0108], the button and stick queries answer 0	claude
@@ -91,8 +220,19 @@ address	name	status	evidence	source
 820C70E0	Input_IsPressed	probable	(input, button index, player bit): a button's new-press state (its slot is 1, or the repeat timer at slot +4 is 0); the move state asks it for A, B, Y, X and the others to pick a command wheel slot	claude
 820C7170	Input_IsHeld	confirmed	(input, button index, player bit): 1 when the button's slot (input +0x20 + index*8) is 2, held; the move state reads the d-pad (12-15) and RT (9, its fast walk) with it	claude
 820C71C8	Input_StickDirection	probable	The left stick as a direction vector for the move state (zero while the input is blocked)	claude
+820C7298	Input_StickVector	probable	VMX: returns the stick vector (+10..+18) of the input object and whether it is non-zero; zero when the active device (+120) is not the owner (+128, 825C0108); callers Cursor_Update, 821711D0	claude
 820C7370	Input_Stick	probable	(input, out, dead zone in f1) copies the input's first 16 bytes (a stick's x, y and more) to out, x and y within the dead zone made 0, all 0 while the gate (Input_SetGate) is closed; returns whether x or y is left non-zero	claude
 820C7428	Input_Update	confirmed	(input, dt in f1, ...): per frame, each button's slot from the pad: 0 up, 1 pressed, 2 held. Buttons: 0 A, 6 LB, 7 RB, 8 LT, 9 RT, 12-15 d-pad (keys held on the window, slots read back)	claude
+820C75D0	Input_Poll	probable	copies the requested device +124 to +120, reads the device state [[825E2484]+148]: none returns 0, empty calls Input_Reset, else converts its four ints to stick floats and calls Input_Update; vtable 820066F4 caller 82174498	claude
+820C76A8	CameraShake_Start	probable	(shake, f1,f2,f3): active=1, +4=f2, +8=f3, +C=f1, clears +10/+14; called on GlobalManager+28 by SkillPlay_RunKey and the battle effects 821181D0/82118A08	claude
+820C76D0	Vec3_Normalize	probable	out = v / |v| (|v| = sqrt of the sum of squares, unchanged scale when 0)	claude
+820C7730	CameraShake_Update	probable	(shake, dt): while active picks random directions (Random_Below, rand), damped sin offset applied to the camera controller [825E2118]; ends when +10 passes +C; called by Cursor_Update	claude
+820C7980	EaseCurve_Linear	probable	vtable 82000E70[0]: t>=1 gives the end value +10, else start +C + scale +14 * t	claude
+820C79B8	EaseCurve_Quadratic	probable	vtable 82000E74[0]: t>=1 gives +10, else start +C + scale +14 * t*t (1 - t*t when decreasing)	claude
+820C7A08	EaseCurveSet_Constructor	probable	CreateAll: 0xB8 object at GlobalManager+10 with four curves (vtables 82000E70/82000E74) at +0,+18,+30,+48 and their default floats; used by SkillPlay_RunKey	claude
+820C7B38	SkyBox_SetNodeMode	probable	callback: stores 2 in the first two words of the node	claude
+820C7B48	SkyBox_VisitNode	probable	callback: calls node vt[14] with SkyBox_SetNodeMode for each child	claude
+820C7B90	SkyBox_LoadModel	probable	(skybox, name): AppResMgr slot 12 (LoadModel), visits nodes with SkyBox_VisitNode, sets the shader ([[825E2484]+130]); returns whether a model is loaded; called by the SkyBox reader 820C7CC0	claude
 820C8758	swprintf	confirmed	PowerPC varargs wrapper: saves r5..r10 to stack and calls vswprintf (8220A7D0), 345 callers	gemini
 820C8C00	Game_PlayTime	confirmed	Returns the progress block's u32 +10, the play time Save_Update stamps	claude
 820C8CF8	Game_Money	confirmed	Returns the progress block's u32 +1480, the money	claude
@@ -865,28 +1005,170 @@ address	name	status	evidence	source
 821771C8	AGApp::scalar_deleting_destructor	probable	In vtable 820067FC[0]; calls operator_delete/free (821E88B8/8220BF38)	gemini
 82177870	AGApp_Frame	probable	AGApp vtable 820067FC [5]: per-frame update and draw of the managers and the app's current scene	claude
 821779F0	AGApp_Shutdown	probable	AGApp vtable 820067FC [2]: releases the global managers (825E2344, 825E2834, 825E2830 ...)	claude
+82178B10	Draw2D_DrawTextShadowed	probable	(draw2d, x f1, y f2, ..., text r6, align r7, colour r8, shadow colour r9) calls the text draw 821788B8 twice: at x+1,y+1 (1.0 at 82000CEC) with r9, then at x,y with r8	claude
+82178BB0	Draw2D_ReserveTextureNodes	probable	(list at Draw2D+0x3C, n) frees the old block (82178860) and allocates n*0x18 node bytes through the game allocator [825C8DB0] with .\Utility\AGSTL.h, line 0xF; +8 block, +0x20 capacity	claude
+82178C20	Draw2D_ResetTextureNodes	probable	(list) clears +0xC..+0x18 and links each 0x18-byte node of the block +8 (capacity +0x20) into the free list +0x14 with List_InsertAfter; +0x1C count = 0	claude
+82178C90	Draw2D_Destructor	probable	resets vtable 8200697C, releases every texture in the used list +0x48 (821E08F8 on node+0xC), resets the node pool +0x3C (vtable 820067C4, 82178860) and clears the singleton 825E17FC	claude
+82178D18	Draw2D_SetTexture	probable	(draw2d, id) finds id in the texture list +0x48 (node {next, prev, id, texture, w, h}); id 1 uses +4/+8/+C, id 7 the render target +0x10/+0x14/+0x18, 0 none; stores 1/w, 1/h at +0x20/+0x24 and sets the texture with 821DFFE8(tex, 0)	claude
+82178E08	Draw2D_DrawSprite	probable	(draw2d, x, y, w, h, u, v, uw, vh in f1..f8, texture id) SetTexture, fills the 4-vertex 0x18-stride quad at 825E2768 (white vertex colours set by the constructor) with position and uv*1/size, draws it with UIRenderer_DrawIndexedUP(4, 2, quad, 4, indices 825C0A14, 6)	claude
+82178F28	Draw2D_DrawSpriteTinted	probable	as Draw2D_DrawSprite but fills the quad at 825E2708, whose vertex colours the gradient fills (82179048/82179158) last wrote, so the sprite takes that tint	claude
+82179048	Draw2D_FillRectGradientH	probable	(draw2d, x, y, w, h in f1..f4, left ARGB r8, right ARGB r9) SetTexture(0), writes the quad 825E2708 with r8 on the left vertices (0, 2) and r9 on the right ones (1, 3), UIRenderer_DrawIndexedUP; 24 callers in menus	claude
+82179158	Draw2D_FillRectGradientV	probable	as Draw2D_FillRectGradientH with r8 on the top vertices (0, 1) and r9 on the bottom ones (2, 3); one caller 820D4328	claude
+82179268	Draw2D_DrawNumber	probable	sprintf(buf, "%d" at 820017BC, value r10), a negative value draws a '>' glyph first; right-aligns unless the stack flag +0x1A4 is set, then draws one sprite per digit (index ch-'0' times the cell width) with Draw2D_DrawSprite or Draw2D_DrawSpriteTinted by the flag +0x194	claude
+821793F8	Draw2D_Delete	probable	Draw2D_Destructor then frees the object through the game allocator [825C8DB0+4]	claude
+82179440	Draw2D_Constructor	probable	vtable 8200697C, node pool +0x3C (vtable 820067C4) reserved for 10 and reset, +0x44..+0x5C cleared, +8/+0xC = 1.0, +0x38 font 1, all vertex colours of the quads 825E2768 and 825E2708 set to 0xFFFFFFFF; caller 820C0A18 (manager start-up)	claude
+82179510	Draw2D_DestroyInstance	probable	vtable 8200697C[0]: deletes the singleton [825E17FC] (Draw2D_Delete) and clears it	claude
+82179550	main	probable	called by the CRT startup (native in src/hooks/sf3_xapi.cpp, which calls it as main with argc/argv/envp and hands its result to _cexit); builds the app object on the stack (82176AA8), runs 82177230 (start-up) and 821DDB58 (main loop), AGApp_Shutdown, destructors, returns 0	claude
+821795C0	LensFlare_Draw	probable	(flare, light x, y, screen w, h, faded) if +0x20 is clear: saves Z/blend render states, additive blend (6, 1), for each of the +0x24 16-byte entries at +0x2C {texture, scale, position along the light-to-centre line, ARGB} places a sprite on the line from the light through the screen centre, alpha from the light's distance to the screen edge, draws with 821E0030; restores states; caller 820C81F0	claude
+82179A00	LoadingScreen_IsRunning	probable	returns 1 when the D3D device's owner thread (821924F8 on [825E86D8]) is not the current thread, i.e. the loading-screen thread holds the device; callers AGApp_Frame, LoadingScreen_Start/Stop	claude
+82179A48	LoadingScreen_Start	probable	(loading screen) if this thread owns the device: +0x18 = 1, restarts the timer +0x1C, alpha +0xA80 = 0, speed +0xA84 = 0.5, gives up device ownership (821924E8), ResetEvent(+0xC stop) and SetEvent(+8 go) so the thread 8217A110 draws; callers TitleStage_VFunc1, 820E04D8, 821345B0, 8215B420	claude
+82179AD8	LoadingScreen_Stop	probable	if the loading screen is running: stops the timer, SetEvent(+0xC stop), waits for [825E27C8] (the thread has let go of the device), takes ownership back (821924A8), 82193E98, +0x18 = 0	claude
+82179B58	LoadingScreen_Destructor	probable	vtable 82006984; SetEvent(+0xC), waits [825E27C8], closes the events +8, +0xC, [825E27C8] and the thread +0x14, releases the icon texture +0x2C through [825E79E0] vtable +0x44, destroys the four UI nodes +0x30/+0x4D4/+0x554/+0x9F8; clears 825E1800	claude
+82179C40	LoadingScreen_AnimateIcon	probable	(loading screen, dt f1) alpha +0xA80 += speed +0xA84 * dt, bouncing between 0 and 1 (speed negated at the ends); turns the two UI nodes +0x4E0 and +0xA04 through their vtables (+0x20 get, +0x28 rotate by dt*k, +0x20 set)	claude
+82179E20	LoadingScreen_DrawGlobalLayer	probable	(loading screen, dt) on first use looks up the "Global" UI layer (GlobalManager +0xEC, 821F5B20, 821F64F0) into +0xA78 and copies its colour bytes +0x40..+0x43 to +0xA7C..; then animates (82179C40), sets its alpha from +0xA80 through vtable +0x54 and draws it (UINode_GetRootAndDispatch)	claude
+82179F28	LoadingScreen_DestroyInstance	probable	vtable 8200697C[1]/82006984[0]: deletes the singleton [825E1800] through GameObject_Delete and clears it	claude
+82179F68	LoadingScreen_DeletingDestructor	probable	vtable 8200697C[3] (82006984[1]): LoadingScreen_Destructor, operator_delete when bit 0 of r4	claude
+82179FB8	LoadingScreen_DrawFrame	probable	one frame of the loading screen on its own thread: GameRenderTarget_BeginFrame, scene begin through [825E2484]+0x13C/+0x134 vtables, additive blend, draws the background node +0x30 (alpha 0x60 unless +0xA88) and the icon node +0x554 (alpha (1-0.5..)*k from +0xA80), then the Global layer, presents (+0x134 vtable +0x2C, 821E3A60, 821E3B60)	claude
+8217A110	LoadingScreen_ThreadProc	probable	thread start of LoadingScreen_Constructor: forever waits +8 (go), ResetEvent [825E27C8], takes the device (821924A8) if needed, draws LoadingScreen_DrawFrame until +0xC (stop) is signalled, then releases the device (82193E98, 821924E8) and SetEvent [825E27C8]	claude
+8217A1B0	LoadingScreen_Constructor	probable	vtable 82006984; timer +0x1C, UI nodes +0x30/+0x4D4/+0x554/+0x9F8, events +8 (auto), +0xC and [825E27C8] (manual), +0x10 = -2, thread +0x14 = CreateThread(8217A110); loads the icon ICON\ETC\0607902 through [825E79E0] vtable +0x40 into +0x2C and builds the sprite nodes from it; caller 820C0A88	claude
+8217A388	ModelTint_SaveMaterialColor	probable	material visitor (material, ctx): if the material alpha +0x2C < 1.0 marks it in ctx+0x20 (skipped), else copies its colours +0x30..+0x3C and +0x20..+0x2C into ctx+0..+0x1C	claude
+8217A3E8	ModelTint_SaveMesh	probable	mesh visitor: mesh vtable +0x38 (for each material) with ModelTint_SaveMaterialColor and ctx; returns the mesh	claude
+8217A430	ModelTint_Capture	probable	(ctx, model) zeroes ctx +0..+0x2F, ctx+0x30 = model, then model vtable +0x4C (for each mesh) with ModelTint_SaveMesh: remembers the model's material colours; callers 820FB3A0, 82120C30..82121E28	claude
 8217A478	EmptyFunction	confirmed	Single blr	claude
+8217A480	ModelTint_ApplyMaterialColor	probable	material visitor (material, ctx): unless the material is ctx+0x20, writes ctx+0..+0xC to +0x30..+0x3C and ctx+0x10..+0x1C to +0x20..+0x2C	claude
+8217A4D0	ModelTint_ApplyMesh	probable	mesh visitor: mesh vtable +0x38 with ModelTint_ApplyMaterialColor and ctx	claude
+8217A518	ModelTint_Set	probable	(ctx, on) on: builds tinted colours from the saved ones and the constants 820069B0/820069C0 (VMX) and writes them to every material (model vtable +0x4C with ModelTint_ApplyMesh), then the saved colours again; off: stops the model's motion through [825E8010] (820FA5D8, vtable +0x14/+0x10); 5 callers in battle code	claude
+8217A6B0	XafManager_CloseExtraPack	probable	(xaf, archive) if archive is slot 5 (+0x88): releases it (vtable +4, then +0 with 1), the stream +0x70 the same way, and frees the file buffer +0x58 (82175498); returns 1, else 0	claude
+8217A780	XafManager_IsLoadDone	probable	returns 1 once the loading thread handle +8 is signalled (WaitForSingleObject(+8, 0) != WAIT_TIMEOUT); callers TitleStage_VFunc1, 820E3570, 82159620, 8215FDE0	claude
+8217A7B8	XafManager_GetPack	probable	(xaf, slot < 6) returns the archive +0x74[slot], or +0x2C[slot] if that is null, else 0; 19 callers (GlobalManager_LoadActorFiles...)	claude
+8217A7F8	XafStream_DeletingDestructor	probable	vtable 820069D4[0] (820069D0[1]) of the 0x10-byte memory stream XafManager_LoadPack makes: 821E17B8, operator_delete when bit 0 of r4	claude
+8217A848	XafManager_Destructor	probable	vtable 820069EC: waits for and closes the loading thread +8, then for the 6 slots releases +0x74 archives, +0x5C streams (virtual +4 then +0 with 1), frees +0x44 file buffers (82175498), releases +0x2C and +0x14 objects; vtable 820069D0, clears 825E17F8	claude
+8217A9C8	XafManager_LoadPack	probable	(xaf, slot) waits for the loading thread when called from another thread; for an empty slot < 6 opens <resource root>+name (names at 825C0A30, 32 bytes each: PACK\BG.XAF, WORLD, ACTOR, FX, ICON, slot 5 set by XafManager_OpenExtraPack) with 821E18C0 (0x201, then 1), reads it whole into a 2 KB-rounded buffer (82175448, 821E1BF0 size, 821E1AE0 read) at +0x44[slot], wraps it in a memory stream (vtable 820069D4, 821E10E8) at +0x5C[slot] and parses it as an archive (0x58-byte 821E17D8, 821E13C8) into +0x74[slot]	claude
+8217AC00	XafManager_OpenExtraPack	probable	(xaf, name) sprintf(825C0AD0, "PACK\%s", name), XafManager_LoadPack(5), returns the archive +0x88; callers 820C1368, 820C6830, 820E2240...	claude
+8217AC58	XafManager_LoadThread	probable	thread start: XafManager_LoadPack for slots 2 (ACTOR), 3 (FX), 0 (BG), 4 (ICON), then 820C1368; returns 0	claude
+8217ACB8	XafManager_DestroyInstance	probable	vtable 820069D0[0]/820069EC[0]: deletes the singleton [825E17F8] (GameObject_Delete) and clears it	claude
+8217ACF8	XafManager_Constructor	probable	vtable 820069EC; clears the six-slot arrays +0x14/+0x2C/+0x44/+0x5C/+0x74, +0xC = owner thread id, +4 = -2, thread +8 = CreateThread(XafManager_LoadThread, this) with its id at +0x10; caller 82159520	claude
+8217ADA0	XafManager_DeletingDestructor	probable	vtable 820069EC[1] (820069D0[8]): XafManager_Destructor, operator_delete when bit 0 of r4	claude
+8217ADF0	PostEffect_Get	probable	returns [825E27D8], the screen effect settings (bloom/saturate colours, haze) that Fade_Update/Fade_FlashScreen/AGApp_Frame and 35 other callers use	claude
+8217AE00	PostEffect_Clear	probable	(effect) +0x70 haze = 0 and +0 = 0; callers 820C01A8, 82134310, 82173C48	claude
+8217AE10	PostEffect_SetHaze	probable	(effect, on r4, amplitude f1, speed f2) +0x70 = on, +0x84 = f1*0.0001, +0x88 = f2*0.0001 (constant 82003708)	claude
+8217AE30	PostEffect_SetBloomRGBA	probable	(effect, r, g, b, a ints) +0x50..+0x5C = each /255 (0.0039215 at 82006768); callers Fade_Update, 82125B20, 821739F8	claude
+8217AEB0	PostEffect_SetBloomARGB	probable	(effect, ARGB u32) unpacks into +0x50 R, +0x54 G, +0x58 B, +0x5C A as /255 floats	claude
+8217AF30	PostEffect_SetSaturateRGBA	probable	(effect, r, g, b, a ints) +0x60..+0x6C = each /255; callers Fade_Update, 820E65A0, 820EA088...	claude
+8217AFB0	PostEffect_SetSaturateARGB	probable	(effect, ARGB u32) unpacks into +0x60..+0x6C as /255 floats	claude
+8217B030	PostEffect_GetSceneTarget	probable	calls 821E4A70 on [[825E27D4]+0x24] (the post-process renderer's scene target) and returns it; caller 820DD9B8	claude
+8217B070	PostEffect_Apply	probable	(effect, ..., r6) if haze +0x70: 821E60A0([825E27D4], +0x80 haze params); then 821E66A8([825E27D4], bloom +0x50, saturate +0x60, ..., mode +0x90); caller AGApp_Frame	claude
+8217B0D8	PostEffect_DrawFogLightDebug	probable	debug page: builds the labels L"Fog: ", L"Fog Distance: ", L"Fog Color R:".., L"Light Ambient R:".., L"Scene Ambient R:".. and prints On/Off (+0x9C), the distance +0xA4 (%.2f) and nine values +0xA8.. (%d) through the debug text object [[825E2484]+0x13C] vtable +0x1C, with a ">" cursor at row +0x98	claude
+8217B3D8	PostEffect_Init	probable	(effect) +0x90 = 0, +0x70 = 0, fills the colour vectors from constants (VMX); caller 82177230 (start-up)	claude
+8217B448	PostEffect_Create	probable	(effect) loads <root>PostProcess.obj (821E7E70) into [825E27D0], creates the 0x2C-byte post-process renderer (821E5750, screen width/height from [825E7EB8] vtable +0x18/+0x14) into [825E27D4], copies the default bloom and saturate colours from 825C8DD0 to +0x50/+0x60; returns renderer != 0	claude
+8217B590	PostEffect_Release	probable	destroys the renderer [825E27D4] (821E4B38, operator_delete) and frees [825E27D0] (821E7E28); caller AGApp_Shutdown	claude
+8217B5E0	PostEffect_UpdateFade	probable	(effect, dt f1) while [825E27DC] is set and the timer [825E27E0] < 1: adds dt*delta [825E27F0] to the saturate colour +0x60 and dt*delta [825E2810] to the bloom colour +0x50 (subtracting when the timer is past 0.5), timer += dt; at the end snaps to the targets [825E2800]/[825E2820] and clears the flag; always advances the haze phase +0x80 += speed +0x88 * dt; caller 82176D68	claude
+8217B768	PostEffect_StartFade	probable	(effect, animate, bloom target*, saturate target*) [825E27DC] = 1, timer [825E27E0] = 0; with animate: per-second deltas (target - current) into [825E2810]/[825E27F0] (VMX), the targets into [825E2820]/[825E2800], the haze speed scaled; without: sets the colours at once	claude
+8217BA58	PostEffect_SetMode	probable	(effect, mode, ARGB, animate) when mode differs from +0x90: builds a bloom target from constants and a saturate target from the ARGB (/255), PostEffect_StartFade if animate, then +0x90 = mode; 7 callers	claude
+8217BB40	PostEffect_GetBloomARGB	probable	packs the bloom floats +0x50..+0x5C (x255, constant 82006B80, VMX) into an ARGB u32	claude
+8217BB80	PostEffect_GetSaturateARGB	probable	packs the saturate floats +0x60..+0x6C into an ARGB u32; 11 callers (Fade_FlashScreen, SkillPlay_RunKey...)	claude
+8217BBC0	PostEffect_SaveState	probable	(effect, out) out = {haze +0x70, speed +0x88*10000, amplitude +0x84*10000, bloom ARGB, saturate ARGB, mode +0x90}; callers 821070E8, 82127750	claude
+8217BC60	PostEffect_LoadState	probable	(effect, state) inverse of PostEffect_SaveState: haze flag/amplitude/speed (x0.0001), PostEffect_SetBloomARGB, PostEffect_SetSaturateARGB, and PostEffect_SetMode(state+0x14, 0x01FFFFFF, 0) if the mode is set	claude
+8217BCD8	PostEffect_DrawDebug	probable	debug page (callers AGApp_Frame, 82177770): with +0x94 set draws PostEffect_DrawFogLightDebug instead; else labels L"Bloom R".."Bloom A", L"Saturate R".."A", L"Haze Amplitude", L"Haze Speed" with ten values from +0x1C (%d), L"Haze:    %d" (+0x70) and a ">" cursor at row +0x14, through [[825E2484]+0x13C] vtable +0x1C	claude
+8217BF70	TileHighlight_Init	probable	(highlight) memsets the 0x120B8-byte object (five 32-byte layers from +0x10, 512 tiles of 0x90 bytes from +0xB8), +4 = 1.0, +0 = the highlight texture 821F66C8([825E79E4]+0x190, 3) with its +0x164 period in +4; caller 820E0EC0	claude
 8217BFF0	TileHighlight_Add	confirmed	(highlight, count, 0, ARGB colour, tiles as row/column byte pairs) adds a layer to the battle's tile highlight (battle +20: five 32-byte layers from +16, 512 tiles in all); returns the layer or 0 when full	claude
+8217C250	TileHighlight_Compact	probable	(highlight) after a layer was removed (+0xB4): moves every layer's 0x90-byte tile quads (6 vertices of 0x18) down to be contiguous from +0xB8, fixes each layer's vertex pointer +0x18 and recounts the tile total +0xC; clears +0xB4	claude
 8217C2E8	TileHighlight_Remove	confirmed	(highlight, layer) frees a layer TileHighlight_Add gave	claude
 8217C350	TileHighlight_Update	confirmed	(highlight, dt in f1) runs once per battle frame and only then; the port times battle frames from it	claude
+8217C3D0	TileHighlight_Draw	probable	(highlight) compacts if needed; with any tiles: Z test on/no Z write, alpha blend, colour writes; texture from 821F66C8 again into +0; for each visible layer (+4) computes a pulsing alpha from its timer +0x10 (821FF238) and writes the ARGB into its 6 vertices per tile unless flag 2, additive (8, 1) or normal (6, 7) blend by flag 1, draws 2*tiles triangles with 821E0528 (vertex format 825E7F80); restores states; callers 820E37A0 x2	claude
+8217C5D0	JobQueue_Push	probable	(queue, job) waits for one of the 16 slots (events +8.., starting at the ring index +0x88) to be free, stores the job at +0x48[slot] and SetEvent(slot event); returns 1, or 0 when all 16 are busy; caller 82127440	claude
+8217C658	JobQueue_ThreadProc	probable	thread start: WaitForMultipleObjects on the 16 slot events; runs the job at the ring index +0x88 (vtable +0), operator_delete, clears the slot, advances the index mod 16, ResetEvent	claude
+8217C6F0	GameObject_Delete	probable	(object) calls its virtual destructor (vtable +4, r4 = 0) and frees it through the game allocator [825C8DB0+4]; used by the DestroyInstance functions of the loading screen, XAF manager and job queue, and by 820F4A60, 8215DD30	claude
+8217C748	JobQueue_Constructor	probable	vtable 82006CB8, 16 auto-reset events at +8.., ring index +0x88 = 0, worker thread +4 = CreateThread(JobQueue_ThreadProc); caller 82177158	claude
+8217C7C8	JobQueue_Destructor	probable	vtable 82006CB8: closes the 16 events and deletes pending jobs +0x48.., closes the thread +4; vtable 82006CB4, clears the singleton 825E2114	claude
+8217C840	JobQueue_DestroyInstance	probable	vtable 82006CB4[0]/82006CB8[0]: deletes the singleton [825E2114] (GameObject_Delete) and clears it	claude
+8217C880	JobQueue_DeletingDestructor	probable	vtable 82006CB4[2] (82006CB8[1]): JobQueue_Destructor, operator_delete when bit 0 of r4	claude
+8217C8D0	Sf3Media_Create	probable	(media) [825E2830] = media, +0 = a new 0xC-byte movie player (8252CC58), +4 subtitle = 0; caller 82177230 (start-up)	claude
+8217C928	Sf3Media_OpenMemory	probable	(media) Sf3Movie_OpenMemory on the player +0 (0 on E_FAIL), copies the display rectangle [[825E2840]+0x44..+0x50] to +8..+0x14, Sf3Movie_StopPlayer; returns 1; caller 82159620 x4 (title movies)	claude
 8217C9B8	Sf3MoviePtr_SetVolume	confirmed	If *this, tail-calls Sf3Movie_SetVolume(*this, f1)	claude
 8217C9C8	EmptyFunction	confirmed	Single blr	claude
 8217C9D0	Sf3Media_LoadSubtitle	probable	References SUBTITLE\ and .sub	gemini
+8217CA90	Sf3Media_DrawSubtitle	probable	(media) with a subtitle +4: Sf3Movie_GetPositionMs of the player +0, then 822030E0(subtitle, ms, rectangle +8, +0x10) draws the line for that time	claude
 8217CAF8	Sf3MoviePtr_Close	confirmed	If *this, calls Sf3Movie_Close(*this) and returns 1	claude
 8217CB28	Sf3MoviePtr_IsOpen	confirmed	If *this, returns Sf3Movie_IsOpen(*this) as a bool	claude
 8217CB60	Sf3MoviePtr_CloseIfFinished	confirmed	If *this, tail-calls Sf3Movie_CloseIfFinished(*this)	claude
 8217CB70	EmptyFunction	confirmed	Single blr	claude
+8217CB78	Sf3Media_RenderFrame	probable	(media) with a player: Sf3Movie_RenderFrame, then Sf3Media_DrawSubtitle; caller AGApp_Frame	claude
+8217CBB8	Sf3Media_Destroy	probable	(media) Sf3Movie_Destroy and operator_delete of the player +0, frees the subtitle +4 (82203070); caller AGApp_Shutdown	claude
 8217CC08	Sf3Media_LoadMovie	probable	References MOVIE\ and .wmv	gemini
 8217CCE8	Sf3Media_LoadMovieNumbered	probable	References MOVIE\, %s%s%d%s, and .wmv	gemini
 8217CDD8	Sf3Audio_LoadVoiceBank	probable	References MEDIA\VOICE\ and VoiceBank.xwb	gemini
+8217CF60	Sf3Audio_AddSfx	probable	(audio, name) registers a sound effect name (MEDIA\SFX\<name>.wav) in the first free of the 100 wave slots +0x50.. (slot +4 name, +0x1B4 used = 1, +0x1B0 temporary = 0); empty names (strcspn with "17"?) and names already registered return 1; 0 when full; 28 callers (820E26F8 x16, 82173D78 x8...)	claude
 8217D098	Sf3Audio_LoadSfxWav	probable	References MEDIA\SFX\ and .wav	gemini
 8217D238	Sf3Audio_PlayCue	probable	Audio module hub (82 callers) calling 822074E0..82207BA0	gemini
 8217D410	Sf3Audio_PlayBgmWma	probable	References MEDIA\BGM\ and .wma; calls Sf3Audio_PlayTitlePlaylist/Pause	gemini
-8217E160	Sf3Audio_GetManager	probable	Reads global audio/media manager pointer [0x825E2838] inside audio module (77 callers)	gemini
+8217D5D8	Sf3Audio_StopBgm	probable	(audio) +0x1FC fading = 0, Sf3Bgm_Stop if the player +0 is active (+4), +0x219 playing = 0; 10 callers (BSVictory_Update, TSTitle_Update...)	claude
+8217D628	Sf3Audio_FadeOutBgm	probable	(audio, seconds f1) +0x204 = duration, +0x200 = 0 elapsed, +0x1FC = 1 fading, clears the queued song +0x208 and +0x219 playing; 5 callers	claude
+8217D650	Sf3Audio_StopAllSounds	probable	(audio) Sf3Voice_Stop on each busy voice (+0x108) of the 16 at +4, Sf3WaveBankVoice_Finish on each busy (+0x14) of the two bank voices +0x48; 9 callers	claude
+8217D6B8	Sf3Audio_Update	probable	(audio, dt f1) BGM fade: elapsed +0x200 += dt, volume (1 - elapsed/duration) * +0x1F0; at the end Sf3Audio_StopBgm, restores the volume and plays the queued song +0x209 (Sf3Audio_PlayBgmWma) if +0x208; then updates the player, the 16 voices (Sf3Voice_Update) and the bank voices; caller 82176D68 (frame)	claude
+8217D7C8	Sf3Audio_UnloadAllSfx	probable	(audio) unloads every used wave slot (vtable +0xC) and resets the 16 MB sound buffer use +0x1E4 and the mark +0x1E8 to 0; caller 820C01A8	claude
+8217D828	Sf3Audio_SetBgmVolume	probable	(audio, int volume) +0x1F0 = volume * 0.001 (82003958), Sf3Bgm_SetVolume at once if playing; callers OptionMenu_Update x3, TSTitle_Update, 82159378	claude
+8217D898	Sf3Audio_AddTempSfx	probable	as Sf3Audio_AddSfx but marks the slot temporary (+0x1B0 = 1): loaded by Sf3Audio_LoadTempSfx above the mark and dropped by Sf3Audio_UnloadTempSfx; callers 820D4EC8, 82123F70	claude
+8217D9D0	Sf3Audio_LoadTempSfx	probable	(audio) for each used temporary slot: reads game:\360Resource\MEDIA\SFX\<name>.wav through [825E79E0] vtable +0x60, parses it (slot vtable +0) and copies the data into the 16 MB buffer +0x1E0 at +0x1E4 (vtable +4) if it fits, else drops it (vtable +0xC); restores the resource root; callers 820D4EC8, 82123DF0, 821277E0	claude
+8217DB60	Sf3Audio_UnloadTempSfx	probable	(audio) unloads the used temporary slots (vtable +0xC) and rewinds the buffer use +0x1E4 to the mark +0x1E8 set after the permanent ones were loaded; callers 820D5358, 820D5588, 820D5FF0, 821272E0	claude
+8217DBC8	Sf3Audio_GetBgmName	probable	(audio) returns the name of the song playing (+0x21A) when +0x219 is set, else 0; caller 820D59E8	claude
+8217DBE0	Sf3Audio_TakeOverBgm	probable	(audio) if the BGM player +0 is active: Sf3Bgm_TakeOverAndPlay, result as a bool; else 0; caller 82176D68	claude
+8217DC28	Sf3Audio_Destroy	probable	(audio) deletes the BGM player +0, the 16 voices (Sf3Voice_Destroy), the 100 wave slots, XPhysicalFree of the 16 MB buffer +0x1E0, the wave bank +0x44 (Sf3WaveBank_Destructor) and the two bank voices +0x48 (Sf3SourceVoice_Release); caller AGApp_Shutdown	claude
+8217DD08	ModelColor_GetMaterialCallback	probable	material visitor (material, out): when the alpha +0x2C >= 0.99 packs +0x20..+0x2C (x255) into an ARGB at *out and returns 0 (stop), else returns the material (go on)	claude
+8217DDA0	ModelColor_GetMeshCallback	probable	mesh visitor: mesh vtable +0x38 with ModelColor_GetMaterialCallback; returns the mesh when a colour was found, else 0	claude
+8217DDF8	Model_GetMaterialColor	probable	(model) model vtable +0x4C with ModelColor_GetMeshCallback and an out word: the ARGB colour of its first opaque material (0 if none); caller 8211C7D0	claude
+8217DE40	Camera_WorldToScreen	probable	(out xyz, point*, size*) multiplies the point by the camera view and projection ([[825E2484]+0x134] vtable +0x44/+0x48, VMX), maps to pixels with the screen size [825E79E4]+0/+4 (x from (x/w+1)/2, y from (1-y/w)/2); with size*, projects point+offset too (recursive call) and stores the pixel distance; callers 820C81F0, 820F1100	claude
+8217E160	Platform_Get	probable	returns [825E2838], the platform object (saves, profile, achievements: Platform_*, Storage_*); not the sound manager, which is [825E2834]	claude
+8217E170	Platform_UpdatePads	probable	(platform) for the four pads XInputGetState: +0x1C[i] = 1 when connected, 0 when ERROR_DEVICE_NOT_CONNECTED (0x48F); returns 0 if any other error; callers Platform_Reset/Init/Update	claude
+8217E1D8	Pad_FindStartPressed	probable	returns the first pad 0..3 whose XInputGetState buttons have Start (0x10), else -1; caller TSTitle_Update	claude
+8217E238	Pad_AnyAOrStartPressed	probable	returns 1 when any of the four pads has A or Start (0x1010) down, else 0; the movie skip check (NOTES: OP.wmv); callers 82159620, TSMainMenu_Update, TSTitle_Update	claude
+8217E2A0	Storage_SetMaxSaveCount	probable	(platform, n) +0xF70 = n, reallocates the XCONTENT_DATA array +0xF78 (n*0x134 bytes); 0 for n = 0; caller 82177230	claude
+8217E320	Storage_ShowDeviceSelector	probable	(platform, user <= 4, size in KB, flags) +0x14 = user, clears the overlapped +0xF28 and device id +0xF44, XShowDeviceSelectorUI(user, content type 1, flags, size << 10, &+0xF44, +0xF28); +0xF48 = 1 when pending; callers TSMainMenu_Update, SLCheckDevice_Update	claude
+8217E3A0	Storage_IsDeviceValid	probable	(platform) 1 when a device was chosen (+0xF44) and XContentGetDeviceState says it is there; 6 callers (Save_Update, LoadFileList_Update...)	claude
+8217E3E0	Storage_UserHasSaves	probable	(platform, user) signed-in user: XContentCreateEnumerator(user, any device, saved games, 1 item) and XEnumerate; 1 when at least one save exists; callers TSMainMenu_Reset, SLCheckDevice_Update, 82168208	claude
+8217E490	Storage_CheckFreeSpace	probable	(platform, device, bytes) XContentGetDeviceData: 2 when the free bytes exceed the request, 1 when not, 0 on error; caller TSMainMenu_Reset	claude
+8217E4F0	Storage_EnumerateSaves	probable	(platform, user <= 3, wait) lists the saved games of the chosen device +0xF44: XContentCreateEnumerator into +0xF4C, then XEnumerate into +0xF78 (+0xF74 count), at once or with the overlapped +0xF50 (+0xF6C pending); 7 callers	claude
+8217E648	Storage_PollEnumerateSaves	probable	(platform) XGetOverlappedResult on +0xF50: on completion the count into +0xF74, clears +0xF6C and closes the enumerator; caller Platform_Update	claude
+8217E6D0	Storage_GetSaveDisplayName	probable	(platform, i) &XCONTENT_DATA[i].szDisplayName (+0xF78 + i*0x134 + 8) when i < count +0xF74, else 0	claude
+8217E6F8	Storage_GetSaveFileName	probable	(platform, i) &XCONTENT_DATA[i].szFileName (+0x108) when i < count, else 0	claude
 8217E720	Storage_ReadFile	probable	Opens the content (XContentCreate), reads the file into a new buffer (ReadFile), copies it out (memcpy) and closes	claude
+8217E960	Storage_ReadFileOpen	probable	async read, step 2 (Platform_Update while +0x1168): when XContentCreate (+0x114C) is done, opens save:\savegame.txt, ReadFile into a new 512-rounded buffer +0x1188 with the overlapped +0x116C; done at once: copies to the caller's buffer +0x1190 and starts the async XContentClose (+0x1184); pending: +0x1180 = 1	claude
+8217EB10	Storage_ReadFileFinish	probable	async read, step 3 (+0x1180): GetOverlappedResult on the file, copies +0x118C bytes to +0x1190, clamps *size, frees the buffer, starts XContentClose(save) (+0x1184) or ends the read (+0x1140 = 0)	claude
+8217EBE0	Storage_ReadFileClosed	probable	async read, step 4 (+0x1184): when the close (+0x114C) is done, closes the event +0x1144 and clears +0x1140 busy; returns 1	claude
+8217EC40	Storage_WriteFileOpen	probable	async write, step 2 (+0xFA0): when XContentCreate (+0xF84) is done, CreateFileA(save:\savegame.txt, write, create always) into +0x100C, WriteFile(+0x1004 data, +0x1008 size) with the overlapped +0xFA4; done at once: closes it and starts XContentClose (+0xFBC); pending: +0xFB8 = 1	claude
+8217ED78	Storage_WriteFileFinish	probable	async write, step 3 (+0xFB8): once the write (+0xFA4) is no longer STATUS_PENDING closes the file and starts XContentClose (+0xFBC), or ends the write (+0xF7C = 0)	claude
+8217EE08	Storage_SetThumbnail	probable	(platform, wait) opens the thumbnail file named at +0x1039 and gives it to XContentSetThumbnail for the save +0x1010 on device +0xF44; wait: reads it whole, sets it and re-lists the saves (Storage_EnumerateSaves); else reads it with the overlapped +0xFC4 (+0xFD8 pending); callers Storage_WriteFile, Storage_WriteFileClosed	claude
+8217F0A8	Storage_SetThumbnailRead	probable	async thumbnail, step 2 (+0xFD8): when the file read (+0xFC4) is done, XContentSetThumbnail with the overlapped +0xFDC (+0xFF8 pending), else frees the buffer +0x1000	claude
+8217F170	Storage_SetThumbnailFinish	probable	async thumbnail, step 3 (+0xFF8): when +0xFDC is done closes the file, frees +0x1000, clears +0xF7C and re-lists the saves	claude
+8217F1E8	Storage_SetMaxDlcCount	probable	(platform, n) +0x11C0 = n, reallocates the XCONTENT_DATA array +0x11C8 (n*0x134); 0 for n = 0	claude
+8217F268	Storage_EnumerateDlc	probable	(platform, user, n, wait) grows the array if needed, XContentCreateEnumerator(user, any device, content type 2 = marketplace, n) into +0x11B8 (+0x11BC size), XEnumerate into +0x11C8 (+0x11C4 count) at once or with the overlapped +0x1198 (+0x11B4 pending); caller 82178340	claude
+8217F368	Storage_PollEnumerateDlc	probable	(platform) XGetOverlappedResult on +0x1198: count into +0x11C4, clears +0x11B4, closes the enumerator; caller Platform_Update	claude
+8217F3D0	Storage_FindDlc	probable	(platform, wide name) index of the marketplace item whose szDisplayName matches (wcsncmp, 128 chars), else -1; caller 82178340	claude
+8217F440	Storage_ReadDlcFileOpen	probable	async DLC read, step 2 (+0x11EC): when the content (+0x11D0) is open, builds "<root>:\<file>" from the item's szFileName (+0x120C index), the string ":\" at 82006DF0 and the name +0x1210, ReadFile into +0x1310 with the overlapped +0x11F0; done: copy to +0x1318 and XContentClose (+0x1208); pending: +0x1204	claude
+8217F640	Storage_ReadDlcFileFinish	probable	async DLC read, step 3 (+0x1204): GetOverlappedResult, copies +0x1314 bytes to +0x1318, frees the buffer, closes the file and starts XContentClose (+0x1208)	claude
+8217F700	Platform_UpdateSignin	probable	(platform) for users 0..3: XUserGetSigninState into +0x3C[i] (0, 1 local, 2 Live), counts signed-in users in +0x38, XUserGetName into +0x4C + i*0x80 (empty when signed out); callers Platform_Reset/Init/Update	claude
+8217F7B0	Platform_ShowSigninUI	probable	(platform, panes, online-only) XShowSigninUI(panes, flags); +0x24C = 1 while it is up; caller TSTitle_Update	claude
+8217F808	Platform_GetUserName	probable	(platform, user < 4) the name buffer +0x4C + user*0x80, else 0; caller 82176D68 x4	claude
+8217F828	Platform_IsAchievementNew	probable	(platform, user, id) 0 when the queue (+0x284 entries of 0x38 at +0x288) already holds {user, id}, else 1; caller Platform_AwardAchievement	claude
+8217F878	Platform_AwardAchievement	probable	the achievement queue (NOTES "Achievements"): (platform, user, id, now, queue, retry slot) takes a free 0x38-byte queue entry {user, id, XOVERLAPPED +8, handle +0x24, XACHIEVEMENT_DETAILS {user +0x28, id +0x2C}, +0x30 pending, +0x34 creator check}, checks with XContentGetCreator that the loaded save (+0x113C) was made by that user, and calls XUserWriteAchievements at once or with the overlapped (+0x278 busy); caller Save_Update x6, Platform_UpdateAchievements	claude
+8217FB50	Platform_UpdateAchievements	probable	(platform) for each queued entry: when its overlapped is done, a passed creator check sends it (Platform_AwardAchievement retry), a failed one drops it, a sent one frees the slot and closes +0x24; clears +0x278 when nothing is pending; caller Platform_Update	claude
+8217FC58	Platform_SetAchievementQueueSize	probable	(platform, n) +0x284 = n, +0x280 = n*0x1F4 detail buffer, +0x288 = n queue entries of 0x38 with user/id -1; caller 82177230 (start-up)	claude
+8217FD50	Platform_PollAchievementEnum	probable	(platform) XGetOverlappedResult on +0x2AC: clears +0x27C, +0x28C = the detail buffer +0x280, +0x284 = the count read, closes the enumerator +0x2C8; caller Platform_Update	claude
 8217FDB8	XUserSetContext_Callback	confirmed	Tail-calls XUserSetContext(r4, r5, r6), dropping r3	claude
 8217FDC8	XUserSetContext_8001	confirmed	Tail-calls XUserSetContext(r4, 0x8001, r5)	claude
+8217FDD8	Platform_ShowMessageBox	probable	(platform, user (0xFF if > 3), title, text, button count, buttons, focus, flags) XShowMessageBoxUI with the result at +0x270 and the overlapped +0x250; +0x26C = 1 while pending; callers TSTitle_Update, 82159FB0	claude
+8217FE78	Platform_GetMessageBoxResult	probable	(platform) -1 while the message box is up (+0x26C), else the button pressed (+0x270); callers TSMainMenu_Update, TSTitle_Update	claude
+8217FE98	Platform_ReadProfileSettings	probable	(platform, user, wait) XUserReadProfileSettings for the 26 setting ids at 82006D88 (gamer type, Y inversion, vibration..., TITLE_SPECIFIC1..3 0x63E83FFF/E/D) into the buffer +0x720 (size +0x304); wait: copies each result into the 0x28-byte XUSER_PROFILE_SETTING copies at +0x310 by data type (1 int, 2 int64, 3 double, 4 wide string, 5 float, 6 binary); else async with +0x2CC (+0x724 pending); callers TSTitle_Update, Platform_Update (XN_SYS_PROFILESETTINGCHANGED)	claude
+821800D8	Platform_PollProfileSettings	probable	(platform) when the read (+0x2CC) is done without error, copies the 26 results into +0x310.. by type like Platform_ReadProfileSettings; clears +0x724; caller Platform_Update	claude
+821802B0	Platform_GetProfileSettingText	probable	(platform, index < 26, out setting*) formats setting index as wide text into +0x72C (ultow_s, i64tow_s, swprintf %f, wcsncpy, binary as the first word); settings 23..25 of type 1 read as -1; 0 while a read is pending; caller TSTitle_Update	claude
+82180410	Platform_PollWriteProfileSettings	probable	(platform) when the write (+0x2E8) is done without error clears +0x728; caller Platform_Update	claude
+82180468	Platform_WriteProfileSetting	probable	(platform, user, index (14, 21, 23, 24 or 25 only: Y inversion, vibration, TITLE_SPECIFIC1..3), type, value*, ..., wait) stores the value by type into the setting copy +0x310 + index*0x28 and XUserWriteProfileSettings it, at once or with the overlapped +0x2E8 (+0x728 pending); caller OptionMenu_Update	claude
+82180610	Platform_Reset	probable	(platform) +0x2C = 0, +0x30 = 1, +0xF24 = 0, current save +0x113C = -1, Platform_UpdatePads, Platform_UpdateSignin, clears +4..+0x14; caller 8215ACB0	claude
+82180688	Platform_Init	probable	(platform) 821DD898, XNotifyCreateListener(0x2B) into +0, pads, sign-in, clears all the storage/achievement/profile state, sizes the profile buffer (XUserReadProfileSettings with no buffer) and allocates it at +0x720, value buffers for the 26 settings (0x200 bytes, 0x3E8 for 23..25); caller 82177230 (start-up)	claude
+82180888	Platform_Shutdown	probable	(platform) frees the save list +0xF78, the DLC list +0x11C8, the achievement queue +0x288 and buffer +0x280, releases the two textures +0xF10/+0xF14 (D3DResource_Release), frees the profile buffer +0x720 and the 26 setting buffers; caller AGApp_Shutdown	claude
 82180960	Storage_WriteFile	probable	(storage, ..., data in r7, size in r8 ...) creates the content (XContentCreate), CreateFileA, WriteFile, closes	claude
+82180C40	Storage_WriteFileClosed	probable	async write, step 4 (+0xFBC): when XContentClose (+0xF84) is done closes the event +0xF80, then either sets the thumbnail (Storage_SetThumbnail, async) when +0x1039 names one, or ends the write (+0xF7C = 0) and re-lists the saves	claude
+82180CD0	Platform_Update	probable	(platform) per-frame pump: XNotifyGetNext on +0: XN_SYS_UI (+0x18, clears the sign-in/message-box flags when closed), SIGNINCHANGED (Platform_UpdateSignin), STORAGEDEVICESCHANGED (device lost: +0xF44 = 0, +0xF24 = 1), PROFILESETTINGCHANGED (re-read), INPUTDEVICESCHANGED (pads), XN_LIVE_CONNECTIONCHANGED, 0x06000002 (0x5800/0x5812/0x5813: picks texture +0xF10/+0xF14 for XamRefresh_Wrapper), XN_CUSTOM_ACTIONPRESSED (XCustomGetLastActionPress into +0xEFC..), XMP controller (+0x34); then advances every async step (profile read/write, device selector, enumeration, thumbnail, write, read, DLC, achievements); returns the notification bits; caller 82176D68	claude
 82181128	Sf3_LoadTileTexture	probable	Game code: releases texture slot obj+0xF10[index<2], creates a 384x128 A8R8G8B8 texture (821ACA40) and fills it with XamRefresh_Wrapper; recounts slots at +0xF18, stores index at +0xF1C	sf3
 82181290	Sf3Audio_SetChannels1to3	probable	Game code: for channels 1..3 calls 8217FDB8(manager, ch, 2, 3) and 8217FDC8(manager, ch, 0)	sf3
 821812F8	RichPresenceManager_Destroy	confirmed	Game code: frees the singleton at 825E283C through the game allocator (825C8DB0+4); frees the singleton RichPresenceManager_Create allocates	sf3
