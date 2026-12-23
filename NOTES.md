@@ -1862,15 +1862,15 @@ colours through model/mesh visitor virtuals +0x4C/+0x38), and Sf3Media_Create/Op
 
 **Sf3Media** ([825E2830]): +0 the movie player (Sf3Movie_*), +4 a subtitle object (SUBTITLE\<name>.sub,
 drawn for the player's position in ms), +8..+0x14 the display rectangle copied from [825E2840]+0x44.
-**Sf3Audio** ([825E2834]; 8217CDD8, Sf3Audio_LoadVoiceBank, is its constructor): +0 the BGM
+**Sf3Audio** ([825E2834]; 8217CDD8, Sf3Audio_Constructor, is its constructor): +0 the BGM
 player (XMP playlist of MEDIA\BGM\<name>.wma), +4 16 voices, +0x44 the wave bank MEDIA\VOICE\VoiceBank.xwb with
 two bank voices +0x48, +0x50 100 wave slots (+4 name, +0x150 size, +0x1B0 temporary flag, +0x1B4 used), a 16 MB
 physical buffer +0x1E0 with use +0x1E4 and mark +0x1E8 (permanent sounds below the mark, temporary ones above),
 volumes +0x1F0 (BGM, permille/1000) +0x1F4 +0x1F8, BGM fade +0x1FC/+0x200/+0x204, queued song +0x208/+0x209,
 playing flag +0x219 and name +0x21A. The tail of the range (8217E170..) belongs to the platform object of the
 save area: pads, device selector, save enumeration; plus Camera_WorldToScreen and a model colour visitor.
-8217E160 (Platform_Get) returns [825E2838], the platform object. Sf3Audio_SetChannels1to3 and SetMode0..2
-(82181290..821813F8) call XUserSetContext on it, so despite their names they set rich presence contexts.
+8217E160 (Platform_Get) returns [825E2838], the platform object. RichPresence_ClearOtherUsers and RichPresence_SetMode0..2
+(82181290..821813F8) call XUserSetContext on it, so they set rich presence contexts.
 
 ### Save data and profile (8217E720..82181000)
 

@@ -139,7 +139,7 @@ constexpr uint32_t kErrorFunctionFailed = 0x65B;
 constexpr uint32_t kXgiApp = 0xFB;  // the XAM app that takes achievements and contexts
 
 // Kernel data imports (the loader fills these in).
-constexpr uint32_t kXboxProcessInfo = 0x820008C0;     // +0x10: the process heap
+constexpr uint32_t kXboxProcessInfo = 0x820008C0;     // +0x10: the tick count (KeTimeStampBundle)
 constexpr uint32_t kLoadedCommandLine = 0x82000778;   // the command line string
 constexpr uint32_t kDebugMonitorData = 0x8200077C;    // points to the debugger's callbacks, or 0
 constexpr uint32_t kLoadedImage = 0x82000768;         // points to the title's image
@@ -314,7 +314,7 @@ void Native_Sf3_LoadTileTexture(PPCContext& ctx, u8* base) {
   Return(ctx, 1);
 }
 
-void Native_Sf3Audio_SetChannels1to3(PPCContext& ctx, u8* base) {
+void Native_RichPresence_ClearOtherUsers(PPCContext& ctx, u8* base) {
   const uint32_t obj = ctx.r3.u32;
   Frame frame(ctx, base, 0x70);
   for (uint32_t channel = 1; channel < 4; ++channel) {
@@ -323,7 +323,7 @@ void Native_Sf3Audio_SetChannels1to3(PPCContext& ctx, u8* base) {
   }
 }
 
-void SetAudioMode(PPCContext& ctx, u8* base, uint32_t mode) {
+void SetPresenceMode(PPCContext& ctx, u8* base, uint32_t mode) {
   const uint32_t obj = ctx.r3.u32;
   Frame frame(ctx, base, 0x60);
   const uint32_t manager = uint32_t(Call(sub_8217E160, ctx, base, 0));  // Sf3Audio_GetManager
@@ -333,9 +333,9 @@ void SetAudioMode(PPCContext& ctx, u8* base, uint32_t mode) {
   Call(sub_8217FDC8, ctx, base, again, Load32(base, again + 4), 0);
   Call(sub_82181290, ctx, base, obj);
 }
-void Native_Sf3Audio_SetMode0(PPCContext& ctx, u8* base) { SetAudioMode(ctx, base, 0); }
-void Native_Sf3Audio_SetMode1(PPCContext& ctx, u8* base) { SetAudioMode(ctx, base, 1); }
-void Native_Sf3Audio_SetMode2(PPCContext& ctx, u8* base) { SetAudioMode(ctx, base, 2); }
+void Native_RichPresence_SetMode0(PPCContext& ctx, u8* base) { SetPresenceMode(ctx, base, 0); }
+void Native_RichPresence_SetMode1(PPCContext& ctx, u8* base) { SetPresenceMode(ctx, base, 1); }
+void Native_RichPresence_SetMode2(PPCContext& ctx, u8* base) { SetPresenceMode(ctx, base, 2); }
 
 void Native_RichPresenceManager_Destroy(PPCContext& ctx, u8* base) {
   Frame frame(ctx, base, 0x60);
@@ -382,7 +382,7 @@ void Native_Sf3VideoSettings_Update(PPCContext& ctx, u8* base) {
 
 // --- Process, memory, input, events ---------------------------------------------------------------
 
-void Native_GetProcessHeap(PPCContext& ctx, u8* base) {
+void Native_GetTickCount(PPCContext& ctx, u8* base) {
   Return(ctx, Load32(base, Load32(base, kXboxProcessInfo) + 0x10));
 }
 

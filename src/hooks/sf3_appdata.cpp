@@ -125,7 +125,7 @@ SF3_GUEST(82173FD0)  // Task_DrawIfVisible(task)
 SF3_GUEST(82144310)  // Sf3_ReleaseAndFree(object)
 SF3_GUEST(82178860)  // AGList_FreeStorage(list)
 SF3_GUEST(82173FA0)  // Task_Destructor(task)
-SF3_GUEST(821815B8)  // the millisecond clock (labelled GetProcessHeap)
+SF3_GUEST(821815B8)  // the millisecond clock (GetTickCount)
 SF3_GUEST(821E3018)  // the pads' states (0x60 bytes each)
 SF3_GUEST(8217E160)  // the profile/user manager [825E2838] (labelled Sf3Audio_GetManager)
 SF3_GUEST(820DD938)  // UITransition_Update(manager)
@@ -174,7 +174,7 @@ SF3_GUEST(82175448)  // App_Malloc (native here)
 SF3_GUEST(82174928)  // MainScene_Construct(memory)
 SF3_GUEST(82174C10)  // Object_SetName(object, name)
 SF3_GUEST(82174988)  // MainScene_Init (native here)
-SF3_GUEST(8217CDD8)  // Sf3Audio_LoadVoiceBank(manager, bank)
+SF3_GUEST(8217CDD8)  // Sf3Audio_Constructor(manager, bank)
 SF3_GUEST(823E3C60)  // ReturnOne
 SF3_GUEST(8217C8D0)  // Sf3Media_Create(memory)
 SF3_GUEST(821E2F28)  // the pads' set-up (0, 0, 0)
@@ -3473,12 +3473,12 @@ uint32_t NewConstructed(PPCContext& ctx, u8* base, uint32_t size, GuestRef const
   return memory != 0 ? uint32_t(Call(constructor, ctx, base, memory)) : 0;
 }
 
-// Sf3Audio_LoadVoiceBank(manager): the sound manager's constructor (it becomes [825E2834]). After
+// Sf3Audio_Constructor(manager): the sound manager's constructor (it becomes [825E2834]). After
 // Sf3Audio_Initialize: the BGM player (+0), 16 voices (+4), 100 wave slots (+50), the 16 MB wave
 // buffer (+1E0, use +1E4, mark +1E8), flags +1EC/+1ED, the three volumes (+1F0..+1F8 = the float
 // at 82000CEC), the voice bank (+44, MEDIA\VOICE\VoiceBank.xwb) and its two voices (+48).
 // Returns the last HRESULT (a failure of Initialize or of opening the bank ends it there).
-void Native_Sf3Audio_LoadVoiceBank(PPCContext& ctx, u8* base) {
+void Native_Sf3Audio_Constructor(PPCContext& ctx, u8* base) {
   const uint32_t self = ctx.r3.u32;
   Frame f(ctx, base, 0x180);
   Store32(base, kSoundManager, self);
@@ -3514,7 +3514,7 @@ void Native_Sf3Audio_LoadVoiceBank(PPCContext& ctx, u8* base) {
 // Loads the wave slots that have a name (+1B4) and whose temporary flag (+1B0) is `temporary`
 // from MEDIA\SFX\<name>.wav (AppResMgr_ReadFile under game:\360Resource\) into the wave buffer
 // (+1E0, use +1E4) while it fits in 16 MB (else, or when the file is missing, the slot is reset);
-// then the resource root goes back to "<game root><screen dir>". `heap`: the GetProcessHeap calls
+// then the resource root goes back to "<game root><screen dir>". `heap`: the GetTickCount calls
 // of the permanent loader.
 void SfxLoadSlots(PPCContext& ctx, u8* base, uint32_t self, bool temporary, bool heap) {
   Frame f(ctx, base, 0x2A0);
@@ -4304,7 +4304,7 @@ void Native_GlobalManager_LoadActorFiles(PPCContext& ctx, u8* base) {
 
 // (): everything GlobalManager loads at start-up, holding AppResMgr's owner lock (owner: the
 // GlobalManager): the UI, then from INIT.xaf the parameters, tables and mission data, then the
-// actor files. 821815B8 (GetProcessHeap) is called first and last.
+// actor files. 821815B8 (GetTickCount) is called first and last.
 void Native_GlobalManager_LoadAll(PPCContext& ctx, u8* base) {
   Frame f(ctx, base, 0x80);
   Call(G(821815B8), ctx, base);
@@ -6405,7 +6405,7 @@ OUT(Storage_WriteFile) {
 }
 OUT(Sf3Media_LoadMovie) { return {{ctx.r3.u32 + 8, 0x10}}; }
 OUT(Sf3Media_LoadMovieNumbered) { return {{ctx.r3.u32 + 8, 0x10}}; }
-OUT(Sf3Audio_LoadVoiceBank) { return {{ctx.r3.u32, 0x21C}, {kSoundManager, 4}}; }
+OUT(Sf3Audio_Constructor) { return {{ctx.r3.u32, 0x21C}, {kSoundManager, 4}}; }
 // The sound manager with the parts of its player, voices, waves and of the last file read that the
 // calls change and the functions read again: the check puts them back before the replay.
 // `loads`: the function reads files itself; otherwise the last file read is another thread's.

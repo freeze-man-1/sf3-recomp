@@ -2822,7 +2822,7 @@ address	name	status	evidence	source
 82178478	AppPlatform_GetFrameRate	probable	vtable 82006918[4]: returns 60.0 (at 820038F0)	claude
 82178488	AppPlatform_GetWidth	probable	vtable 82006918[5]: float of [825C0A08]	claude
 821784A8	AppPlatform_GetHeight	probable	vtable 82006918[6]: float of [825C0A0C]	claude
-821784C8	AppPlatform_GetTimeSeconds	confirmed	vtable 82006918[7]: u32 from 821815B8 (labelled GetProcessHeap) times 0.001; read in full, and the native version matched the original in a running game	claude
+821784C8	AppPlatform_GetTimeSeconds	confirmed	vtable 82006918[7]: u32 from 821815B8 (GetTickCount) times 0.001; read in full, and the native version matched the original in a running game	claude
 82178508	AppPlatform_SetResolution	probable	vtable 82006918[10]: [825C0A08] = 1280, [825C0A0C] = 720	claude
 82178528	AppPlatform_CreateDevice	probable	vtable 82006918[11]: fills 0x7C-byte present parameters (1280x720, A8R8G8B8 18280186, D24S8 2D200196) and calls 821E09D0	claude
 821785C0	AppPlatform_VFunc14	probable	vtable 82006918[14]: branches to 821E0D50	claude
@@ -2929,7 +2929,7 @@ address	name	status	evidence	source
 8217CBB8	Sf3Media_Destroy	probable	(media) Sf3Movie_Destroy and operator_delete of the player +0, frees the subtitle +4 (82203070); caller AGApp_Shutdown	claude
 8217CC08	Sf3Media_LoadMovie	confirmed	References MOVIE\ and .wmv; read in full, and the native version matched the original in a running game	gemini
 8217CCE8	Sf3Media_LoadMovieNumbered	confirmed	References MOVIE\, %s%s%d%s, and .wmv; read in full, and the native version matched the original in a running game	gemini
-8217CDD8	Sf3Audio_LoadVoiceBank	confirmed	References MEDIA\VOICE\ and VoiceBank.xwb; read in full, and the native version matched the original in a running game	gemini
+8217CDD8	Sf3Audio_Constructor	confirmed	References MEDIA\VOICE\ and VoiceBank.xwb; read in full, and the native version matched the original in a running game; it is the sound manager's constructor ([825E2834]), which also loads the voice bank	gemini
 8217CF60	Sf3Audio_AddSfx	confirmed	(audio, name) registers a sound effect name (MEDIA\SFX\<name>.wav) in the first free of the 100 wave slots +0x50.. (slot +4 name, +0x1B4 used = 1, +0x1B0 temporary = 0); empty names (strcspn with "17"?) and names already registered return 1; 0 when full; 28 callers (820E26F8 x16, 82173D78 x8...); read in full, and the native version matched the original in a running game	claude
 8217D098	Sf3Audio_LoadSfxWav	confirmed	References MEDIA\SFX\ and .wav; read in full, and the native version matched the original in a running game	gemini
 8217D238	Sf3Audio_PlayCue	confirmed	Audio module hub (82 callers) calling 822074E0..82207BA0; read in full, and the native version matched the original in a running game	gemini
@@ -3002,15 +3002,15 @@ address	name	status	evidence	source
 82180C40	Storage_WriteFileClosed	probable	async write, step 4 (+0xFBC): when XContentClose (+0xF84) is done closes the event +0xF80, then either sets the thumbnail (Storage_SetThumbnail, async) when +0x1039 names one, or ends the write (+0xF7C = 0) and re-lists the saves	claude
 82180CD0	Platform_Update	probable	(platform) per-frame pump: XNotifyGetNext on +0: XN_SYS_UI (+0x18, clears the sign-in/message-box flags when closed), SIGNINCHANGED (Platform_UpdateSignin), STORAGEDEVICESCHANGED (device lost: +0xF44 = 0, +0xF24 = 1), PROFILESETTINGCHANGED (re-read), INPUTDEVICESCHANGED (pads), XN_LIVE_CONNECTIONCHANGED, 0x06000002 (0x5800/0x5812/0x5813: picks texture +0xF10/+0xF14 for XamRefresh_Wrapper), XN_CUSTOM_ACTIONPRESSED (XCustomGetLastActionPress into +0xEFC..), XMP controller (+0x34); then advances every async step (profile read/write, device selector, enumeration, thumbnail, write, read, DLC, achievements); returns the notification bits; caller 82176D68	claude
 82181128	Sf3_LoadTileTexture	probable	Game code: releases texture slot obj+0xF10[index<2], creates a 384x128 A8R8G8B8 texture (821ACA40) and fills it with XamRefresh_Wrapper; recounts slots at +0xF18, stores index at +0xF1C	sf3
-82181290	Sf3Audio_SetChannels1to3	probable	Game code: for channels 1..3 calls 8217FDB8(manager, ch, 2, 3) and 8217FDC8(manager, ch, 0)	sf3
+82181290	RichPresence_ClearOtherUsers	probable	for users 1..3: XUserSetContext(user, 2, 3) through 8217FDB8 and XUserSetContext(user, 0x8001, 0) through 8217FDC8; earlier labelled as audio channels	sf3
 821812F8	RichPresenceManager_Destroy	confirmed	Game code: frees the singleton at 825E283C through the game allocator (825C8DB0+4); frees the singleton RichPresenceManager_Create allocates	sf3
-82181348	Sf3Audio_SetMode0	probable	Game code: stores Sf3Audio_GetManager() in obj, sets channel value 2 to 0, then Sf3Audio_SetChannels1to3	sf3
-821813A0	Sf3Audio_SetMode1	probable	As Sf3Audio_SetMode0 with value 1	sf3
-821813F8	Sf3Audio_SetMode2	probable	As Sf3Audio_SetMode0 with value 2	sf3
+82181348	RichPresence_SetMode0	probable	as RichPresence_SetMode1 with value 0: context 2 of the user, then RichPresence_ClearOtherUsers; earlier labelled as an audio mode	sf3
+821813A0	RichPresence_SetMode1	probable	context 2 of the user = 1 (8217FDB8 is XUserSetContext), then RichPresence_ClearOtherUsers	sf3
+821813F8	RichPresence_SetMode2	probable	context 2 of the user = 2 (8217FDB8 is XUserSetContext), then RichPresence_ClearOtherUsers	sf3
 82181450	RichPresenceManager_Create	confirmed	Game code: allocates the 4-byte singleton at 825E283C with the source path .\_d3d9\RichPresenceManager..., line 0x45; the source path string names RichPresenceManager	sf3
 821814B0	Sf3VideoSettings_Init	probable	Game code: +0=1, +4=-1, two 0x1C-byte defaults from 825C0B28 at +8 and +0x24, +0x40..+0x50 zeroed	sf3
 82181530	Sf3VideoSettings_Update	probable	Game code (was XGetVideoMode_Wrapper): calls XGetLanguage (result unused), copies +0 to +4 and the 0x1C bytes at +8 to +0x24, calls XGetVideoMode into a buffer it drops, resets the five words at +0x40 from a table; companion of Sf3VideoSettings_Init (821814B0)	sf3
-821815B8	GetProcessHeap	confirmed	XAPILIB: loads XapiProcessHeap pointer from [0x825C08C0+16] and returns in r3	gemini
+821815B8	GetTickCount	confirmed	reads +0x10 of the import variable at [820008C0], the tick count of KeTimeStampBundle; AppPlatform_GetTimeSeconds multiplies it by 0.001; earlier labelled GetProcessHeap (the real one is 82186B60)	gemini
 821815C8	swprintf	confirmed	Varargs wrapper: homes r5..r10 and calls vswprintf	sf3
 82181610	XInputGetCapabilities	confirmed	Tail-calls XamInputGetCapabilities	sf3
 82181618	XInputGetState	confirmed	XamInputGetState(user, 1, state)	sf3
@@ -3358,7 +3358,7 @@ address	name	status	evidence	source
 821DD698	operator_new	probable	(size) loops on an allocation (8220F490) and the new handler until it succeeds; used for scratch movement grids by the port	claude
 821DD760	XUserReadProfileSettings_Wrapper	probable	Calls import XamUserReadProfileSettings	gemini
 821DD7C8	XUserWriteProfileSettings_Wrapper	probable	Calls XamUserGetXUID and XamUserWriteProfileSettings	gemini
-821DE018	AGApp::dtor	probable	Destructor called by scalar deleting destructor 821771C8 (820067FC[0])	gemini
+821DE018	AGAppBase_Destructor	probable	sets the engine base class vtable 8201A690, not AGApp's 820067FC; called by the scalar deleting destructor 821771C8	gemini
 821DE030	Engine_FrameStep	probable	Times a frame with QueryPerformanceCounter around the update and draw calls and keeps the frame time and rate the game runs on	claude
 821DE540	Crt_ReportException_Thunk	confirmed	Tail-calls Crt_ReportException	claude
 821DFFE4	EmptyFunction	confirmed	Single blr	claude

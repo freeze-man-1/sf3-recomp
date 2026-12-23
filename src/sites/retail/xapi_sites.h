@@ -8,17 +8,17 @@
 
 // The game's own code, linked in at the start of the range.
 SF3_XAPI(Sf3_LoadTileTexture, sub_82181128)
-SF3_XAPI(Sf3Audio_SetChannels1to3, sub_82181290)
+SF3_XAPI(RichPresence_ClearOtherUsers, sub_82181290)
 SF3_XAPI(RichPresenceManager_Destroy, sub_821812F8)
-SF3_XAPI(Sf3Audio_SetMode0, sub_82181348)
-SF3_XAPI(Sf3Audio_SetMode1, sub_821813A0)
-SF3_XAPI(Sf3Audio_SetMode2, sub_821813F8)
+SF3_XAPI(RichPresence_SetMode0, sub_82181348)
+SF3_XAPI(RichPresence_SetMode1, sub_821813A0)
+SF3_XAPI(RichPresence_SetMode2, sub_821813F8)
 SF3_XAPI(RichPresenceManager_Create, sub_82181450)
 SF3_XAPI(Sf3VideoSettings_Init, sub_821814B0)
 SF3_XAPI(Sf3VideoSettings_Update, sub_82181530)
 
 // Process, memory, input and events.
-SF3_XAPI(GetProcessHeap, sub_821815B8)
+SF3_XAPI(GetTickCount, sub_821815B8)
 SF3_XAPI(swprintf, sub_821815C8)
 SF3_XAPI(XInputGetCapabilities, sub_82181610)
 SF3_XAPI(XInputGetState, sub_82181618)

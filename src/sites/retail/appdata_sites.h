@@ -203,7 +203,7 @@ SF3_APPDATA(Sf3Media_LoadMovie, sub_8217CC08, Int, Journal)
 SF3_APPDATA(Sf3Media_LoadMovieNumbered, sub_8217CCE8, Int, Journal)
 // The sound manager ([825E2834]): construction (BGM player, voices, wave slots, the 16 MB wave
 // buffer, the voice bank) and loading the queued sound effects.
-SF3_APPDATA(Sf3Audio_LoadVoiceBank, sub_8217CDD8, Int, Journal)
+SF3_APPDATA(Sf3Audio_Constructor, sub_8217CDD8, Int, Journal)
 SF3_APPDATA(Sf3Audio_LoadSfxWav, sub_8217D098, Int, Journal)
 SF3_APPDATA(Sf3Audio_PlayCue, sub_8217D238, Int, Journal)
 SF3_APPDATA(Sf3Audio_PlayBgmWma, sub_8217D410, Int, Journal)
