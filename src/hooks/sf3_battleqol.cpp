@@ -105,17 +105,22 @@ SF3_GUEST(sub_8217C2E8)  // TileHighlight_Remove(highlight, layer)
 SF3_HOOKED(sub_82105760)  // BSMove_Enter
 SF3_HOOKED(sub_821052B8)  // BSMove_Update
 SF3_HOOKED(sub_82104EB0)  // BSMove_SetWheel
-SF3_HOOKED(sub_8210A7D8)  // AiMove_Enter
-SF3_HOOKED(sub_821116B8)  // AiPlan_Moves
+SF3_HOOKED(sub_8210A7D8)  // BSAIMove_Enter
+SF3_HOOKED(sub_821116B8)  // BSAIThink_Update
 SF3_HOOKED(sub_820F5D58)  // AgentMove_Update
 SF3_HOOKED(sub_82102010)  // BSCursor_Update
 SF3_HOOKED(sub_821E3E40)  // Shader_SetVsMatrix(register, matrix)
 SF3_HOOKED(sub_8217C350)  // TileHighlight_Update(highlight, dt in f1)
 SF3_HOOKED(sub_820C7428)  // Input_Update(input, dt in f1, ...): each button's state
-SF3_HOOKED(sub_82116DB8)  // BattleAttack_HitObject(attack, hit): an attack reaching a map object
+SF3_HOOKED(sub_82116DB8)  // BattleAttack_ApplyHit(attack, hit): an attack reaching a map object
 SF3_HOOKED(sub_82121D18)  // MapObject_SetOrb(object, on): the white item orb
 #undef SF3_HOOKED
 extern "C" void sf3_appdata_TileHighlight_Update(PPCContext& ctx, u8* base);  // the native body (sf3_appdata.cpp)
+
+// The game's own part of three of these, native (or the recompiled original): sf3_battlecombat.cpp.
+extern "C" void sf3_combat_sub_8210A7D8(PPCContext&, u8*);
+extern "C" void sf3_combat_sub_821116B8(PPCContext&, u8*);
+extern "C" void sf3_combat_sub_82116DB8(PPCContext&, u8*);
 
 namespace {
 
@@ -725,14 +730,14 @@ REX_HOOK_RAW(sub_8210A7D8) {
   g_move_state = 0;
   g_pass.clear();
   StopWalk("the AI moves");
-  __imp__sub_8210A7D8(ctx, base);
+  sf3_combat_sub_8210A7D8(ctx, base);
 }
 
 REX_HOOK_RAW(sub_821116B8) {
   const bool was = t_ai_planning;
   t_ai_planning = true;
   g_ai_turn = true;
-  __imp__sub_821116B8(ctx, base);
+  sf3_combat_sub_821116B8(ctx, base);
   t_ai_planning = was;
 }
 
@@ -1038,16 +1043,16 @@ class ForecastPanel final : public rex::ui::DialogBase {
 
 // A map object (0x130 bytes): +30 bit 0x10000000 broken, +74 1 for a box (0 a chest), +78 bit
 // 0x80000000 its orb is out, +110 three items (random-table ids until MapObject_RollItems rolls them).
-// An attack that hits a chest (BattleAttack_HitObject) puts the chest's items straight into the
+// An attack that hits a chest (BattleAttack_ApplyHit) puts the chest's items straight into the
 // attack's own list (+8 count, +C up to 32 item ids), which the game hands out and announces once the
 // attack is over; a box instead breaks (MapObject_SetBroken) and puts out an orb (MapObject_SetOrb).
 // With the option on, a box broken by a player's attack goes the chest's way.
-thread_local uint32_t t_attack = 0;  // the attack context while BattleAttack_HitObject runs
+thread_local uint32_t t_attack = 0;  // the attack context while BattleAttack_ApplyHit runs
 
 REX_HOOK_RAW(sub_82116DB8) {
   const uint32_t was = t_attack;
   t_attack = ctx.r3.u32;
-  __imp__sub_82116DB8(ctx, base);
+  sf3_combat_sub_82116DB8(ctx, base);
   t_attack = was;
 }
 

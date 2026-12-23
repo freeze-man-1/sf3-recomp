@@ -35,24 +35,6 @@ SF3_JOURNALED(sub_821096B0, 0x821096B0)  // called by a virtual table
 SF3_JOURNALED(sub_821097F8, 0x821097F8)  // called by a virtual table
 SF3_JOURNALED(sub_821099A8, 0x821099A8)  // BSTarget_Update
 SF3_JOURNALED(sub_82109C70, 0x82109C70)  // called by a virtual table
-SF3_JOURNALED(sub_8210A020, 0x8210A020)  // BSAIAct_Update
-SF3_JOURNALED(sub_8210A348, 0x8210A348)  // BSAITarget_Enter
-SF3_JOURNALED(sub_8210A528, 0x8210A528)  // BSAITarget_Update
-SF3_JOURNALED(sub_8210A848, 0x8210A848)  // AiMove_WalkPath
-SF3_JOURNALED(sub_8210AA58, 0x8210AA58)  // BSAIWait_Update
-SF3_JOURNALED(sub_82111A10, 0x82111A10)  // called by a virtual table
-SF3_JOURNALED(sub_82111C28, 0x82111C28)  // called by a virtual table
-SF3_JOURNALED(sub_82111F58, 0x82111F58)  // BSBattleStart_Update
-SF3_JOURNALED(sub_821121A0, 0x821121A0)  // BSConditions_Enter
-SF3_JOURNALED(sub_821123B8, 0x821123B8)  // BSConditions_Update
-SF3_JOURNALED(sub_82118C10, 0x82118C10)  // called by a virtual table
-SF3_JOURNALED(sub_821191C8, 0x821191C8)  // called by a virtual table
-SF3_JOURNALED(sub_8211B8F8, 0x8211B8F8)  // called by a virtual table
-SF3_JOURNALED(sub_8211B960, 0x8211B960)  // called by a virtual table
-SF3_JOURNALED(sub_8211B9C8, 0x8211B9C8)  // called by a virtual table
-SF3_JOURNALED(sub_8211BA20, 0x8211BA20)  // called by a virtual table
-SF3_JOURNALED(sub_8211BA88, 0x8211BA88)  // called by a virtual table
-SF3_JOURNALED(sub_8211C308, 0x8211C308)  // called by a virtual table
 SF3_JOURNALED(sub_82122A58, 0x82122A58)  // called by GlobalManager_LoadActorFiles
 SF3_JOURNALED(sub_82122E80, 0x82122E80)  // called by GlobalManager_CreateAll
 SF3_JOURNALED(sub_8212E5E0, 0x8212E5E0)  // called by GlobalManager_CreateAll
