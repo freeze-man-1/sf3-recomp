@@ -262,4 +262,32 @@ SF3_APPDATA(GlobalManager_CreateAll, sub_820C47F0, Void, Journal)
 // GlobalManager: creating and destroying everything it owns.
 SF3_APPDATA(GlobalManager_DestroyAll, sub_820C5578, Void, Journal)
 
+// --- Drawing and resource files (82178B10..8217C9B8), round 2: journal checked ---
+
+// Draw2D (the 2D sprite renderer): text with a shadow, its texture list and the quads it draws
+// through UIRenderer_DrawIndexedUP (vertex buffers 825E2768 and 825E2708, indices 825C0A14).
+SF3_APPDATA(Draw2D_DrawTextShadowed, sub_82178B10, Void, Journal)
+SF3_APPDATA(Draw2D_Destructor, sub_82178C90, Void, Journal)
+SF3_APPDATA(Draw2D_SetTexture, sub_82178D18, Int, Journal)
+SF3_APPDATA(Draw2D_DrawSprite, sub_82178E08, Void, Journal)
+SF3_APPDATA(Draw2D_DrawSpriteTinted, sub_82178F28, Void, Journal)
+SF3_APPDATA(Draw2D_FillRectGradientH, sub_82179048, Void, Journal)
+SF3_APPDATA(Draw2D_FillRectGradientV, sub_82179158, Void, Journal)
+SF3_APPDATA(Draw2D_DrawNumber, sub_82179268, Void, Journal)
+SF3_APPDATA(LensFlare_Draw, sub_821795C0, Void, Journal)
+// The loading screen: its "Global" UI layer and the frame it draws.
+SF3_APPDATA(LoadingScreen_DrawGlobalLayer, sub_82179E20, Void, Journal)
+SF3_APPDATA(LoadingScreen_DrawFrame, sub_82179FB8, Void, Journal)
+// XafManager ([825E17F8]): the six XAF packs (PACK\*.XAF, names at 825C0A30), loaded by its thread.
+SF3_APPDATA(XafManager_Destructor, sub_8217A848, Void, Journal)
+SF3_APPDATA(XafManager_LoadPack, sub_8217A9C8, Int, Journal)
+SF3_APPDATA(PostEffect_DrawFogLightDebug, sub_8217B0D8, Int, Journal)
+SF3_APPDATA(PostEffect_Create, sub_8217B448, Int, Journal)
+SF3_APPDATA(TileHighlight_Draw, sub_8217C3D0, Void, Journal)
+// JobQueue: sixteen slots (+48 jobs, +8 their events, +88 the next) served by a thread.
+SF3_APPDATA(JobQueue_Push, sub_8217C5D0, Int, Journal)
+SF3_APPDATA(JobQueue_Destructor, sub_8217C7C8, Void, Journal)
+SF3_APPDATA(Sf3Media_OpenMemory, sub_8217C928, Int, Journal)
+SF3_APPDATA(PostEffect_DrawDebug, sub_8217BCD8, Int, Journal)
+
 #undef SF3_APPDATA_INNER

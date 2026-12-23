@@ -1730,3 +1730,222 @@ no longer decide anything).
   (two runs), 0 differences. Native play-tests: four battles (first battle three times, "Hunt in the
   Forest 1" from a later save, won by tools/battle_driver.py), no crash. BSImpulse_Setup was never
   called (which wheel command 0x18 is, is not known).
+
+## Application, resources and saves (2026-12-22)
+
+How eight areas of the game's own code work: the application and main loop, drawing and resource
+files, movies and sound calls, save data and profile, global data, scene settings files, data tables
+and stage objects. Every function in them has a name. "What is native, and how it was checked" is at
+the end.
+
+### The application and the main loop (82173858..82178B10)
+
+main() (82179550) builds the platform object [825E7EB8] (vtable 82006918: screen 1280x720 in
+[825C0A08]/[825C0A0C], 60 fps, time, D3D device creation) and the application AGApp [825E2484]
+(vtable 820067FC; ctor 82176AA8, [1] AGApp_Init, [2] AGApp_Shutdown, [4] AGApp_Update, [5] AGApp_Frame).
+AGApp fields: +0x130 the active world, +0x134 the camera, +0x138..+0x144 four fonts
+(Font\HGRSMP360.ttf), +0x148 the input block (825E2444, filled by AGApp_ReadPad from the active pad).
+AGApp_Init also makes the globals: MainScene [825E2344] (0x180 bytes, main.cpp), sound manager
+[825E2834], movie [825E2830], profile [825E2838], video settings [825E2840], AppResMgr [825E89E0]
+(files and textures; File_ReadAll), the worker singleton [825E2114], shaders [825E2468..247C].
+
+MainScene [825E2344]: +0 the world drawn (MainScene_SetWorld), +8 the light (ambient floats +0x20..+0x2C),
++0xC/+0x10 screen size, +0x14 root path, +0x114 the AppFlow, +0x120..+0x14F camera vectors (copied each
+frame), +0x160 fog on, +0x164 fog color, +0x168 fog distance, +0x170 world ambient. SceneSettings_Load
+fills fog/ambient/post-process from a scene XML.
+
+AppFlow [825E2340] (vt_AppFlow 82006728, base 82006710): +4 the running stage, +8 drawable, +0xC the next
+stage number, +0x10 the current number, +0x14 a timer that reseeds the random generator (825E2360,
+Knuth subtractive, Random_Seed/Random_Below). Each frame: AGApp_Update -> fade, sound, movie, profile
+(sign-out returns to the title), pad -> MainScene_Update -> AppFlow_Update -> input update and
+AppFlowBase_UpdateStage: create the stage (AppFlow_CreateStage by number), run stage vtable +8 until the
+stage sets its +4, fade out (UITransitionManager [825E1FB8]), destroy it (+0x14) and make the next.
+AGApp_Frame draws: MainScene_Draw (3D, fog) through the post-process callback, then AGApp_DrawOverlay
+(2D: AppFlow vtable +0xC -> stage vtable +0x10). Scenes inside a stage are State/StateMachine nodes
+(vtables 8200676C, 82006784). 2D UI uses Task (820066F4) -> Widget (8200679C: anchored position and
+inherited color, dirty bits in +0x10) -> WidgetGroup (820067C8, child AGList at +0x38). Text_Draw
+(704 callers) draws with font [AGApp+0x138+4*idx], aligned, offset by the video settings' safe area.
+Also here: battle map grid meshes (GridMesh_*), actor placement/turning helpers, tile direction helpers.
+
+### Drawing and resource files (82178B10..8217C9B8)
+
+Singletons, each with a one-slot base vtable whose slot 0 is a static DestroyInstance that frees through
+GameObject_Delete (8217C6F0: virtual dtor then the game allocator [825C8DB0+4]).
+**Draw2D** ([825E17FC], vtable 8200697C): a pool list of 0x18-byte texture nodes {next, prev, id, tex, w, h}
+(+0x3C pool, +0x48 used), +0x20/+0x24 1/texture size, +0x38 font; two static 4-vertex quads (stride 0x18,
+colour at +0xC) at 825E2768 (always white, sprites) and 825E2708 (gradient fills, tinted sprites), drawn with
+UIRenderer_DrawIndexedUP and indices 825C0A14. **LoadingScreen** ([825E1800], vtable 82006984): its own
+thread (8217A110) that takes D3D device ownership while +8 (go) is set and draws the icon ICON\ETC\0607902
+pulsing (alpha +0xA80, speed +0xA84) until +0xC (stop); [825E27C8] signals the device was handed back.
+**XafManager** ([825E17F8], vtable 820069EC): six archive slots (names at 825C0A30, 32 bytes each:
+PACK\BG, WORLD, ACTOR, FX, ICON.XAF, slot 5 an extra PACK\<name>); a start-up thread loads ACTOR, FX, BG, ICON
+whole into 2 KB-rounded buffers (+0x44[i]), wraps them in memory streams (+0x5C[i], vtable 820069D4) and
+parses archives (+0x74[i], 0x58 bytes, parser 821E13C8). **PostEffect** ([825E27D8]): bloom RGBA floats +0x50,
+saturate +0x60, haze flag +0x70, haze phase/amplitude/speed +0x80/+0x84/+0x88, mode +0x90; colour fades use
+globals 825E27DC..825E282C; the renderer is [825E27D4] with PostProcess.obj [825E27D0]; debug pages print
+Bloom/Saturate/Haze and Fog/Light/Scene Ambient values. **TileHighlight** (battle+0x20, 0x120B8 bytes): five
+0x20-byte layers, 512 tiles of 6 vertices. **JobQueue** ([825E2114], vtable 82006CB8): 16 event slots and a
+worker thread running job vtable[0]. Also: main (82179550), LensFlare_Draw, ModelTint_* (save/restore material
+colours through model/mesh visitor virtuals +0x4C/+0x38), and Sf3Media_Create/OpenMemory ([825E2830]).
+
+### Movies and sound calls (8217C9B8..8217E720)
+
+**Sf3Media** ([825E2830]): +0 the movie player (Sf3Movie_*), +4 a subtitle object (SUBTITLE\<name>.sub,
+drawn for the player's position in ms), +8..+0x14 the display rectangle copied from [825E2840]+0x44.
+**Sf3Audio** ([825E2834]; 8217CDD8, Sf3Audio_LoadVoiceBank, is its constructor): +0 the BGM
+player (XMP playlist of MEDIA\BGM\<name>.wma), +4 16 voices, +0x44 the wave bank MEDIA\VOICE\VoiceBank.xwb with
+two bank voices +0x48, +0x50 100 wave slots (+4 name, +0x150 size, +0x1B0 temporary flag, +0x1B4 used), a 16 MB
+physical buffer +0x1E0 with use +0x1E4 and mark +0x1E8 (permanent sounds below the mark, temporary ones above),
+volumes +0x1F0 (BGM, permille/1000) +0x1F4 +0x1F8, BGM fade +0x1FC/+0x200/+0x204, queued song +0x208/+0x209,
+playing flag +0x219 and name +0x21A. The tail of the range (8217E170..) belongs to the platform object of the
+save area: pads, device selector, save enumeration; plus Camera_WorldToScreen and a model colour visitor.
+8217E160 (Platform_Get) returns [825E2838], the platform object. Sf3Audio_SetChannels1to3 and SetMode0..2
+(82181290..821813F8) call XUserSetContext on it, so despite their names they set rich presence contexts.
+
+### Save data and profile (8217E720..82181000)
+
+All functions are methods of one platform object at [825E2838] (created in 82177230, Platform_Init 82180688,
+pumped every frame by Platform_Update 82180CD0, which reads XNotify and advances every async step by its
+pending flag). Saves: one content item of type 1 (saved game) with the root name "save" (825C0B08) and the file
+save:\savegame.txt (format in NOTES "Save file format"). Storage_WriteFile (82180960) creates the content
+(XContentCreate, disposition 2), writes the block rounded up to 512 bytes, then sets the thumbnail and re-lists
+the saves; its async path runs Storage_WriteFileOpen -> WriteFileFinish -> WriteFileClosed -> SetThumbnail*.
+Storage_ReadFile (8217E720) mirrors it (ReadFileOpen -> Finish -> Closed). Fields: +0x14 user, +0x1C pads,
++0x38/+0x3C/+0x4C sign-in count/states/names, +0x250..+0x270 message box, +0x278..+0x2C8 achievement queue
+(0x38-byte entries at +0x288; an award is dropped unless the loaded save +0x113C was created by that user),
++0x2CC/+0x2E8 profile read/write overlapped, +0x310 26 XUSER_PROFILE_SETTING copies (ids at 82006D88, the last
+three TITLE_SPECIFIC1..3 hold the options), +0x720 read buffer, +0xF44 device id, +0xF70..+0xF78 save list
+(XCONTENT_DATA 0x134 bytes), +0xF84.. write state, +0x1010 save file name, +0x1039 thumbnail path,
++0x1140..+0x1194 read state, +0x1198..+0x131C marketplace (DLC) enumeration and file read.
+
+### Global data and resources (820C0000..820C7C50)
+
+**GlobalManager (825E16E0)** owns every global object. GlobalManager_CreateAll (820C47F0) builds them and
+GlobalManager_DestroyAll (820C5578) deletes them, each through a small `X_Destroy` helper
+(destructor, then free through the allocator at 825C8DB0). Fields: +0 input (Input_*), +4 the 825E17FC
+singleton (0x60, ctor 82179440), +8/+C 0x1400/0xA00 work blocks, +10 ease curves (EaseCurveSet), +14
+camera view (0x130, CameraView_*), +18 sky box, +1C lens flare, +20 two overlays, +24 fade, +28 camera
+shake, +2C..+70 description tables (CDescriptionManager: CHAR, SKILL, ABILITY, CLASS, TITLE, ITEM,
+LEGION, DOMAIN00.., UISTRING .DSP), +74..+90 the data tables, +94 mission texts, +98 motions (50 direct
+tables), +9C states (4 direct tables), +A0 state traits, +A4 level ups, +A8 battle dialogue, +AC roster,
++B0 a byte, +B4 battle map data, +B8 EventManager, +BC MissionManager, +C0 0x3834 block, +C4 progress,
++C8/+CC/+D0 model, animation and weapon-curve caches, +D4 FXManager, +D8 stage objects, +DC/+E0 plain
+objects, +E4 scene lights, +E8/+EC UI modules ('Global' in +EC), +F0 dialogue box, +F4 DIALOG\Global.txt,
++F8 message boxes, +FC loader thread object (825E1800), +100 0x34 block, +104 0x124 object, +108 BGM,
++10C arrow system, +110 rich presence, +114 icons. GlobalManager_LoadAll (820C1368) runs once: UI init,
+INIT.xaf, PARAM.XML, tables, missions, actor files. GlobalManager_ResetSceneState (820C01A8) clears the
+per-stage parts.
+
+**Tables** are classes with a virtual base (record size, count, records, min/max id at V+8..V+18) and an
+id accessor object at V+4 whose vtable is {GetId, FindById, SetId}. The many small functions here are
+the per-level constructors of each class chain, `X_Destroy` helpers, and this-adjusting thunks
+(`*_Thunk<n>` subtract n; `*_VThunk` go through the virtual base offset at this-4).
+
+**Resource caches** (+C8 models, +CC animations, +D0 weapon curves) are tables of {id, handle}:
+ResourceCache_Acquire loads by number on first use through vtable slot 1 (paths `ACTOR|THING\MODEL\%07d.XXM`,
+`\ANIM\%07d.XXA`, `ACTOR\WPNCURVE\%07d`; THING when id/100000 == 3), ReleaseAll gives them back.
+
+**AppResMgr** (instance pointer at 825E89E0, ctor 820C6950, vtable 82000D58, 25 slots) is the game's file
+and resource front end on top of the engine: root path (+4), path buffer (+104), default texture
+extension (+204), file object (+208), read buffer (+210/+214, result {data,size} at +218), defer flag
++220, owner lock +224/+228 (callers take it before loading so the archive selection sticks), current
+XAF archive +22C, XML parser +230. Slots: 1/2 root path, 6/7 light, 8/9 open/close archive, 10/11 model
+node, 12/13 model, 14/15 animation, 16/17 texture, 18/19 extension, 20/21 XML, 23 call-if-not-deferred,
+24 read whole file. Each loader tries the current archive first, then the disc.
+
+**XML parameter loader**: GlobalManager_LoadParams (820C0358) reads MISC\PARAM.XML
+through AppResMgr slot 20/21; the readers for its sections (sky box, lens flare ...) are in the next
+area (820C7C50..).
+
+### Scene settings files (820C7C50..820CB220)
+
+The range has three parts. (1) Scene-setting XML readers: a sky box list ({count, 12-byte entries:
+model, angle, RotationSpeed}) read from L"SkyBox" elements (Model number → S.XXM), updated (angle +=
+speed·dt, wrapped at 360) and drawn with Z off; and the lens flare: textures ICON\FLARE\%07d.PNG from
+L"Texture" L"ID", each with L"Spot" children (Pos, Size, Color) kept as 16-byte spots {texture, pos,
+size, ARGB} in a spot set at flare+0x10 (+24 count, +28 capacity, +2C array), plus Pos,
+IntensityMax/Min and BorderSize. The XML walker is the SkillXml_* API (Name, ReadInt/ReadFloat,
+CountChildren, a child-callback walker 821239F0 that passes (node, context)). Params_ReadGameSettings
+reads MISC\PARAM.XML (via GlobalManager_LoadParams): music numbers (TitleBGM, MarshalingBGM,
+BattleWin/LoseBGM, ChapBGM1-5), BattleDialogueRange, AudioVolume entries (Type, V1..V5, 0x14 bytes
+each at +0x38), BattleCursor (Speed, JumpMax, JumpThreshold, CamMoveThr, CamStopThr) and FloatUI/BattleUI
+timings. (2) LevelUp_FormatGains builds the "learnt ..." text after a level-up from UI strings
+9000/9001/9002. (3) A block of ~100 one-line accessors over GlobalManager (825E16E0): Game_* wrap the
+progress block [GM+C4] (see NOTES "Save file format"), the roster [GM+AC] and the item-slot flags
+(slot byte +1: 0x80 set by Game_SetItemSlotFlag80, 0x40 new, 0x20); Tables_* wrap the tables
+(GM+2C CHAR.DSP, +30 SKILL.DSP, +34 ABILITY.DSP, +38 CLASS.DSP, +3C TITLE.DSP, +40 ITEM.DSP,
++44 LEGION.DSP, +70 UISTRING.DSP; +74 char, +78 ability, +7C skill, +80 thing, +84 item, +88 equip,
++8C legion, +90 domain, +98 motion, +9C state, +A0 state traits, +A4 level-up set) through each table's
+virtual base V (V+4 id object: slot 1 FindById; V+C count, V+10 records); a .DSP record is {id,
+text, text2}. The item table's +14..+40 are first/last record indices of the six id categories.
+Finally Progress_* clear/copy helpers and two searches over 32 0x3C-byte records at +38E0.
+
+### Data tables (820CB220..820CFCF0)
+
+Besides the native table loaders/parsers (src/hooks/sf3_tables.cpp: text tables "Count n MinID a
+MaxID b", a caption line, tab-separated rows; Aet = ANSI, Uet = UTF-16 .DSP texts), the range holds
+generic id-index objects used outside the tables (map events, map layout, roster, motions): an index
+has a vtable (slot 0 GetId or range size, slot 1 slot-of-id, slot 2 id-of-record), a TableRecords list
+at +4 ({size, count, data}), min/max id at +10/+14 and at +18 either sorted {id, record} pairs
+(SortedIdIndex_Build, qsort) or one pointer per id (IdSlotIndex_Build/Find). The second half is the
+effects manager (.\Module\FXManager.cpp, singleton 825E1804, 0x3C4E0 bytes): 650 slots of 0x17C bytes
+(engine effect object, vtable 8200134C), slot +160 state (0 free, 1 requested, 2 loaded/ready,
+3 playing), +164, +168 play mode (1 normal, 2 fading), +16C effect id, +170 temporary, +174 loop,
++178 attached object; +3C4D8 slot count, +3C4DC temporary count. Requests (FxManager_AddRequest) are
+sorted and loaded from %s%s%07d\ with .XXM model, .XXA animation, .XUV uv animation and .CSE files,
+duplicates copying an already loaded slot; FxManager_Play starts a ready slot by id, Update advances,
+Draw renders with colour writes on. Stage loading adds temporary requests, freed on unload.
+
+### Stage objects and motions (820D3030..820D4E10)
+
+Three systems. (1) The roster (GlobalManager+AC, 0xB8-byte CharStatus entries behind a virtual base,
++10 generals, 32 reserve slots): Roster_Build attaches each character with a nation to its saved
+record; the campaign updates move characters of defeated nations (army flag) to nation 13/14 and
+redistribute wanderers (14) to nations with room (legion byte 1 = capacity), Nation_Conquer hands
+the loser's domains (progress +70, owner per domain) to the winner and recomputes the neighbour lists
+from the domain table's five neighbour bytes; level-up tables from the set at GM+A4 are applied by id.
+(2) The stage object manager (instance 825E1808, vtable 820016F0): StageObjects_Load opens
+InGame\%08d.gwd (XML) and a state machine loads L"world"/L"ObjectSection" (the stage object, +1C)
+and L"ClipSection" (clips, +20) in two passes, with loaders as function pointers (INGAME\%07d.XXM
+models, INGAME\%07d.anm animations, effects through the FX manager); unload restores the camera and
+frees temporary effects. ScreenRect draws the transition rectangles. (3) Motions: the motion table
+(GM+98) holds up to 50 motion sets (0x3C bytes, id +20), each read from XML: L"Motion" Start/End
+(frames × k) and L"Key" ID/Frame, indexed by id; MotionPlayer (vtable 82001798) plays sequences of
+0x28-byte steps.
+
+### What is native, and how it was checked
+
+The native code is in src/hooks/sf3_appdata.cpp (sites in src/sites/retail/appdata_sites.h), with
+additions in sf3_tables.cpp and sf3_stageobj.cpp; short functions are generated by tools/leafgen.
+SF3_NATIVE_APPDATA=off runs the originals, =check runs both and logs every difference
+("[sf3 appdata] ... differs"). A function that only touches memory is run twice and its writes compared.
+A function that allocates, draws, plays or does file work is checked with the call journal
+(src/hooks/sf3_journal.h): the original runs once with its calls recorded, and the native version is
+replayed against that record. For a replay to be right, the OUT list of the function must name every
+word that a callee changes and the function reads again; nearly all the differences found while
+writing this were missing entries there. The hooks that only record are in appdata_journal_sites.h.
+
+The check also puts back the first 4 KB of each block the original allocated: the replay gets the same
+addresses, and a store that comes before a call fills the block would undo that call.
+
+Functions listed in src/sites/retail/appdata_unreached.h (and SF3_STAGE_UNREACHED in
+stageobj_sites.h) have native code that no test session has
+reached, so the original runs; check mode still compares them. Delete a line once a session has
+reached the function with no difference.
+
+Left as recompiled code:
+
+- 82179550 main, 8217A110 (loading screen) and 8217C658 (job queue): the entry point and thread
+  procedures; they never return to a caller that could compare them.
+- 8217ACF8 XafManager_Constructor, 8217A1B0 LoadingScreen_Constructor, 8217C748 JobQueue_Constructor: each
+  starts a thread that uses the object at once, so a check cannot put the object back and replay.
+- 82180CD0 Platform_Update: takes notifications off the system queue, so it cannot run twice, and its
+  import calls are not recorded.
+- 82173E20 Camera_StickToWorld, 821764A0 Actor_RotateAboutSelf, 821765B0 Matrix_OrientTowards, 82177C28
+  Camera_ProjectToScreen, 8217DE40 Camera_WorldToScreen, 820C5DC0 CameraView_Apply: vector unit (VMX)
+  matrix math, whose rounding has to match exactly.
+- 82179C40 LoadingScreen_AnimateIcon, 8217A518 ModelTint_Set, 8217B3D8 PostEffect_Init, 8217B768
+  PostEffect_StartFade, 8217BB40 and 8217BB80 PostEffect_Get*ARGB, 8217BBC0 PostEffect_SaveState: VMX128
+  colour packing with saturation.
+- 820C0038 GlobalManager_Get and 820C7428 Input_Update: hooked for other work (sf3_teststate.cpp,
+  sf3_battleqol.cpp).

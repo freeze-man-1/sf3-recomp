@@ -672,6 +672,13 @@ void Checked(uint32_t index, PPCContext& ctx, u8* base) {
     if (!called.test_and_set()) REXLOG_INFO("[sf3 stageobj] first call: " #name);   \
     Native_##name(ctx, base);                                                       \
   }
+#define SF3_STAGE_UNREACHED(name, symbol, result, output)                          \
+  REX_HOOK_RAW(symbol) {                                                           \
+    if (::sf3::Journaling()) [[unlikely]]                                          \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
+    if (GetMode() == Mode::kCheck) return Checked(kStage_##name, ctx, base);       \
+    __imp__##symbol(ctx, base);                                                    \
+  }
 #include "sites/retail/stageobj_sites.h"
 
 #endif  // SF3_RETAIL

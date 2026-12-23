@@ -422,6 +422,56 @@ SF3_GUEST(820C26A0)  // Roster_Destroy(p)
 SF3_GUEST(820C2EF0)  // ModelCache_Destroy(p)
 SF3_GUEST(820C26E8)  // AnimCache_Destroy(p)
 SF3_GUEST(820C2730)  // WeaponCurveCache_Destroy(p)
+SF3_GUEST(821788B8)  // Text_Draw (native here)
+SF3_GUEST(821E08F8)  // (texture): releases a texture
+SF3_GUEST(821DFFE8)  // (texture, stage): sets the 2D texture
+SF3_GUEST(821E0128)  // UIRenderer_DrawIndexedUP(primitive, count, vertices, vertex count, indices, index count)
+SF3_GUEST(82178D18)  // Draw2D_SetTexture (native here)
+SF3_GUEST(82178E08)  // Draw2D_DrawSprite (native here)
+SF3_GUEST(82178F28)  // Draw2D_DrawSpriteTinted (native here)
+SF3_GUEST(820CD020)  // (state, value*): reads a render state
+SF3_GUEST(82187588)  // D3DDevice_SetRenderState_ZEnable(device, value)
+SF3_GUEST(821875C8)  // D3DDevice_SetRenderState_ZWriteEnable(device, value)
+SF3_GUEST(82187018)  // D3DDevice_SetRenderState_SrcBlend(device, value)
+SF3_GUEST(821870A8)  // D3DDevice_SetRenderState_DestBlend(device, value)
+SF3_GUEST(82186EF8)  // D3DDevice_Set2E4CBit31(device, value)
+SF3_GUEST(821E0300)  // (a, b): the 2D renderer's vertex shader / declaration
+SF3_GUEST(82188910)  // D3DDevice_SetSamplerFilterB(device, sampler, filter)
+SF3_GUEST(82188768)  // D3DDevice_SetSamplerFilterA(device, sampler, filter)
+SF3_GUEST(821E0030)  // (primitive, count, vertices, stride): draws user-pointer primitives
+SF3_GUEST(821DE438)  // (timer): advances it
+SF3_GUEST(821F5B20)  // (scene, name): a UI scene by name
+SF3_GUEST(821F64F0)  // (scene, name): a node of it by name
+SF3_GUEST(82179C40)  // LoadingScreen_AnimateIcon(screen, f1 seconds)
+SF3_GUEST(821FE0D8)  // UINode_GetRootAndDispatch(node)
+SF3_GUEST(821E3600)  // (): the game's render target
+SF3_GUEST(821E39E8)  // GameRenderTarget_BeginFrame(target)
+SF3_GUEST(821E3A60)  // (target): ends the frame's drawing
+SF3_GUEST(821E3B60)  // (target): presents it
+SF3_GUEST(82179E20)  // LoadingScreen_DrawGlobalLayer (native here)
+SF3_GUEST(821DE2D8)  // (timer): constructor
+SF3_GUEST(821DE2F8)  // (timer): starts it
+SF3_GUEST(821FE3F8)  // (node): a UI image node's constructor
+SF3_GUEST(820DF230)  // (node): a UI group node's constructor
+SF3_GUEST(82181750)  // CreateThread(attributes, stack, start, parameter, flags, id*)
+SF3_GUEST(821FDF08)  // (image description): constructor
+SF3_GUEST(821FDE20)  // (image description, texture): sets its texture
+SF3_GUEST(821FE270)  // (node, image description): sets the node's image
+SF3_GUEST(821FE138)  // UINode_LinkParentChild(parent, child)
+SF3_GUEST(821FDB18)  // (image description): destructor
+SF3_GUEST(82181700)  // WaitForSingleObject(handle, milliseconds)
+SF3_GUEST(82181678)  // GetCurrentThreadId
+SF3_GUEST(821E10E8)  // (stream, owned, data, size): sets an XafStream's memory
+SF3_GUEST(821E17D8)  // (memory): an XAF archive's constructor
+SF3_GUEST(821E13C8)  // (archive, stream): opens the archive; 0 on failure
+SF3_GUEST(821E5750)  // (post effect, model, height, width): its constructor
+SF3_GUEST(82187B20)  // D3DDevice_SetRenderState_ColorWriteEnable(device, mask)
+SF3_GUEST(821F66C8)  // (shader table, index): a shader
+SF3_GUEST(821FF238)  // (shader, f1 value): sets its fade
+SF3_GUEST(821E0528)  // (primitive, count, vertices, indices count, indices, -): draws indexed UP
+SF3_GUEST(82181688)  // SetEvent(handle)
+SF3_GUEST(82208360)  // Sf3Movie_OpenMemory(player)
+SF3_GUEST(8217B0D8)  // PostEffect_DrawFogLightDebug (native here)
 #undef SF3_GUEST
 
 namespace {
@@ -4648,6 +4698,647 @@ void Native_GlobalManager_DestroyAll(PPCContext& ctx, u8* base) {
   }
 }
 
+// ---- Drawing (round 2) ---------------------------------------------------------------------------
+// A guest call with its registers already set in ctx; the integer registers in `ints` (bit 0 = r3)
+// and the float registers in `floats` (bit 0 = f1) are the ones compared in a replay.
+uint64_t CallSet(GuestRef fn, PPCContext& ctx, u8* base, uint32_t ints, uint32_t floats) {
+  return GuestCall(fn.address, fn.fn, ctx, base, ints, floats);
+}
+
+constexpr uint32_t kDraw2DQuad = 0x825E2768;      // 4 vertices of 0x18 bytes: x y z colour u v
+constexpr uint32_t kDraw2DQuadTint = 0x825E2708;  // the same, with the colours set per call
+constexpr uint32_t kDraw2DIndices = 0x825C0A14;   // 6 indices, two triangles
+constexpr uint32_t kFloatOne = 0x82000CEC, kFloatZero = 0x82000CDC;
+
+// Draw2D_DrawTextShadowed(text, -, -, string, align, colour, shadow colour; f1 x, f2 y): Text_Draw
+// one pixel right and down in the shadow colour, then at x, y in the colour. The second call
+// passes r4 and r5 as the first left them, like the original.
+void Native_Draw2D_DrawTextShadowed(PPCContext& ctx, u8* base) {
+  const PPCContext in = ctx;
+  Frame f(ctx, base, 0xE0);
+  const double one = K(base, kFloatOne);
+  ctx.r8.u64 = in.r9.u64;
+  ctx.f1.f64 = F32(in.f1.f64 + one);
+  ctx.f2.f64 = F32(in.f2.f64 + one);
+  CallSet(G(821788B8), ctx, base, 0x39, 3);
+  ctx.r3.u64 = in.r3.u64;
+  ctx.r6.u64 = in.r6.u64;
+  ctx.r7.u64 = in.r7.u64;
+  ctx.r8.u64 = in.r8.u64;
+  ctx.f1.f64 = in.f1.f64;
+  ctx.f2.f64 = in.f2.f64;
+  ctx.f3.f64 = in.f3.f64;
+  ctx.f4.f64 = in.f4.f64;
+  ctx.f5.f64 = in.f5.f64;
+  ctx.f6.f64 = in.f6.f64;
+  ctx.f7.f64 = in.f7.f64;
+  ctx.f8.f64 = in.f8.f64;
+  CallSet(G(821788B8), ctx, base, 0x39, 3);
+}
+
+// Draw2D_Destructor(draw2d): releases each node's texture (list +48, texture +C), destroys the
+// node list (+3C) and clears the singleton [825E17FC].
+void Native_Draw2D_Destructor(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x70);
+  Store32(base, self, 0x8200697C);
+  for (uint32_t node = Load32(base, self + 0x48); node != 0; node = Load32(base, node))
+    Call(G(821E08F8), ctx, base, Load32(base, node + 0xC));
+  Store32(base, self + 0x3C, 0x820067C4);
+  Call(G(82178860), ctx, base, self + 0x3C);
+  Store32(base, self, 0x8200697C);
+  Store32(base, 0x825E17FC, 0);
+}
+
+// Draw2D_SetTexture(draw2d, id): selects a texture by id: a node of the list +48 ({next, -, id,
+// texture, width, height}), else id 1 the texture +4 (size +8, +C), id 7 the texture +10 (size
+// +14, +18; +1C cleared after it is set), id 0 or another none (another: size 1 x 1). The size goes
+// to +20/+24 and the texture to +1C; the texture is set on stage 0. Returns the setter's result.
+void Native_Draw2D_SetTexture(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32, id = ctx.r4.u32;
+  Frame f(ctx, base, 0x60);
+  uint32_t texture = 0;
+  bool found = false;
+  for (uint32_t node = Load32(base, self + 0x48); node != 0; node = Load32(base, node))
+    if (Load32(base, node + 8) == id) {
+      const uint32_t e = node + 8;
+      Store32(base, self + 0x20, Load32(base, e + 8));
+      texture = Load32(base, e + 4);
+      Store32(base, self + 0x24, Load32(base, e + 0xC));
+      found = true;
+      break;
+    }
+  if (!found) {
+    if (id == 1) {
+      Store32(base, self + 0x20, Load32(base, self + 8));
+      texture = Load32(base, self + 4);
+      Store32(base, self + 0x24, Load32(base, self + 0xC));
+    } else if (id == 7) {
+      Store32(base, self + 0x20, Load32(base, self + 0x14));
+      Store32(base, self + 0x24, Load32(base, self + 0x18));
+      Call(G(821DFFE8), ctx, base, Load32(base, self + 0x10), 0);
+      Store32(base, self + 0x1C, 0);
+      return;
+    } else if (id != 0) {
+      const uint32_t one = Load32(base, kFloatOne);
+      Store32(base, self + 0x20, one);
+      Store32(base, self + 0x24, one);
+    }
+  }
+  Store32(base, self + 0x1C, texture);
+  Call(G(821DFFE8), ctx, base, texture, 0);
+}
+
+// The quad's four corners: x, y, z (the float 82000CDC) at +0/+4/+8 of each 0x18-byte vertex.
+void Draw2DCorners(u8* base, uint32_t quad, double x0, double y0, double x1, double y1) {
+  const uint32_t z = Load32(base, kFloatZero);
+  const double xs[4] = {x0, x1, x0, x1}, ys[4] = {y0, y0, y1, y1};
+  for (uint32_t i = 0; i < 4; ++i) {
+    StoreF32(base, quad + i * 0x18, float(xs[i]));
+    StoreF32(base, quad + i * 0x18 + 4, float(ys[i]));
+    Store32(base, quad + i * 0x18 + 8, z);
+  }
+}
+void Draw2DDrawQuad(PPCContext& ctx, u8* base, uint32_t quad) {
+  Call(G(821E0128), ctx, base, 4, 2, quad, 4, kDraw2DIndices, 6);
+}
+
+// Draw2D_DrawSprite / _DrawSpriteTinted(draw2d, texture id; f1 u, f2 v, f3 uw, f4 vh in texels,
+// f5 x, f6 y, f7 w, f8 h): sets the texture, then the quad (the tinted one keeps the colours set
+// in 825E2708) with u/v divided by the texture's size, drawn.
+void Draw2DSprite(PPCContext& ctx, u8* base, uint32_t quad) {
+  const uint32_t self = ctx.r3.u32;
+  const double u = ctx.f1.f64, v = ctx.f2.f64, uw = ctx.f3.f64, vh = ctx.f4.f64, x = ctx.f5.f64, y = ctx.f6.f64,
+               w = ctx.f7.f64, h = ctx.f8.f64;
+  Frame f(ctx, base, 0xB0);
+  Call(G(82178D18), ctx, base, self, ctx.r4.u64);
+  const double v1 = F32(v + vh), u1 = F32(u + uw), y1 = F32(y + h), x1 = F32(x + w);
+  const double one = K(base, kFloatOne);
+  const double su = F32(one / K(base, self + 0x20)), sv = F32(one / K(base, self + 0x24));
+  Draw2DCorners(base, quad, x, y, x1, y1);
+  const double u0 = F32(su * u), u1s = F32(u1 * su), v0 = F32(sv * v), v1s = F32(v1 * sv);
+  const double us[4] = {u0, u1s, u0, u1s}, vs[4] = {v0, v0, v1s, v1s};
+  for (uint32_t i = 0; i < 4; ++i) {
+    StoreF32(base, quad + i * 0x18 + 0x10, float(us[i]));
+    StoreF32(base, quad + i * 0x18 + 0x14, float(vs[i]));
+  }
+  Draw2DDrawQuad(ctx, base, quad);
+}
+void Native_Draw2D_DrawSprite(PPCContext& ctx, u8* base) { Draw2DSprite(ctx, base, kDraw2DQuad); }
+void Native_Draw2D_DrawSpriteTinted(PPCContext& ctx, u8* base) { Draw2DSprite(ctx, base, kDraw2DQuadTint); }
+
+// Draw2D_FillRectGradientH / V(draw2d, -, -, -, -, colour 1, colour 2; f1 x, f2 y, f3 w, f4 h):
+// no texture, the quad 825E2708 with colour 1 on the left (top) and colour 2 on the right
+// (bottom), drawn.
+void Draw2DFill(PPCContext& ctx, u8* base, bool vertical) {
+  const uint32_t self = ctx.r3.u32, c1 = ctx.r8.u32, c2 = ctx.r9.u32;
+  const double x = ctx.f1.f64, y = ctx.f2.f64, w = ctx.f3.f64, h = ctx.f4.f64;
+  Frame f(ctx, base, 0xC0);
+  Call(G(82178D18), ctx, base, self, 0);
+  const uint32_t quad = kDraw2DQuadTint;
+  Draw2DCorners(base, quad, x, y, F32(x + w), F32(y + h));
+  const uint32_t colors[4] = {c1, vertical ? c1 : c2, vertical ? c2 : c1, c2};
+  for (uint32_t i = 0; i < 4; ++i) Store32(base, quad + i * 0x18 + 0xC, colors[i]);
+  Draw2DDrawQuad(ctx, base, quad);
+}
+void Native_Draw2D_FillRectGradientH(PPCContext& ctx, u8* base) { Draw2DFill(ctx, base, false); }
+void Native_Draw2D_FillRectGradientV(PPCContext& ctx, u8* base) { Draw2DFill(ctx, base, true); }
+
+// Draw2D_DrawNumber(draw2d, texture id, -, -, -, -, -, number; f1 u, f2 v, f3 digit uw, f4 vh,
+// f5 the digits' u step, f6 x, f7 y, f8 w, f9 h, f10 spacing; stack: +74 plain sprites, +84
+// left-aligned, +8C passed on): the number's digits as sprites of a digit strip ('-' is the
+// glyph after 9, 0x3E - '0'), right-aligned at x unless +84. A negative w or h (or NaN h) uses
+// the texel size instead.
+void Native_Draw2D_DrawNumber(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32, id = ctx.r4.u32, entry = ctx.r1.u32;
+  const int32_t number = S32(ctx.r10.u64);
+  const double u = ctx.f1.f64, v = ctx.f2.f64, uw = ctx.f3.f64, vh = ctx.f4.f64, step = ctx.f5.f64, y = ctx.f7.f64;
+  double x = ctx.f6.f64, w = ctx.f8.f64, h = ctx.f9.f64, spacing = ctx.f10.f64;
+  Frame f(ctx, base, 0x120);
+  const double zero = K(base, kFloatZero);
+  if (w < zero || !(h >= zero)) {
+    w = uw;
+    h = vh;
+  }
+  const double advance = F32(w + spacing);
+  const uint32_t text = f.At(0x80);
+  CallPure(G(82209E00), ctx, base, text, 0x820017BC, ctx.r10.u64);  // "%d"
+  const int32_t len = int32_t(GlobalStrlen(base, text));
+  if (number < 0) Store8(base, text, 0x3E);
+  if (LoadS32(base, entry + 0x84) == 0) {
+    const double n = double(float(double(int64_t(len))));
+    x = F32(x - double(float(std::fma(n, advance, -spacing))));
+  }
+  for (int32_t i = 0; i < len; ++i) {
+    const uint32_t pass = Load32(base, entry + 0x8C);
+    const double cell = F32(uw + step);
+    const int64_t digit = int64_t(int8_t(Load8(base, text + uint32_t(i)))) - 0x30;
+    const bool plain = LoadS32(base, entry + 0x74) != 0;
+    Store32(base, f.At(0x64), pass);
+    ctx.f1.f64 = double(float(std::fma(double(float(double(digit))), cell, u)));
+    ctx.f2.f64 = v;
+    ctx.f3.f64 = uw;
+    ctx.f4.f64 = vh;
+    ctx.f5.f64 = x;
+    ctx.f6.f64 = y;
+    ctx.f7.f64 = w;
+    ctx.f8.f64 = h;
+    CallF(plain ? G(82178E08) : G(82178F28), ctx, base, 0xFF, self, id);
+    x = F32(advance + x);
+  }
+}
+
+constexpr uint32_t kD3DDevice = 0x825E86D8;
+
+// LensFlare_Draw(flare, x, y, width, height, hidden): unless disabled (+20), draws the flare's
+// elements (+2C, +24 of 16 bytes: texture, size (times width), position along the line from the
+// light at x, y through the screen centre, colour) as additive quads. Their alpha is the element's
+// times a fade (+0 near the edge to +4 at the centre; how far the light is outside the screen over
+// +8 times the height), at most the float at 82001998, and 0 when `hidden`. The render states are
+// put back afterwards.
+void Native_LensFlare_Draw(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  const int32_t x = S32(ctx.r4.u64), y = S32(ctx.r5.u64), width = S32(ctx.r6.u64), height = S32(ctx.r7.u64);
+  const int32_t hidden = S32(ctx.r8.u64);
+  Frame f(ctx, base, 0x1B0);
+  if (LoadS32(base, self + 0x20) != 0) return;
+  const uint32_t saved[5][2] = {{0x28, 0x64}, {0x30, 0x5C}, {0x48, 0x60}, {0x4C, 0x68}, {0x3C, 0x58}};
+  for (const auto& s : saved) Call(G(820CD020), ctx, base, s[0], f.At(s[1]));
+  auto device = [&]() { return Load32(base, kD3DDevice); };
+  Call(G(82187588), ctx, base, device(), 0);
+  Call(G(821875C8), ctx, base, device(), 0);
+  Call(G(82187018), ctx, base, device(), 6);
+  Call(G(821870A8), ctx, base, device(), 1);
+  Call(G(82186EF8), ctx, base, device(), 1);
+  Call(G(821E0300), ctx, base, 0, 0);
+  auto to_float = [](int32_t v) { return double(float(double(int64_t(v)))); };
+  auto sub = [](int32_t a, int32_t b) { return int32_t(uint32_t(a) - uint32_t(b)); };  // 32-bit wrap
+  auto add = [](int32_t a, int32_t b) { return int32_t(uint32_t(a) + uint32_t(b)); };
+  const int32_t out_x = x < 0 ? sub(0, x) : (x > width ? sub(x, width) : 0);
+  const int32_t out_y = y < 0 ? sub(0, y) : (y > height ? sub(y, height) : 0);
+  const int32_t out = out_x > out_y ? out_x : out_y;
+  double fade = to_float(out);
+  const double limit = F32(K(base, self + 8) * to_float(height));
+  if (fade > limit) fade = limit;
+  fade = F32(fade / limit);
+  const double near = K(base, self), span = F32(K(base, self + 4) - near);
+  const int32_t cx = width / 2, cy = height / 2;
+  const int32_t dx = sub(cx, x), dy = sub(cy, y);
+  const double one = K(base, kFloatOne);
+  const double alpha_scale = F32(std::fma(F32(one - fade), span, near));
+  const uint32_t quad = f.At(0x80);
+  CallPure(G(82209D60), ctx, base, quad, 0, 0x60);
+  const uint32_t first = Load32(base, self + 0x2C);
+  const uint32_t end = first + (Load32(base, self + 0x24) << 4);
+  if (first != end) {
+    const double zero = K(base, kFloatZero), alpha_max = K(base, 0x82001998), half = K(base, 0x82000E0C);
+    const uint32_t zero_bits = Load32(base, kFloatZero), one_bits = Load32(base, kFloatOne);
+    for (uint32_t e = first; e != end; e += 0x10) {
+      const uint32_t texture = Load32(base, e);
+      if (texture == 0) continue;
+      const double position = K(base, e + 8);
+      const double size = F32(K(base, e + 4) * to_float(width));
+      const double px = F32(-std::fma(to_float(dx), position, -to_float(cx)));
+      const double py = F32(-std::fma(to_float(dy), position, -to_float(cy)));
+      const double half_size = F32(size * half);
+      double alpha = F32(to_float(int32_t(Load8(base, e + 0xC))) * alpha_scale);
+      const int32_t ix = MainToInt32(px), iy = MainToInt32(py), ih = MainToInt32(half_size);
+      if (alpha > alpha_max) alpha = alpha_max;
+      if (!(alpha >= zero)) alpha = zero;
+      if (hidden != 0 && LoadS32(base, self + 0x24) != 0) alpha = zero;
+      const uint32_t a = uint32_t(uint8_t(ToInt64TowardZero(alpha)));
+      const uint32_t color = (a << 24) | (Load32(base, e + 0xC) & 0xFFFFFF);
+      const double x0 = to_float(sub(ix, ih)), x1 = to_float(add(ih, ix)), y0 = to_float(sub(iy, ih)), y1 = to_float(add(ih, iy));
+      const double xs[4] = {x0, x0, x1, x1}, ys[4] = {y0, y1, y0, y1};
+      const bool us[4] = {false, false, true, true}, vs[4] = {false, true, false, true};
+      for (uint32_t i = 0; i < 4; ++i) {
+        const uint32_t vtx = quad + i * 0x18;
+        StoreF32(base, vtx, float(xs[i]));
+        StoreF32(base, vtx + 4, float(ys[i]));
+        Store32(base, vtx + 8, zero_bits);
+        Store32(base, vtx + 0xC, color);
+        Store32(base, vtx + 0x10, us[i] ? one_bits : zero_bits);
+        Store32(base, vtx + 0x14, vs[i] ? one_bits : zero_bits);
+      }
+      Call(G(821DFFE8), ctx, base, texture, 0);
+      Call(G(82188910), ctx, base, device(), 0, 1);
+      Call(G(82188768), ctx, base, device(), 0, 1);
+      Call(G(821E0030), ctx, base, 6, 2, quad, 4);
+    }
+  }
+  Call(G(82187588), ctx, base, device(), Load32(base, f.At(0x64)));
+  Call(G(821875C8), ctx, base, device(), Load32(base, f.At(0x5C)));
+  Call(G(82187018), ctx, base, device(), Load32(base, f.At(0x60)));
+  Call(G(821870A8), ctx, base, device(), Load32(base, f.At(0x68)));
+  Call(G(82186EF8), ctx, base, device(), Load32(base, f.At(0x58)));
+}
+
+constexpr uint32_t kAppRoot = 0x825E2484;  // +134 the camera, +13C the frame's scene object
+
+// LoadingScreen_DrawGlobalLayer(screen): advances the timer (+1C), which returns the seconds. The first time
+// it finds the "Global" scene's node (82001BC4) and keeps it (+A78) with its colour bytes
+// (+A7C..+A7F). Later it draws it: the icon animated, the colour set (vtable +54) with the alpha
+// times the fade (+A80), then the node drawn.
+void Native_LoadingScreen_DrawGlobalLayer(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  Call(G(821DE438), ctx, base, self + 0x1C);
+  const double seconds = ctx.f1.f64;  // the timer's result: the time since the last frame
+  if (Load32(base, self + 0xA78) == 0) {
+    const uint32_t gm = uint32_t(CallPure(G(820C0038), ctx, base));
+    const uint32_t scene = uint32_t(Call(G(821F5B20), ctx, base, Load32(base, gm + 0xEC), 0x82000B38));  // "Global"
+    const uint32_t node = uint32_t(Call(G(821F64F0), ctx, base, scene, 0x82001BC4));
+    Store32(base, self + 0xA78, node);
+    Store8(base, self + 0xA7D, Load8(base, node + 0x41));
+    Store8(base, self + 0xA7E, Load8(base, node + 0x42));
+    Store8(base, self + 0xA7F, Load8(base, node + 0x43));
+    Store8(base, self + 0xA7C, Load8(base, node + 0x40));
+    return;
+  }
+  Call(G(82186EF8), ctx, base, Load32(base, kD3DDevice), 1);
+  ctx.f1.f64 = seconds;
+  CallF(G(82179C40), ctx, base, 1, self);
+  const double alpha = F32(double(float(double(int64_t(Load8(base, self + 0xA7C))))) * K(base, self + 0xA80));
+  const uint32_t a = uint32_t(uint8_t(ToInt64TowardZero(alpha)));
+  CallVirtual(ctx, base, Load32(base, self + 0xA78), 0x54, Load8(base, self + 0xA7D), Load8(base, self + 0xA7E),
+              Load8(base, self + 0xA7F), a);
+  Call(G(821FE0D8), ctx, base, Load32(base, self + 0xA78));
+}
+
+// LoadingScreen_DrawFrame(screen): one frame of the loading screen: begins the render target's
+// frame, the scene object's begin (vtable +10); when the camera's begin (+28) works, additive
+// blending, the background (+30; alpha +70 0x60, 0 when done +A88), the icon (+554; alpha +594 =
+// (82001650 - fade) * 82006998, 0 when done), the Global layer unless done, the camera's end
+// (+2C). Then the target's end, the scene object's end (+20) and the present.
+void Native_LoadingScreen_DrawFrame(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x90);
+  const uint32_t target = uint32_t(Call(G(821E3600), ctx, base));
+  Call(G(821E39E8), ctx, base, target);
+  const uint32_t scene = Load32(base, Load32(base, kAppRoot) + 0x13C);
+  CallVirtual(ctx, base, scene, 0x10);
+  if (S32(CallVirtual(ctx, base, Load32(base, Load32(base, kAppRoot) + 0x134), 0x28)) != 0) {
+    Call(G(82186EF8), ctx, base, Load32(base, kD3DDevice), 1);
+    Call(G(82187018), ctx, base, Load32(base, kD3DDevice), 6);
+    Call(G(821870A8), ctx, base, Load32(base, kD3DDevice), 1);
+    Store8(base, self + 0x70, LoadS32(base, self + 0xA88) != 0 ? 0 : 0x60);
+    Call(G(821FE0D8), ctx, base, self + 0x30);
+    if (LoadS32(base, self + 0xA88) != 0) {
+      Store8(base, self + 0x594, 0);
+    } else {
+      const double v = F32(F32(K(base, 0x82001650) - K(base, self + 0xA80)) * K(base, 0x82006998));
+      Store8(base, self + 0x594, uint8_t(ToInt64TowardZero(v)));
+    }
+    Call(G(821FE0D8), ctx, base, self + 0x554);
+    Call(G(821870A8), ctx, base, Load32(base, kD3DDevice), 7);
+    if (LoadS32(base, self + 0xA88) == 0) Call(G(82179E20), ctx, base, self);  // f1 as the calls left it
+    CallVirtual(ctx, base, Load32(base, Load32(base, kAppRoot) + 0x134), 0x2C);
+  }
+  Call(G(821E3A60), ctx, base, target);
+  CallVirtual(ctx, base, scene, 0x20);
+  Call(G(821E3B60), ctx, base, target);
+}
+
+
+// An object's release (vtable +4) and deleting destructor (+0, 1) when it is there, then cleared.
+void XafRelease(PPCContext& ctx, u8* base, uint32_t at) {
+  if (Load32(base, at) == 0) return;
+  CallVirtual(ctx, base, Load32(base, at), 4);
+  if (Load32(base, at) != 0) CallVirtual(ctx, base, Load32(base, at), 0, 1);
+  Store32(base, at, 0);
+}
+
+// XafManager_Destructor(manager): waits for the loading thread (+8) and closes it, then for each
+// of the six packs releases the archive (+74), the stream (+5C), frees the data (+44, App_Free) and
+// releases +2C and +14. The base vtable 820069D0 and [825E17F8] = 0.
+void Native_XafManager_Destructor(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  Store32(base, self, 0x820069EC);
+  Call(G(82181700), ctx, base, Load32(base, self + 8), -1);
+  Call(G(82181708), ctx, base, Load32(base, self + 8));
+  for (uint32_t i = 0; i < 6; ++i) {
+    const uint32_t at = self + 0x5C + i * 4;
+    XafRelease(ctx, base, at + 0x18);
+    XafRelease(ctx, base, at);
+    const uint32_t data = Load32(base, at - 0x18);
+    if (data != 0) {
+      Call(G(82175498), ctx, base, data);
+      Store32(base, at - 0x18, 0);
+    }
+    XafRelease(ctx, base, at - 0x30);
+    XafRelease(ctx, base, at - 0x48);
+  }
+  Store32(base, self, 0x820069D0);
+  Store32(base, 0x825E17F8, 0);
+}
+
+// XafManager_LoadPack(manager, index): loads pack `index` (0..5) whole into memory (+44, size
+// rounded up to 2 KB) and opens it as an archive (+74) over a memory stream (+5C, vtable
+// 820069D4). From another thread than the loader it first checks the loader is done (+8 signalled,
+// else 0). 0 for a bad index, a pack already loaded, a file that cannot be opened (flags 0x201, then
+// 1), read or opened as an archive; 1 when loaded.
+void Native_XafManager_LoadPack(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  const int32_t index = S32(ctx.r4.u64);
+  Frame f(ctx, base, 0x1A0);
+  const uint32_t file_at = f.At(0x50), path = f.At(0x60);
+  Call(G(821815B8), ctx, base);
+  if (uint32_t(Call(G(82181678), ctx, base)) != Load32(base, self + 0x10) &&
+      uint32_t(Call(G(82181700), ctx, base, Load32(base, self + 8), 0)) == 0x102)
+    return Ret(ctx, 0);
+  if (index >= 6) return Ret(ctx, 0);
+  const uint32_t archive_at = self + uint32_t(index + 0x1D) * 4, data_at = self + uint32_t(index + 0x11) * 4,
+                 stream_at = self + uint32_t(index + 0x17) * 4;
+  if (Load32(base, archive_at) != 0) return Ret(ctx, 0);
+  const uint32_t name = 0x825C0A30 + uint32_t(index) * 32;
+  const uint32_t root = uint32_t(CallVirtual(ctx, base, Load32(base, kResMgr), 8));
+  CallPure(G(82209E00), ctx, base, path, 0x82000B40, root, name);  // "%s%s"
+  if (S32(Call(G(821E18C0), ctx, base, path, 0x201, file_at, 0, 0)) < 0 &&
+      S32(Call(G(821E18C0), ctx, base, path, 1, file_at, 0, 0)) < 0)
+    return Ret(ctx, 0);
+  const uint32_t size = (uint32_t(Call(G(821E1BF0), ctx, base, Load32(base, file_at))) + 0x7FF) & 0xFFFFF800;
+  const uint32_t data = uint32_t(Call(G(82175448), ctx, base, size));
+  Store32(base, data_at, data);
+  if (data == 0) {
+    Call(G(821E19D0), ctx, base, Load32(base, file_at));
+    return Ret(ctx, 0);
+  }
+  if (S32(Call(G(821E1AE0), ctx, base, Load32(base, file_at), data, size)) < 0) {
+    Call(G(821E19D0), ctx, base, Load32(base, file_at));
+    Call(G(82175498), ctx, base, Load32(base, data_at));
+    Store32(base, data_at, 0);
+    return Ret(ctx, 0);
+  }
+  uint32_t stream = uint32_t(Call(G(821DD698), ctx, base, 0x10));
+  if (stream != 0) {
+    Store32(base, stream + 4, 0);
+    Store32(base, stream + 8, 0);
+    Store32(base, stream, 0x820069D4);
+  }
+  const uint32_t stream_data = Load32(base, data_at);
+  Store32(base, stream_at, stream);
+  Call(G(821E10E8), ctx, base, stream, 1, stream_data, size);
+  const uint32_t memory = uint32_t(Call(G(821DD698), ctx, base, 0x58));
+  const uint32_t archive = memory != 0 ? uint32_t(Call(G(821E17D8), ctx, base, memory)) : 0;
+  const int32_t opened = S32(Call(G(821E13C8), ctx, base, archive, Load32(base, stream_at)));
+  if (opened == 0) {
+    Call(G(821E19D0), ctx, base, Load32(base, file_at));
+    CallVirtual(ctx, base, Load32(base, stream_at), 4);
+    if (Load32(base, stream_at) != 0) CallVirtual(ctx, base, Load32(base, stream_at), 0, 1);
+    Store32(base, stream_at, 0);
+    Call(G(82175498), ctx, base, Load32(base, data_at));
+    Store32(base, data_at, 0);
+    return Ret(ctx, 0);
+  }
+  Call(G(821E19D0), ctx, base, Load32(base, file_at));
+  Store32(base, archive_at, archive);
+  Call(G(821815B8), ctx, base);
+  Ret(ctx, 1);
+}
+
+
+// PostEffect_DrawFogLightDebug(effect): the fog and light debug text on the scene object
+// ([[825E2484]+13C]): its begin (vtable +C), "Fog: ON/OFF" (+9C) at 50,200, "Fog Distance: %.2f"
+// (+A4) at 50,220, the fog, light ambient and scene ambient colours (+A8..+C8 as integers) from
+// 50,240 every 20, and a marker at 30, (+98 + 10) * 20 (vtable +18). The labels are wide strings
+// copied into 0x40-byte buffers.
+void Native_PostEffect_DrawFogLightDebug(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x560);
+  struct Label { uint32_t at, text, size; };
+  static constexpr Label kLabels[] = {
+      {0x60, 0x82006B70, 0xC},   {0xA0, 0x82006B50, 0x1E},  {0xE0, 0x82006B34, 0x1A},  {0x120, 0x82006B18, 0x1A},
+      {0x160, 0x82006AFC, 0x1A}, {0x1A0, 0x82006AD8, 0x22}, {0x1E0, 0x82006AB4, 0x22}, {0x220, 0x82006A90, 0x22},
+      {0x260, 0x82006A6C, 0x22}, {0x2A0, 0x82006A48, 0x22}, {0x2E0, 0x82006A24, 0x22}};
+  for (const Label& l : kLabels) {
+    CallPure(G(8220A910), ctx, base, f.At(l.at), l.text, l.size);
+    CallPure(G(82209D60), ctx, base, f.At(l.at + l.size), 0, 0x40 - l.size);
+  }
+  const uint32_t line = f.At(0x320);
+  const uint32_t scene = Load32(base, Load32(base, kAppRoot) + 0x13C);
+  CallVirtual(ctx, base, scene, 0xC, 0x825C8E54, 0x825C8E50);
+  const uint32_t state = LoadS32(base, self + 0x9C) != 0 ? 0x82006A1C : 0x82006A14;
+  Call(G(820C8758), ctx, base, line, 0x82004D4C, f.At(0x60), state);  // L"%s %s"
+  CallVirtual(ctx, base, scene, 0x1C, 0x32, 0xC8, line);
+  const double distance = K(base, self + 0xA4);
+  const uint64_t bits = std::bit_cast<uint64_t>(distance);
+  Store64(base, f.At(0x28), bits);
+  ctx.f1.f64 = distance;
+  CallF(G(820C8758), ctx, base, 1, line, 0x82006A04, f.At(0xA0), bits);  // L"%s %.2f"
+  CallVirtual(ctx, base, scene, 0x1C, 0x32, 0xDC, line);
+  for (uint32_t i = 0; i < 9; ++i) {
+    const int32_t v = MainToInt32(K(base, self + 0xA8 + i * 4));
+    Call(G(820C8758), ctx, base, line, 0x82005F3C, f.At(0xE0 + i * 0x40), uint32_t(v));  // L"%s %d"
+    CallVirtual(ctx, base, scene, 0x1C, 0x32, 0xF0 + i * 0x14, line);
+  }
+  const uint32_t y = (Load32(base, self + 0x98) + 0xA) * 0x14;
+  Ret(ctx, uint32_t(CallVirtual(ctx, base, scene, 0x18, 0x1E, y, 0x82006A00)));
+}
+
+// PostEffect_Create(effect): loads PostProcess.obj ([825E27D0]) and makes the post effect
+// ([825E27D4], 0x2C bytes) for the render target's ([825E7EB8]) height and width (vtable +18,
+// +14, as integers); the two colours +50 and +60 from 825C8DD0. 1 when it was made.
+void Native_PostEffect_Create(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x190);
+  const uint32_t path = f.At(0x60);
+  const uint32_t root = uint32_t(CallVirtual(ctx, base, Load32(base, kResMgr), 8));
+  CallPure(G(82209E00), ctx, base, path, 0x82000B40, root, 0x82006B94);  // "%s%s", "PostProcess.obj"
+  Store32(base, 0x825E27D0, uint32_t(Call(G(821E7E70), ctx, base, path, 0)));
+  const uint32_t effect = uint32_t(Call(G(821DD698), ctx, base, 0x2C));
+  if (effect != 0) {
+    const uint32_t target = Load32(base, 0x825E7EB8);
+    CallVirtual(ctx, base, target, 0x18);
+    const uint32_t height = uint32_t(ToInt64TowardZero(ctx.f1.f64));
+    CallVirtual(ctx, base, target, 0x14);
+    const uint32_t width = uint32_t(ToInt64TowardZero(ctx.f1.f64));
+    Store32(base, 0x825E27D4, uint32_t(Call(G(821E5750), ctx, base, effect, Load32(base, 0x825E27D0), width, height)));
+  } else {
+    Store32(base, 0x825E27D4, 0);
+  }
+  for (uint32_t i = 0; i < 4; ++i) {  // raw copies (lfs/stfs)
+    Store32(base, self + 0x50 + i * 4, Load32(base, 0x825C8DD0 + i * 4));
+    Store32(base, self + 0x60 + i * 4, Load32(base, 0x825C8DD0 + i * 4));
+  }
+  Ret(ctx, Load32(base, 0x825E27D4) != 0 ? 1 : 0);
+}
+
+// TileHighlight_Draw(highlight): compacts it if a layer went (+B4); when shown (+C) draws each
+// layer (+B0, next +1C) that has tiles (+4): unless fixed (+8 bit 1) its colour (+C) gets the
+// alpha times the shader's fade ([shader+30] top byte; the shader [825E89E4]+190 #3 is kept at +0,
+// its fade set from +10) into every vertex (+18, +14 tiles of 6 vertices); additive (+8 bit 0) or
+// alpha blending; drawn as an indexed list with 825E7F80. The render states are left as the game
+// wants them after.
+void Native_TileHighlight_Draw(PPCContext& ctx, u8* base) {
+  const uint32_t hl = ctx.r3.u32;
+  Frame f(ctx, base, 0xA0);
+  if (LoadS32(base, hl + 0xB4) != 0) Call(G(8217C250), ctx, base, hl);
+  if (LoadS32(base, hl + 0xC) == 0) return;
+  auto device = [&]() { return Load32(base, kD3DDevice); };
+  Call(G(82187588), ctx, base, device(), 1);
+  Call(G(821875C8), ctx, base, device(), 0);
+  Call(G(82187018), ctx, base, device(), 6);
+  Call(G(821870A8), ctx, base, device(), 7);
+  Call(G(82186EF8), ctx, base, device(), 1);
+  Call(G(82187B20), ctx, base, device(), 0xF);
+  Call(G(821DFFE8), ctx, base, 0, 0);
+  Store32(base, hl, uint32_t(Call(G(821F66C8), ctx, base, Load32(base, 0x825E89E4) + 0x190, 3)));
+  for (uint32_t layer = Load32(base, hl + 0xB0); layer != 0; layer = Load32(base, layer + 0x1C)) {
+    if (LoadS32(base, layer + 4) == 0) continue;
+    if ((Load32(base, layer + 8) & 2) == 0) {
+      const uint32_t colour = Load32(base, layer + 0xC);
+      uint32_t alpha = colour >> 24;
+      if (Load32(base, hl) != 0) {
+        ctx.f1.f64 = K(base, layer + 0x10);
+        CallF(G(821FF238), ctx, base, 1, Load32(base, hl));
+        const uint32_t fade = Load32(base, Load32(base, hl) + 0x30);
+        Store32(base, f.At(0x50), fade);
+        alpha = (((fade >> 24) * alpha) >> 8) & 0xFF;
+      }
+      const int32_t tiles = LoadS32(base, layer + 0x14);
+      const uint32_t value = (alpha << 24) | (colour & 0xFFFFFF);
+      for (int32_t i = 0; i < tiles; ++i) {
+        const uint32_t v = Load32(base, layer + 0x18) + uint32_t(i) * 0x90;
+        for (uint32_t k = 0; k < 6; ++k) Store32(base, v + 0xC + k * 0x18, value);
+      }
+    }
+    const bool additive = (Load32(base, layer + 8) & 1) != 0;
+    Call(G(82187018), ctx, base, device(), additive ? 8 : 6);
+    Call(G(821870A8), ctx, base, device(), additive ? 1 : 7);
+    const uint32_t tiles = Load32(base, layer + 0x14);
+    Call(G(821E0528), ctx, base, 4, tiles << 1, Load32(base, layer + 0x18), tiles * 6, 0x825E7F80, 0);
+  }
+  Call(G(82187018), ctx, base, device(), 6);
+  Call(G(821870A8), ctx, base, device(), 7);
+  Call(G(82186EF8), ctx, base, device(), 0);
+  Call(G(821875C8), ctx, base, device(), 1);
+  Call(G(82187B20), ctx, base, device(), 7);
+}
+
+// JobQueue_Push(queue, job): puts the job in the first free slot from +88 on (its event (+8)
+// not set: WaitForSingleObject at 0 times out) and sets the event; 0 when all sixteen are busy.
+void Native_JobQueue_Push(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32, job = ctx.r4.u32;
+  Frame f(ctx, base, 0x80);
+  for (int32_t i = 0; i < 0x10; ++i) {
+    const int32_t n = int32_t(Load32(base, self + 0x88) + uint32_t(i));
+    const int32_t slot = n - (n / 16) * 16;  // srawi/addze: toward zero
+    if (uint32_t(Call(G(82181700), ctx, base, Load32(base, self + uint32_t(slot + 2) * 4), 0)) == 0x102) {
+      Store32(base, self + uint32_t(slot + 0x12) * 4, job);
+      Call(G(82181688), ctx, base, Load32(base, self + uint32_t(slot + 2) * 4));
+      return Ret(ctx, 1);
+    }
+  }
+  Ret(ctx, 0);
+}
+
+
+// JobQueue_Destructor(queue): closes the sixteen events and frees the jobs still there (+48),
+// closes the thread (+4); the base vtable 82006CB4 and [825E2114] = 0.
+void Native_JobQueue_Destructor(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x70);
+  Store32(base, self, 0x82006CB8);
+  for (uint32_t i = 0; i < 0x10; ++i) {
+    Call(G(82181708), ctx, base, Load32(base, self + 8 + i * 4));
+    const uint32_t job = Load32(base, self + 0x48 + i * 4);
+    if (job != 0) {
+      Call(G(821E88B8), ctx, base, job);
+      Store32(base, self + 0x48 + i * 4, 0);
+    }
+  }
+  Call(G(82181708), ctx, base, Load32(base, self + 4));
+  Store32(base, self, 0x82006CB4);
+  Store32(base, 0x825E2114, 0);
+}
+
+// Sf3Media_OpenMemory(media): opens the player (+0) on its memory; when that works copies the
+// screen rectangle ([825E2840]+44..+50) to +8..+14 and stops the player there. 0 without a
+// player or when the open fails (E_FAIL), else 1.
+void Native_Sf3Media_OpenMemory(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x60);
+  if (Load32(base, self) == 0) return Ret(ctx, 0);
+  if (uint32_t(Call(G(82208360), ctx, base, Load32(base, self))) == 0x80004005) return Ret(ctx, 0);
+  const uint32_t screen = Load32(base, kMovieScreen);
+  for (uint32_t i = 0; i < 4; ++i) Store32(base, self + 8 + i * 4, Load32(base, screen + 0x44 + i * 4));
+  Call(G(82206C88), ctx, base, Load32(base, self), screen + 0x44);
+  Ret(ctx, 1);
+}
+
+// PostEffect_DrawDebug(effect): with the fog page on (+94) PostEffect_DrawFogLightDebug; else on
+// the scene object (begin, vtable +C) the bloom and saturate colours, haze amplitude and speed
+// (+1C..+40 as integers) from 50,200 every 20, "Haze: %d" (+70) under them, and a marker at 30,
+// (+14 + 10) * 20 (vtable +1C). The labels are wide strings copied into 0x200-byte buffers.
+void Native_PostEffect_DrawDebug(PPCContext& ctx, u8* base) {
+  const uint32_t self = ctx.r3.u32;
+  Frame f(ctx, base, 0x16A0);
+  if (LoadS32(base, self + 0x94) != 0) return Ret(ctx, uint32_t(Call(G(8217B0D8), ctx, base, self)));
+  struct Label { uint32_t text, size; };
+  static constexpr Label kLabels[] = {
+      {0x82006CA4, 0x10}, {0x82006C94, 0x10}, {0x82006C84, 0x10}, {0x82006C74, 0x10}, {0x82006C5C, 0x16},
+      {0x82006C44, 0x16}, {0x82006C2C, 0x16}, {0x82006C14, 0x16}, {0x82006BF4, 0x1E}, {0x82006BDC, 0x16}};
+  for (uint32_t i = 0; i < 10; ++i) {
+    const uint32_t at = f.At(0x260 + i * 0x200);
+    CallPure(G(8220A910), ctx, base, at, kLabels[i].text, kLabels[i].size);
+    CallPure(G(82209D60), ctx, base, at + kLabels[i].size, 0, 0x200 - kLabels[i].size);
+  }
+  const uint32_t line = f.At(0x60);
+  const uint32_t scene = Load32(base, Load32(base, kAppRoot) + 0x13C);
+  CallVirtual(ctx, base, scene, 0xC, 0x825C8E54, 0x825C8E50);
+  uint32_t y = 0xC8;
+  for (uint32_t i = 0; i < 10; ++i, y += 0x14) {
+    const int32_t v = MainToInt32(K(base, self + 0x1C + i * 4));
+    Call(G(820C8758), ctx, base, line, 0x82005F3C, f.At(0x260 + i * 0x200), uint32_t(v));  // L"%s %d"
+    CallVirtual(ctx, base, scene, 0x1C, 0x32, y, line);
+  }
+  Call(G(820C8758), ctx, base, line, 0x82006BC4, Load32(base, self + 0x70));  // L"Haze:    %d"
+  CallVirtual(ctx, base, scene, 0x1C, 0x32, y, line);
+  const uint32_t marker = (Load32(base, self + 0x14) + 0xA) * 0x14;
+  Ret(ctx, uint32_t(CallVirtual(ctx, base, scene, 0x1C, 0x1E, marker, 0x82006BC0)));
+}
+
 // --- Check ----------------------------------------------------------------------------------------
 
 using Ranges = std::vector<Range>;
@@ -4952,8 +5643,10 @@ OUT(Sf3Media_LoadMovieNumbered) { return {{ctx.r3.u32 + 8, 0x10}}; }
 OUT(Sf3Audio_LoadVoiceBank) { return {{ctx.r3.u32, 0x21C}, {kSoundManager, 4}}; }
 // The sound manager with the parts of its player, voices, waves and of the last file read that the
 // calls change and the functions read again: the check puts them back before the replay.
-std::vector<Range> SoundObjects(const u8* base, uint32_t self) {
-  std::vector<Range> out = {{self + 0x1E4, 0x38}, {Load32(base, self) + 4, 4}, {Load32(base, kResMgr) + 0x218, 8}};
+// `loads`: the function reads files itself; otherwise the last file read is another thread's.
+std::vector<Range> SoundObjects(const u8* base, uint32_t self, bool loads = false) {
+  std::vector<Range> out = {{self + 0x1E4, 0x38}, {Load32(base, self) + 4, 4}};
+  if (loads) out.push_back({Load32(base, kResMgr) + 0x218, 8});
   for (uint32_t i = 0; i < 16; ++i) out.push_back({Load32(base, self + 4 + i * 4) + 0x108, 4});
   for (uint32_t i = 0; i < 2; ++i) out.push_back({Load32(base, self + 0x48 + i * 4) + 0x14, 4});
   for (uint32_t i = 0; i < 100; ++i) {
@@ -4963,7 +5656,7 @@ std::vector<Range> SoundObjects(const u8* base, uint32_t self) {
   }
   return out;
 }
-OUT(Sf3Audio_LoadSfxWav) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_LoadSfxWav) { return SoundObjects(base, ctx.r3.u32, true); }
 OUT(Sf3Audio_PlayCue) { return SoundObjects(base, ctx.r3.u32); }
 OUT(Sf3Audio_PlayBgmWma) {
   const uint32_t self = ctx.r3.u32;
@@ -4976,7 +5669,7 @@ OUT(Sf3Audio_PlayBgmWma) {
 OUT(Sf3Audio_StopAllSounds) { return SoundObjects(base, ctx.r3.u32); }
 OUT(Sf3Audio_Update) { return SoundObjects(base, ctx.r3.u32); }
 OUT(Sf3Audio_UnloadAllSfx) { return SoundObjects(base, ctx.r3.u32); }
-OUT(Sf3Audio_LoadTempSfx) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_LoadTempSfx) { return SoundObjects(base, ctx.r3.u32, true); }
 OUT(Sf3Audio_UnloadTempSfx) { return SoundObjects(base, ctx.r3.u32); }
 OUT(Sf3Audio_Destroy) { return {}; }
 OUT(Platform_UpdatePads) { return {{ctx.r3.u32 + 0x1C, 0x10}}; }
@@ -5030,6 +5723,26 @@ OUT(Input_StickVector) {
 OUT(CameraShake_Update) { return {{ctx.r3.u32, 0x2C}, {(Load32(base, kGmCameraCtrl) + 0x60) & ~0xFu, 0x10}}; }
 OUT(GlobalManager_CreateAll) { return {{kGmManager, 0x118}}; }
 OUT(GlobalManager_DestroyAll) { return {{kGmManager, 0x118}}; }
+OUT(Draw2D_DrawTextShadowed) { return {}; }
+OUT(Draw2D_Destructor) { return {{ctx.r3.u32, 4}, {ctx.r3.u32 + 0x3C, 4}, {0x825E17FC, 4}}; }
+OUT(Draw2D_SetTexture) { return {{ctx.r3.u32 + 0x1C, 0xC}}; }
+OUT(Draw2D_DrawSprite) { return {{kDraw2DQuad, 0x60}}; }
+OUT(Draw2D_DrawSpriteTinted) { return {{kDraw2DQuadTint, 0x60}}; }
+OUT(Draw2D_FillRectGradientH) { return {{kDraw2DQuadTint, 0x60}}; }
+OUT(Draw2D_FillRectGradientV) { return {{kDraw2DQuadTint, 0x60}}; }
+OUT(Draw2D_DrawNumber) { return {}; }
+OUT(LensFlare_Draw) { return {}; }
+OUT(LoadingScreen_DrawGlobalLayer) { return {{ctx.r3.u32 + 0xA78, 0x10}}; }
+OUT(LoadingScreen_DrawFrame) { return {{ctx.r3.u32 + 0x70, 1}, {ctx.r3.u32 + 0x594, 1}, {ctx.r3.u32 + 0xA80, 0xC}}; }
+OUT(XafManager_Destructor) { return {{ctx.r3.u32, 4}, {ctx.r3.u32 + 0x14, 0x78}, {0x825E17F8, 4}}; }
+OUT(XafManager_LoadPack) { return {{ctx.r3.u32 + 0x44, 0x48}}; }
+OUT(PostEffect_DrawFogLightDebug) { return {}; }
+OUT(PostEffect_Create) { return {{ctx.r3.u32 + 0x50, 0x20}, {0x825E27D0, 8}}; }
+OUT(TileHighlight_Draw) { return {{ctx.r3.u32, 4}}; }
+OUT(JobQueue_Push) { return {{ctx.r3.u32 + 0x48, 0x40}}; }
+OUT(JobQueue_Destructor) { return {{ctx.r3.u32, 4}, {ctx.r3.u32 + 0x48, 0x40}, {0x825E2114, 4}}; }
+OUT(Sf3Media_OpenMemory) { return {{ctx.r3.u32 + 8, 0x10}}; }
+OUT(PostEffect_DrawDebug) { return {}; }
 OUT(App_Malloc) { return {}; }
 OUT(App_AllocZeroed) { return {}; }
 OUT(App_Free) { return {}; }
@@ -5048,6 +5761,19 @@ struct Function {
   Result result;
   Check check;
 };
+
+// The functions no test session reached (sites/retail/appdata_unreached.h): the original runs,
+// except in check mode, which would report the first call.
+constexpr const char* kUnreached[] = {
+#define SF3_APPDATA_UNREACHED(name) #name,
+#include "sites/retail/appdata_unreached.h"
+#undef SF3_APPDATA_UNREACHED
+};
+constexpr bool IsUnreached(std::string_view name) {
+  for (const char* n : kUnreached)
+    if (name == n) return true;
+  return false;
+}
 #define SF3_APPDATA(name, symbol, result, check) \
   {#name, #symbol, __imp__##symbol, Native_##name, Out_##name, Result::result, Check::check},
 const Function kFunctions[] = {
@@ -5135,6 +5861,11 @@ void Compare(const Function& f, PPCContext& ctx, u8* base) {
 
 // The original once, its calls recorded; then the native version from the same memory and stack, its
 // calls answered from the record. The original's result stands.
+// The allocators that take the size first: operator new, App_Malloc, malloc, the engine's.
+constexpr bool IsAllocator(uint32_t address) {
+  return address == 0x821DD698 || address == 0x82175448 || address == 0x8220BCD0 || address == 0x821DFC08;
+}
+
 void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   CallJournal journal;
   journal.frame_top = ctx.r1.u32;
@@ -5150,6 +5881,13 @@ void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   f.original(ctx, base);
   t_journal = outer;
   const std::vector<uint8_t> after = Snapshot(base, journal.watch);
+  // The blocks the original allocated are live now, and the replay gets the same addresses: what the
+  // native code stores in a new block before a call fills it would undo that call.
+  Ranges fresh;
+  for (const JournalEntry& e : journal.entries)
+    if (IsAllocator(e.target) && uint32_t(e.r3_out) >= 0x10000)
+      fresh.push_back({uint32_t(e.r3_out), std::min<uint32_t>(uint32_t(e.r[0]), 0x1000)});
+  const std::vector<uint8_t> filled = Snapshot(base, fresh);
 
   Restore(base, start, before);
   PPCContext native = args;
@@ -5160,6 +5898,7 @@ void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   } catch (const ReplayStopped&) {
   }
   t_journal = outer;
+  Restore(base, fresh, filled);
   std::string why = journal.mismatch;
   if (why.empty() && journal.next != journal.entries.size())
     why = std::format("the original made {} calls, native {}; the first missing is to {:08X}", journal.entries.size(),
@@ -5200,7 +5939,12 @@ void Checked(uint32_t index, PPCContext& ctx, u8* base) {
 void Run(uint32_t index, PPCContext& ctx, u8* base) {
   const Function& f = kFunctions[index];
   const Mode mode = GetMode();
-  if (mode == Mode::kOff) return f.original(ctx, base);
+  static const std::vector<bool> unreached = [] {
+    std::vector<bool> v;
+    for (const Function& g : kFunctions) v.push_back(IsUnreached(g.name));
+    return v;
+  }();
+  if (mode == Mode::kOff || (mode == Mode::kNative && unreached[index])) return f.original(ctx, base);
   if (mode == Mode::kCheck) return Checked(index, ctx, base);
   static std::atomic_flag called[std::size(kFunctions)];
   if (!called[index].test(std::memory_order_relaxed) && !called[index].test_and_set())

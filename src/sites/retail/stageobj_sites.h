@@ -4,8 +4,14 @@
 //   SF3_STAGE(name, symbol, result, output)
 //     result: what the function returns (Int in r3, or Void)
 //     output: the memory it writes, for the check (see Output in sf3_stageobj.cpp)
+//   SF3_STAGE_UNREACHED(...)
+//     the same for a function no test session has reached: the original runs, check mode compares
 // Loading the stage's objects from ObjectSection XML (allocates), the INGAME\ models and
 // animations, drawing, building the roster and the motion table (allocate) stay recompiled.
+
+#ifndef SF3_STAGE_UNREACHED
+#define SF3_STAGE_UNREACHED SF3_STAGE
+#endif
 
 // The roster (GlobalManager +AC): +10 the number of characters, entries of 0xB8 bytes at
 // [this + vbase +10] (entry +0: the character's status; its +1 & 0x7F the nation).
@@ -22,8 +28,8 @@ SF3_STAGE(Roster_ResetAll, sub_820D3168, Void, Campaign)
 SF3_STAGE(Roster_ReleaseDefeatedNations, sub_820D3378, Void, Campaign)
 SF3_STAGE(Roster_AssignWanderers, sub_820D3408, Void, Campaign)
 SF3_STAGE(Roster_ApplyLevelUps, sub_820D35E0, Void, Campaign)
-SF3_STAGE(Nations_ListNeighbours, sub_820D36C0, Void, Neighbours)
-SF3_STAGE(Nation_Conquer, sub_820D3840, Void, Conquest)
+SF3_STAGE_UNREACHED(Nations_ListNeighbours, sub_820D36C0, Void, Neighbours)
+SF3_STAGE_UNREACHED(Nation_Conquer, sub_820D3840, Void, Conquest)
 SF3_STAGE(Nation_ScaleByArmyValues, sub_820D3908, Int, None)
 
 // The stage object manager (one, at 825E1808): its loaders and state.
@@ -48,3 +54,5 @@ SF3_STAGE(MotionTable_FindByIndex, sub_820D4C40, Int, None)
 SF3_STAGE(MotionTable_CountThunk, sub_820D4C48, Int, None)
 SF3_STAGE(MotionPlayer_SetVtable, sub_820D4C58, Void, Word0)
 SF3_STAGE(MotionPlayer_Stop, sub_820D4CC8, Void, Player)
+
+#undef SF3_STAGE_UNREACHED

@@ -116,8 +116,8 @@ SF3_JOURNALED(sub_82172FF8, 0x82172FF8)  // called by a virtual table
 SF3_JOURNALED(sub_821735B8, 0x821735B8)  // called by a virtual table
 SF3_JOURNALED(sub_821764A0, 0x821764A0)  // Actor_RotateAboutSelf
 SF3_JOURNALED(sub_821765B0, 0x821765B0)  // Matrix_OrientTowards
+SF3_JOURNALED(sub_82179C40, 0x82179C40)  // LoadingScreen_AnimateIcon
 SF3_JOURNALED(sub_8217B3D8, 0x8217B3D8)  // PostEffect_Init
-SF3_JOURNALED(sub_8217B448, 0x8217B448)  // PostEffect_Create
 SF3_JOURNALED(sub_82180CD0, 0x82180CD0)  // Platform_Update
 SF3_JOURNALED(sub_821B5AA0, 0x821B5AA0)  // called by a virtual table
 SF3_JOURNALED(sub_821C1B00, 0x821C1B00)  // ID3DXBuffer::QueryInterface
@@ -131,6 +131,7 @@ SF3_JOURNALED(sub_821DFC08, 0x821DFC08)  // called by the engine allocator
 SF3_JOURNALED(sub_821DFD30, 0x821DFD30)  // called by the engine allocator
 SF3_JOURNALED(sub_821E0778, 0x821E0778)  // called by AppResMgr_LoadTexture
 SF3_JOURNALED(sub_821E0D98, 0x821E0D98)  // called by a virtual table
+SF3_JOURNALED(sub_821E13C8, 0x821E13C8)  // called by XafManager_LoadPack
 SF3_JOURNALED(sub_821E2530, 0x821E2530)  // called by a virtual table
 SF3_JOURNALED(sub_821E2588, 0x821E2588)  // called by a virtual table
 SF3_JOURNALED(sub_821E25C0, 0x821E25C0)  // called by a virtual table
@@ -189,6 +190,7 @@ SF3_JOURNALED(sub_821FD9D0, 0x821FD9D0)  // called by a virtual table
 SF3_JOURNALED(sub_821FE158, 0x821FE158)  // called by a virtual table
 SF3_JOURNALED(sub_821FE1A8, 0x821FE1A8)  // called by a virtual table
 SF3_JOURNALED(sub_821FE968, 0x821FE968)  // called by a virtual table
+SF3_JOURNALED(sub_821FF238, 0x821FF238)  // called by TileHighlight_Draw
 SF3_JOURNALED(sub_821FFFD0, 0x821FFFD0)  // called by a virtual table
 SF3_JOURNALED(sub_82201E48, 0x82201E48)  // called by a virtual table
 SF3_JOURNALED(sub_82201EA0, 0x82201EA0)  // called by a virtual table
