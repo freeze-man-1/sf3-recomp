@@ -3,16 +3,6 @@
 // (SF3_JOURNALED in src/hooks/sf3_journal.h) and runs the original.
 
 SF3_JOURNALED(sub_820DF8A0, 0x820DF8A0)  // called by a virtual table
-SF3_JOURNALED(sub_820E37A0, 0x820E37A0)  // called by a virtual table
-SF3_JOURNALED(sub_820E3990, 0x820E3990)  // Cursor_Update
-SF3_JOURNALED(sub_820E7EE0, 0x820E7EE0)  // called by a virtual table
-SF3_JOURNALED(sub_820E98C8, 0x820E98C8)  // called by a virtual table
-SF3_JOURNALED(sub_820E99A8, 0x820E99A8)  // called by a virtual table
-SF3_JOURNALED(sub_820E9AD0, 0x820E9AD0)  // called by a virtual table
-SF3_JOURNALED(sub_820E9E20, 0x820E9E20)  // called by a virtual table
-SF3_JOURNALED(sub_820ED7D0, 0x820ED7D0)  // called by a virtual table
-SF3_JOURNALED(sub_820EEA00, 0x820EEA00)  // called by a virtual table
-SF3_JOURNALED(sub_820F2420, 0x820F2420)  // called by a virtual table
 SF3_JOURNALED(sub_820FDA40, 0x820FDA40)  // BSBattleFlow_Update
 SF3_JOURNALED(sub_820FE648, 0x820FE648)  // BSNextUnit_Update
 SF3_JOURNALED(sub_820FEAD0, 0x820FEAD0)  // BSPickup_Update

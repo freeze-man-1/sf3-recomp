@@ -34,9 +34,10 @@ set(SF3_VERSION "dev" CACHE STRING "The release's version")
 # Our own Windows builds are reproducible (tools/windows/pe_stamp.py, with Python); a player's
 # build, which has no Python, leaves the PDB's GUID as lld writes it.
 option(SF3_PE_STAMP "Set the PDB GUID of Windows programs from their bytes (needs Python)" ON)
+option(SF3_TRACED_CHECKS "Build the traced originals the check modes compare with (needs Python)" ON)
 
 # Host sources. src/main.cpp stays on the executable.
-set(SF3_HOST_SOURCES src/hooks/sf3_hooks.cpp src/hooks/sf3_bgm.cpp src/hooks/sf3_imports.cpp src/hooks/sf3_crt.cpp src/hooks/sf3_xmp.cpp src/hooks/sf3_d3dx_codec.cpp src/hooks/sf3_xapi.cpp src/hooks/sf3_heap.cpp src/hooks/sf3_sound.cpp src/hooks/sf3_sfx.cpp src/hooks/sf3_xaudio.cpp src/hooks/sf3_movie.cpp src/hooks/sf3_present.cpp src/hooks/sf3_render.cpp src/hooks/sf3_d3dcount.cpp src/hooks/sf3_crt_runtime.cpp src/hooks/sf3_tables.cpp src/hooks/sf3_rules.cpp src/hooks/sf3_units.cpp src/hooks/sf3_skillplay.cpp src/hooks/sf3_battlemap.cpp src/hooks/sf3_movegrid.cpp src/hooks/sf3_battlemove.cpp src/hooks/sf3_battleqol.cpp src/hooks/sf3_scenes.cpp src/hooks/sf3_battleai.cpp src/hooks/sf3_teststate.cpp src/hooks/sf3_stageobj.cpp src/hooks/sf3_engine.cpp src/hooks/sf3_appdata.cpp src/hooks/sf3_worldmap.cpp src/hooks/sf3_trace.cpp src/hooks/sf3_battlecombat.cpp src/hooks/sf3_battlecombat_ai.cpp src/hooks/sf3_battlecombat_plan.cpp src/hooks/sf3_battlecombat_actions.cpp src/hooks/sf3_battlecombat_effects.cpp src/hooks/sf3_leaf.cpp src/hooks/sf3_journal.cpp src/hooks/sf3_screens.cpp src/sf3_launcher.cpp src/sf3_saves.cpp src/sf3_achievements.cpp src/native/sf3_native_gpu.cpp src/native/sf3_native_textures.cpp src/native/sf3_native_draws.cpp src/native/sf3_native_d3d.cpp src/native/sf3_native_driver.cpp
+set(SF3_HOST_SOURCES src/hooks/sf3_hooks.cpp src/hooks/sf3_bgm.cpp src/hooks/sf3_imports.cpp src/hooks/sf3_crt.cpp src/hooks/sf3_xmp.cpp src/hooks/sf3_d3dx_codec.cpp src/hooks/sf3_xapi.cpp src/hooks/sf3_heap.cpp src/hooks/sf3_sound.cpp src/hooks/sf3_sfx.cpp src/hooks/sf3_xaudio.cpp src/hooks/sf3_movie.cpp src/hooks/sf3_present.cpp src/hooks/sf3_render.cpp src/hooks/sf3_d3dcount.cpp src/hooks/sf3_crt_runtime.cpp src/hooks/sf3_tables.cpp src/hooks/sf3_rules.cpp src/hooks/sf3_units.cpp src/hooks/sf3_skillplay.cpp src/hooks/sf3_battlemap.cpp src/hooks/sf3_movegrid.cpp src/hooks/sf3_battlemove.cpp src/hooks/sf3_battleqol.cpp src/hooks/sf3_scenes.cpp src/hooks/sf3_battleai.cpp src/hooks/sf3_teststate.cpp src/hooks/sf3_stageobj.cpp src/hooks/sf3_engine.cpp src/hooks/sf3_appdata.cpp src/hooks/sf3_worldmap.cpp src/hooks/sf3_trace.cpp src/hooks/sf3_battlecombat.cpp src/hooks/sf3_battlecombat_ai.cpp src/hooks/sf3_battlecombat_plan.cpp src/hooks/sf3_battlecombat_actions.cpp src/hooks/sf3_battlecombat_effects.cpp src/hooks/sf3_battleui.cpp src/hooks/sf3_battleui_stage.cpp src/hooks/sf3_battleui_boards.cpp src/hooks/sf3_battleui_menus.cpp src/hooks/sf3_battleui_numbers.cpp src/hooks/sf3_leaf.cpp src/hooks/sf3_journal.cpp src/hooks/sf3_screens.cpp src/sf3_launcher.cpp src/sf3_saves.cpp src/sf3_achievements.cpp src/native/sf3_native_gpu.cpp src/native/sf3_native_textures.cpp src/native/sf3_native_draws.cpp src/native/sf3_native_d3d.cpp src/native/sf3_native_driver.cpp
                      third_party/imgui_vulkan/imgui_impl_vulkan.cpp
                      src/sf3_menu.cpp src/sf3_disc.cpp src/sf3_pad.cpp src/sf3_ui.cpp
                      src/sf3_settings_view.cpp)
@@ -52,6 +53,8 @@ include(cmake/sf3_shaders.cmake)
 
 # The game's short functions as C++, translated after the code generator (sf3_add_leaf).
 include(cmake/sf3_leaf.cmake)
+# Traced copies of the originals, for the checks of native code that calls others (sf3_add_refs).
+include(cmake/sf3_refgen.cmake)
 
 # The native renderer (src/native) loads Vulkan at run time and needs only its headers: the
 # system's, else the copy in the ReXGlue SDK's source tree. A cross build (Windows from Linux) takes
@@ -121,6 +124,11 @@ if (NOT SF3_LAUNCHER_ONLY AND "sf3_retail" IN_LIST SF3_PROGRAMS)
   sf3_add_build(sf3_retail sf3_retail generated/retail SF3_RETAIL=1)
   sf3_add_shaders(sf3_retail)  # the native renderer is retail-only
   sf3_add_leaf(sf3_retail_common)  # so are the native short functions
+  if (SF3_TRACED_CHECKS)
+    sf3_add_refs(sf3_retail_common sf3_battleui_ref.inc
+      src/sites/retail/battleui_stage_sites.h src/sites/retail/battleui_boards_sites.h
+      src/sites/retail/battleui_menus_sites.h src/sites/retail/battleui_numbers_sites.h)
+  endif ()
 endif ()
 
 # spectralforce3: the program a release ships. It builds sf3_retail (or sf3) and the shaders from

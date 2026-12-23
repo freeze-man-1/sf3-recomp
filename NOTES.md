@@ -914,6 +914,94 @@ Battle profile and the GPU wait (src/hooks/sf3_present.cpp, 2026-12-18).
   core to 31-65%, with the same frame times, and the first battle was won (95 actions, battle
   driver) without a crash. SF3_GPU_WAIT=spin restores the spin.
 
+## Battle stage and battle UI (2026-12-22)
+
+820E0010..820F2F88: the stage object that owns a battle (loading, per-frame update, drawing, the cursor)
+and everything drawn over the field. All 463 functions are named in `labels/retail_labels.tsv` and native:
+the short ones by leafgen, the other 174 by hand in `src/hooks/sf3_battleui_*.cpp` (`stage`: 820E0010..,
+`boards`: 820E5610.., `menus`: 820E9F00.., `numbers`: 820EE600..). Offsets below are hex.
+
+### Checking against the originals
+
+- `SF3_NATIVE_BATTLEUI=off` runs only the originals; `=check` compares every call. These functions call
+  other code and draw, so an original can't simply be run a second time. Instead the native version runs for
+  real while its `Env` records every load, store and call; then a **traced copy** of the original runs with the
+  calls answered from that record (their results and the memory they changed) and must make the same calls in
+  the same order with the same arguments, the same stores between them, and the same result.
+- The traced copies are made at build time from the recompiled code by `tools/refgen.py`
+  (`generated/retail/sf3_battleui_ref.inc`, never committed). Without that file check mode is not available
+  and everything else works as usual.
+- `SF3_BATTLEUI_NOTES=1` also logs argument registers that the original set and the native call did not
+  pass. Most are leftovers; one that the callee really reads is a missing argument.
+- Rules for writing one: `Frame` with the original's stack size (buffers then have the same addresses);
+  arguments through `g.Call(fn::Name, ...)`, where a float takes the next f register and also uses up an r
+  one; `fmadds` is `float(std::fma(...))` on doubles.
+- `src/sites/retail/battleui_*_sites.h` lists the native functions, `battleui_calls.h` the ones they call.
+
+### BattleStage ([825E1FC4], 0xA0 bytes, vtable 82002044)
+
+- Made by BattleStage_CreateInstance 820E1778; the vtable has dtor, Load, Update, Draw, Draw2D, DestroyInstance.
+- Members: +0C battle state (units +9FC, count +9F4), +10 the terrain in use (+14 the map's, +18
+  ICON\ETC\IMPULSE.MAP), +1C scene (.SCN), +20 tile highlight, +24 move grid, +28 target marker, +2C cursor,
+  +30 map objects, +3C unit list, +44 map layout (.MLF), +50 map events, +58 unit table, +5C item drops
+  (RANDITEM\%d.RIT), +78 boost points, +80 camera, +84 battle UI, +8C which units have bars over them, +98 a
+  time-scale track.
+- Loading, in LoadAll 820E3570: LoadCpn (actors, events), LoadMlf (layout, boost points), LoadMap, InitView,
+  LoadUnits, LoadUiAndSounds, PreloadEffects, PlaceUnits (a random tile in each actor's area),
+  ClearObjectTileFlags, StartBattle.
+- Each frame: dt is doubled while RT is held and scaled by the time-scale track; then the camera, objects,
+  effects, BSBattleFlow_Update, boost points and the UI.
+- Cursor (+2C): +0 position, +2C the tile, +50/+60/+70 the slide to the middle of a tile. Cursor_MoveBy tries
+  the whole step, then each axis alone, so it slides along walls.
+- Terrain: +0 rows, +4 columns, +8/+C/+10 tile size x, z and height step, +14/+18 corner, +24 two bytes a tile
+  (kind, height), 40 to a row. Terrain_ParseMap reads the text file.
+
+### BattleUI ([battle+84], 0x289C bytes, vtable 82002428)
+
+- +4 is the mode that Tick and Draw switch on: 0 HUD and overlay, 1 wheel and menus, 2 cursor panel, 3 the
+  running battle state's own drawing and the notice, 4 fight banner, 5 rank board, 6 overlay and notice.
+- +18 notice window, +48 "fight" banner, +7C the panels, +1FBC cursor panel (Cursor.uia), +23D0 the overlay,
+  +275C rank board, +288C the cut-in textures.
+- Panels, by offset in the UI: +94 action order (UHBoard), +26C turn bar, +304 status panel, +624 target panel
+  with the three chances, +76C two rolling counters, +8FC dragon gauge and pips, +1A74 command wheel, +1B5C
+  skill menu, +1F48 skill name banner, +1F58 ability menu.
+- UHBoard_SetOrder compares the new order with the one shown and plays a slot's animation only where the unit
+  changed: next turn, one unit gone, several gone, or units added are four separate cases.
+- Command wheel: six slots of 0x1C from +28 (A, B, Y, X, LB, RB): +0 kind bits (1 text, 2 icon, 4 count, 8
+  face), +4 enabled, +8 text. `sf3_battleqol.cpp` and `tools/battle_driver.py` read these.
+- Skill menu: +0 row (8..10 the unit's own skills, 11..13 those of its equipment), +68 state (0 shut, 1 opening,
+  2 open, 3 closing), +6C the description, which four other screens also use.
+- Rank board: state 0 the "stage clear" animation, 1 the statistics counting up, 2 the rewards; A skips the
+  count. The rank letter is ICON\RANK\rank_<d c b a s>.
+
+### Over the units
+
+- 64 billboards (0x1B0 bytes) are handed out by BillboardManager_Get: +40 unit, +48 HP bar, hit counter and
+  floating numbers. One layout serves them all (825E1FD8..825E2004). A billboard follows its unit's attach node
+  by ten times dt of the way each frame, five units above it.
+- Floating numbers: {type, value, flag}: 1 damage (below zero drawn as a gain), 2..5 gains, 6 experience, 7..13
+  words. They start one after another with a set gap, swell for a tenth of their time, rise for half of it and
+  fade in the second half.
+- UiDrawList_Draw sorts billboards and numbers by layer and depth with qsort and scales each one by its
+  distance from the camera.
+
+### Tests (2026-12-23)
+
+- Check mode, one whole battle to victory and out to the map (322 actions): 11.5 million calls, no
+  differences. A second battle without an end: 13.8 million, no differences. The test script wrote the
+  enemies' HP to 1 and healed the party to get there. The dragon gauge only shows with six units and the unit
+  E9, so a third run forced it: no differences.
+- Differences found on the way and fixed: a tiny number in an unused fourth component (the vector
+  instructions round it to zero), and an argument that the original saves in its caller's frame.
+- 165 of the 174 ran under the check. These 9 never did, so only reading vouches for them:
+  AbilityMenu_DrawList, AbilityMenu_SelectFirstUsable, AbilityMenu_UpdateTransition (the target picker's
+  ability list), BillboardManager_SnapAll, TargetInfo_DrawUnit, ProjNumber_Update, ProjSprite_Update,
+  ProjCounter_Update and ProjCounter_Draw (none of these three kinds of object was made in the tests).
+- Native, without the check: four battles of 25 to 40 minutes, no crash; one was won, through the rank
+  board, and stopped in the dialogue after it. Leaving the battle (the stage's and UI's teardown) ran only
+  in check mode, where the native code also runs for real.
+- None were left as recompiled code.
+
 ## Saves (2026-12-18)
 
 - ReXGlue keeps saves under app.user_root, by default {app.root}/user, the executable's folder,

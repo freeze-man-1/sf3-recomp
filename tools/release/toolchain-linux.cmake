@@ -19,3 +19,4 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
 set(SF3_FFMPEG_PREFIX "${_kit}/ffmpeg" CACHE PATH "")
 set(SF3_VULKAN_INCLUDE "${_kit}/vulkan/include" CACHE PATH "")
 set(SF3_REXGLUE_TOOL "${_kit}/sdk/bin/rexglue" CACHE FILEPATH "")
+set(SF3_TRACED_CHECKS OFF CACHE BOOL "")  # test code; the player does not need it
