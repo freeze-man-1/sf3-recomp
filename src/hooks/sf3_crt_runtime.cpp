@@ -37,6 +37,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 
 // The functions here: originals and hooked symbols.
 #define SF3_CRTRT(name, symbol)                                 \
@@ -4972,6 +4973,13 @@ void MaybeSelfTest(std::string_view name, PPCContext& ctx, u8* base) {
 // Logs the first call of each native function, to show which ones a session reached.
 #define SF3_CRTRT(name, symbol)                                                         \
   REX_HOOK_RAW(symbol) {                                                                \
+    /* a check elsewhere records the calls with an effect it must not repeat (sf3_journal.h) */ \
+    if constexpr (std::string_view(#symbol) == "sub_8220A650" ||                          \
+                  std::string_view(#symbol) == "sub_8220A620" ||                          \
+                  std::string_view(#symbol) == "sub_8220BCC8") {                          \
+      if (::sf3::Journaling()) [[unlikely]]                                               \
+        return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);          \
+    }                                                                                     \
     static const bool native = GetMode() == Mode::kNative;                              \
     if (!native) {                                                                      \
       MaybeSelfTest(#name, ctx, base);                                                  \
