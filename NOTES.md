@@ -1730,3 +1730,99 @@ no longer decide anything).
   (two runs), 0 differences. Native play-tests: four battles (first battle three times, "Hunt in the
   Forest 1" from a later save, won by tools/battle_driver.py), no crash. BSImpulse_Setup was never
   called (which wheel command 0x18 is, is not known).
+
+## Battle combat: the AI, attacks and effects (2026-12-22)
+
+All 296 functions of 8210A020..8211CC58 (three areas: battle AI, battle actions, battle effects) have a
+name. 130 of them are readable C++ here; the rest were native before, except AiPlan_Actions. The code is in
+src/hooks/sf3_battlecombat*.cpp (lists in
+src/sites/retail/battlecombat_*_sites.h): `_ai` (the AI's states, targets, boost points, attack areas),
+`_plan` (empty: the place for the AI's decision), `_actions` (attacks, results, turn order, rewards), `_effects`
+(units flying and
+being pulled, effect tasks). `SF3_NATIVE_BATTLECOMBAT=off` runs only the originals.
+
+### Checking native code call by call (src/hooks/sf3_trace.h)
+The older checks run both versions on the same memory, so they leave out functions that play sounds, draw
+random numbers or allocate. This one runs the original once, for real, from a copy of its recompiled code
+that records its own loads, stores and calls (tools/tracegen.py writes
+generated/retail/sf3_trace_orig.inc from generated/retail; game code, never committed). The native version then runs
+on the record: loads give what the original saw, stores stay in the record, each call must be the
+original's next call with the same arguments and is answered with what that one returned. Stores must match
+between every two calls, and so must locals whose address a call gets. The game's state always comes from the
+original.
+- In the game: `python3 tools/tracegen.py`, build, `SF3_NATIVE_BATTLECOMBAT=check`. A build without the file runs the
+  originals and says so in the log. Every function the game calls is checked on every call.
+- Without the game: `tools/tracecheck/run.sh ai|plan|actions|effects|all [--cases N] [--seed S] [--uncovered]
+  [name ...]`
+  runs both on made-up memory, arguments and call results (10,000 cases per function by default) and counts the
+  original's branch targets reached; `--case K` repeats one. It takes about a minute for a group and needs no
+  build of the game.
+- To use it for another area: write the code with sf3::traced's Load, Store, Call and Frame, list it in a sites
+  file, and give tools/tracegen.py that list.
+- What it cannot tell: the made-up memory is random, so objects may overlap or be null. Differences only at addresses
+  near 0, or where two pointers are the same object, are not mistakes; tracecheck counts those with an unaligned
+  object apart. A native version run on its own is not timed or run on other threads by the check.
+- Planted mistakes (a wrong constant, unit, flag, or value in a local vector) are all found within 10,000 cases.
+- Results: offline, all 130 agree, apart from a few made-up cases with null or overlapping objects. In the
+  game (POW Rescue, 25 minutes) 9.9 million calls of 100 of them gave no difference, and the same battle ran as
+  long with the native versions and no crash. The test driver did not win it. Not yet seen in the game, only
+    offline: AttackArea_AddTiles, AttackArea_Line, AttackArea_LineTile, AttackLine_FirstUnit,
+  AttackRange_LineTile, AttackRange_LineTiles, AttackShape_UnitAt, BSAIWarp_Update,
+  BattleAttack_CollisionDamage, BattleAttack_CureAilment, BattleAttack_DelayedHit, BattleAttack_Heal,
+  BattleAttack_ObjectBlast, BattleAttack_RestoreSp, BattleFx_CollisionHit, BattleSkill_AttributeBuff,
+  BattleSkill_Buff, BattleUnit_EnvDamageScale, Battle_PlaceMarker, Battle_Rank, Battle_RankTurnScore,
+  Battle_RecordStats, Battle_StartBonusTurn, BoostPoints_SetEffectsFlag, EffectPull_Begin, EffectPull_Move,
+  EffectPull_Settle, EffectPull_Update, FxGroup_DrawChildren, Skill_UnusableReasons.
+- One of 14 starts of this build (4 with `off`) hung on the way to the battle ("... has joined the party", the
+  game thread waiting
+  for a lock), with only two matrix functions of this section called until then. 8 repeats, half of them with `off`,
+  did not. Not explained; if it comes back, take the stacks (gdb needs the game to call PR_SET_PTRACER).
+
+### The AI's turn
+BSAIThink [825E1FCC] (update 821116B8) sets the movement grid up and calls AiPlan_Actions (8210C5D0), which picks
+the tile, the target and the attack, boost point or ability; BSAIAct [825E2058] then carries the plan out in
+phases (+10: 5 use an ability, 4 attack, 3 move, 2 skill, 1 done), each through a state of its own: BSAIMove
+[825E2060] walks the grid's path, BSAIWarp [825E2064] moves a large unit out of sight, BSAIStep [825E2068] moves
+a large unit with the battle's mover (+68), BSAITarget [825E206C] shows the forecast and attacks, BSAIWait
+[825E2070] uses an ability (its name is misleading). A grid cell during planning: +3 bit 0x80 reachable, +4 its cost,
++5 danger or bonus, +6 the threat score (AiGrid_ThreatScores: how near the other side's units are), +7 the
+distance to the plan's units.
+
+Boost points (table at battle objects +78, up to 16 entries of 12 bytes: +0 row, +1 column, +3 active, +4 type,
++8 effect) come from the map's XML. At the start of a turn BSBoostPoints [825E2088] gives a unit standing on one
+HP +50, HP +20 for all allies, SP +100, SP +50 for all allies, gauge +3 or morale +100 (types 0 to 5). The AI adds
+their worth to the tiles.
+
+The tiles of an attack: the range (where it can be aimed) has shapes cross, short cross, diamond and line;
+the area (what it hits, AttackArea_Tiles) is 1 the target, 2 two tiles in line, 3 a sweep of three, 4 a
+diamond round the target, 5 a band in one direction. Height rule: 0 the same, 1 up to 2 apart, else any.
+
+### An attack
+The battle ([825E1FC4] +C) starts with the current attack, 0x8E0 bytes cleared for each: +4 the experience it earned,
++8 and +C up to 32 items, +8C the attacker, +90 the action's type (6 a delayed hit), +94 mode (1 the actor keeps
+its turn),
++A0 the push direction, +B0 the number of targets, +C0 their results (0x50 bytes: +0 bit 31 it hits, +4 damage,
++10 push,
++20 reaction, +40 the target). BattleAttack_Start rolls each target's result (Rules_ActionResult),
+BattleAttack_PlayDodges plays the misses, BattleAttack_Finish applies the rest (BattleAttack_ApplyHit,
+BattleAttack_DealDamage, BattleAttack_CheckDefeat), gives SP and leader points and rebuilds the turn order. Healing,
+SP, cures and buffs earn the player's units experience by level difference (Rules_LevelDiffScale) and luck (+274).
+Units and map objects share +4 HP, +30 flags (0x10000000 defeated or broken) and +40 kind (1 unit, 2 object).
+
+After the attack: +8E0 the battle's record in the save (+92 turn, +94 morale, +96 leader points, +98 hero gauge,
++9A and
++9C kills, +9E allies lost, +A8 to +B4 streaks and combos; Battle_Rank turns them into 0 to 4), +8E4 the acting
+unit, +8EC its place in the order, +8F0 how many, +8F4 the order with the next round's right after it. The order goes
+by speed; condition 1 goes first, ailment 5 last.
+
+### Effects
+Everything is a task: +4 kind, +8 state (0 ready, 1 running, 2 done), +C the state asked for; slots 2 update, 4 ask,
+5 apply, 6 start. Task_Run is 820F4988. EffectFloat throws a unit, EffectPull drags one (0xA0 bytes, phases at +90,
+colliding units and objects take damage), FxCallback is a timer that calls a function, FxDelayedHit hits again after
+0.45 s, FxGroup holds other tasks. BattleFx (battle objects +34) has pools of ten each (+E4), the group running now
+(+11C) and the next (+118); the battle waits while FxTasks_IsBusy. A batch of hits (BattleFx_BeginHitBatch,
+_ApplyHit, _EndHitBatch) is sorted along the push, the farthest first, so pushed units do not run into each other.
+
+### Left recompiled
+AiPlan_Actions (8210C5D0, 20 KB in one function, two thirds of the AI area): the AI's whole decision. It can be done
+the same way, but is a piece of work of its own.
