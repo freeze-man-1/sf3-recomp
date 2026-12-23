@@ -1928,6 +1928,10 @@ writing this were missing entries there. The hooks that only record are in appda
 The check also puts back the first 4 KB of each block the original allocated: the replay gets the same
 addresses, and a store that comes before a call fills the block would undo that call.
 
+SortedIdIndex_Build and IdSlotIndex_Build fill the block they allocate themselves, so for them the replay
+starts with that block zeroed and the whole block is compared too (FillsItsBlock). The replay runs qsort
+for real as well as checking the call (CallAgain), because its result is part of that block.
+
 Functions listed in src/sites/retail/appdata_unreached.h (and SF3_STAGE_UNREACHED in
 stageobj_sites.h) have native code that no test session has
 reached, so the original runs; check mode still compares them. Delete a line once a session has
@@ -1947,5 +1951,7 @@ Left as recompiled code:
 - 82179C40 LoadingScreen_AnimateIcon, 8217A518 ModelTint_Set, 8217B3D8 PostEffect_Init, 8217B768
   PostEffect_StartFade, 8217BB40 and 8217BB80 PostEffect_Get*ARGB, 8217BBC0 PostEffect_SaveState: VMX128
   colour packing with saturation.
+- 820CC5F0 CDescriptionManager_Destructor and 820CD108 FxManager_Destruct: run only when the globals are
+  deleted at shutdown, which no test session reaches.
 - 820C0038 GlobalManager_Get and 820C7428 Input_Update: hooked for other work (sf3_teststate.cpp,
   sf3_battleqol.cpp).

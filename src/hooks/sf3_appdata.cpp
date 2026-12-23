@@ -472,6 +472,71 @@ SF3_GUEST(821E0528)  // (primitive, count, vertices, indices count, indices, -):
 SF3_GUEST(82181688)  // SetEvent(handle)
 SF3_GUEST(82208360)  // Sf3Movie_OpenMemory(player)
 SF3_GUEST(8217B0D8)  // PostEffect_DrawFogLightDebug (native here)
+SF3_GUEST(820C7DF8)  // SkyBox_Update
+SF3_GUEST(82174DE0)  // Color_ToArgb
+SF3_GUEST(8217DE40)  // Camera_WorldToScreen
+SF3_GUEST(821795C0)  // LensFlare_Draw
+SF3_GUEST(820C80D0)  // LensFlareSpots_Free
+SF3_GUEST(82175438)  // AppPlatform_Get
+SF3_GUEST(820C81F0)  // LensFlareSpots_Draw
+SF3_GUEST(82123BA8)  // SkillXml_CountChildren
+SF3_GUEST(82175450)  // App_AllocZeroed
+SF3_GUEST(82123C10)  // SkillXml_CountDescendants
+SF3_GUEST(820C8120)  // LensFlareSpots_Alloc
+SF3_GUEST(821239F0)  // engine function
+SF3_GUEST(82173D50)  // Float_ClampUnit
+SF3_GUEST(820CABB0)  // Progress_UpdateRecords
+SF3_GUEST(820CA888)  // Progress_ClearKeepRecords
+SF3_GUEST(820CA8E0)  // Progress_ClearAll
+SF3_GUEST(820CB090)  // Progress_InitArmies
+SF3_GUEST(820D3168)  // Roster_ResetAll
+SF3_GUEST(820D44F8)  // Roster_UpdateNations
+SF3_GUEST(820D4538)  // Roster_ApplyLevelUpTable
+SF3_GUEST(82131060)  // Missions_StoreToProgress
+SF3_GUEST(8212FFF0)  // Events_StoreToProgress
+SF3_GUEST(820CB250)  // SortedIdIndex_Free
+SF3_GUEST(8220AE40)  // qsort
+SF3_GUEST(821FAFE0)  // engine function
+SF3_GUEST(820CCB30)  // FxSlot_Advance
+SF3_GUEST(820CCBA8)  // FxSlot_CopyFrom
+SF3_GUEST(821F87C0)  // engine function
+SF3_GUEST(821FABB0)  // engine function
+SF3_GUEST(820CCA80)  // FxSlot_SetActive
+SF3_GUEST(821F7C40)  // engine function
+SF3_GUEST(821F85C8)  // engine function
+SF3_GUEST(821E06E0)  // engine function
+SF3_GUEST(820CCCB0)  // FxManager_SortPending
+SF3_GUEST(820CC9A8)  // FxSlot_Construct
+SF3_GUEST(820C9108)  // Tables_GeneralCount
+SF3_GUEST(820C99E0)  // Tables_CharAt
+SF3_GUEST(820CA958)  // Progress_CharRecordAt
+SF3_GUEST(820D1300)  // CharStatus_Attach
+SF3_GUEST(820D1338)  // CharStatus_Reset
+SF3_GUEST(820CB620)  // IdIndex_ComputeRange
+SF3_GUEST(821FBF70)  // engine function
+SF3_GUEST(821FB480)  // engine function
+SF3_GUEST(821FC340)  // engine function
+SF3_GUEST(821FCE10)  // engine function
+SF3_GUEST(820CD3F0)  // FxManager_LoadTemporary
+SF3_GUEST(821FB278)  // engine function
+SF3_GUEST(821FC470)  // engine function
+SF3_GUEST(821FB330)  // engine function
+SF3_GUEST(821FC090)  // engine function
+SF3_GUEST(821FC118)  // engine function
+SF3_GUEST(820CCD40)  // FxManager_FreeTemporary
+SF3_GUEST(820D3F88)  // StageObjects_Unload
+SF3_GUEST(820D3B20)  // StageObjects_SetLoaders
+SF3_GUEST(821FB1B0)  // engine function
+SF3_GUEST(820D3BA0)  // StageObjects_LoadStep
+SF3_GUEST(821FB3A8)  // engine function
+SF3_GUEST(821FC018)  // engine function
+SF3_GUEST(821FB3C0)  // engine function
+SF3_GUEST(821FB3E8)  // engine function
+SF3_GUEST(82179158)  // Draw2D_FillRectGradientV
+SF3_GUEST(820CB9E8)  // TableDirect_BuildSlots
+SF3_GUEST(820D4728)  // MotionSet_LoadXml
+SF3_GUEST(820D4930)  // MotionSetList_InitBase
+SF3_GUEST(820D4A20)  // MotionSet_Construct
 #undef SF3_GUEST
 
 namespace {
@@ -504,6 +569,15 @@ uint64_t CallPure(GuestRef fn, PPCContext& ctx, u8* base, A... args) {
   PPCRegister* regs[] = {&ctx.r3, &ctx.r4, &ctx.r5, &ctx.r6, &ctx.r7, &ctx.r8, &ctx.r9, &ctx.r10};
   for (size_t i = 0; i < sizeof...(A); ++i) regs[i]->u64 = v[i + 1];
   return GuestCall(fn.address, fn.fn, ctx, base, (1u << sizeof...(A)) - 1, 0, true);
+}
+// A recorded call whose work the replay needs as well (qsort of a block the check compares).
+template <typename... A>
+void CallAgain(GuestRef fn, PPCContext& ctx, u8* base, A... args) {
+  Call(fn, ctx, base, args...);
+  if (!Replaying()) return;
+  CallJournal* const journal = std::exchange(t_journal, nullptr);
+  Call(fn, ctx, base, args...);
+  t_journal = journal;
 }
 // Through a pointer, and through slot `offset` of an object's virtual table (object in r3).
 template <typename... A>
@@ -5339,6 +5413,697 @@ void Native_PostEffect_DrawDebug(PPCContext& ctx, u8* base) {
   Ret(ctx, uint32_t(CallVirtual(ctx, base, scene, 0x1C, 0x1E, marker, 0x82006BC0)));
 }
 
+// --- Scene settings, data tables and stage objects ------------------------------------------------
+
+constexpr uint32_t kFxManager = 0x825E1804;  // the effects manager (820CD738)
+constexpr uint32_t kFxSlotSize = 0x17C, kFxCount = 0x3C4D8, kFxTemporary = 0x3C4DC;
+constexpr uint32_t kSceneArchive = 0x825E89E8;   // the archive files are looked up in
+constexpr uint32_t kLoadFlag = 0x825E7FE8;       // cleared while effects load, then put back
+// A table's virtual base: [table+4] is the offset table, its second word the offset.
+uint32_t TableBase(const u8* base, uint32_t table) { return table + Load32(base, Load32(base, table + 4) + 4); }
+
+// (entry {model, angle, speed}, f1 dt): turns a sky box about (0,1,0) and puts it at the camera.
+void Native_SkyBox_Update(PPCContext& ctx, u8* base) {
+  const uint32_t entry = ctx.r3.u32;
+  const double dt = ctx.f1.f64;
+  Frame f(ctx, base, 0x90);
+  if (Load32(base, entry) == 0) return;
+  double angle = double(float(std::fma(K(base, entry + 8), dt, K(base, entry + 4))));
+  StoreF32(base, entry + 4, float(angle));
+  const double full = K(base, 0x82000CD8);  // 360
+  if (angle > full) StoreF32(base, entry + 4, float(angle - full));
+  const uint32_t camera = Load32(base, Load32(base, kMainAGApp) + 0x134);
+  const uint32_t position = uint32_t(CallVirtual(ctx, base, Load32(base, camera + 8), 4)) + 0x30;
+  const uint32_t model = Load32(base, Load32(base, entry) + 8);
+  angle = K(base, entry + 4);
+  const float zero = LoadF32(base, 0x82000CDC), one = LoadF32(base, 0x82000CEC);
+  uint32_t mode = 0;
+  if (angle != double(zero)) {
+    StoreF32(base, f.At(0x50), zero);
+    StoreF32(base, f.At(0x54), zero);
+    StoreF32(base, f.At(0x58), zero);
+    StoreF32(base, f.At(0x5C), one);
+    StoreF32(base, f.At(0x60), zero);
+    StoreF32(base, f.At(0x64), one);
+    StoreF32(base, f.At(0x68), zero);
+    StoreF32(base, f.At(0x6C), zero);
+    ctx.f1.f64 = angle;
+    CallVirtualF(ctx, base, model, 0x28, 1, f.At(0x60));
+    mode = 2;
+  }
+  CallVirtual(ctx, base, model, 0x20, position, mode);
+}
+
+// (list {count, entries}, f1 dt)
+void Native_SkyBox_UpdateAll(PPCContext& ctx, u8* base) {
+  const uint32_t list = ctx.r3.u32;
+  const double dt = ctx.f1.f64;
+  Frame f(ctx, base, 0x70);
+  const uint32_t first = Load32(base, list + 4), end = first + Load32(base, list) * 12;
+  for (uint32_t entry = first; entry != end; entry += 12) {
+    ctx.f1.f64 = dt;
+    CallF(G(820C7DF8), ctx, base, 1, entry);
+  }
+}
+
+// (list): unless +8 is set, draws every sky box behind everything, in full ambient light.
+void Native_SkyBox_DrawAll(PPCContext& ctx, u8* base) {
+  const uint32_t list = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  if (Load32(base, list + 8) != 0) return;
+  Call(G(82187588), ctx, base, Load32(base, kD3DDevice), 0);
+  Call(G(821875C8), ctx, base, Load32(base, kD3DDevice), 0);
+  const uint32_t ambient = uint32_t(Call(G(82174DE0), ctx, base, Load32(base, kMainScene)));
+  Call(G(82174D48), ctx, base, Load32(base, kMainScene), 0xFFFFFFFFu);
+  CallVirtual(ctx, base, Load32(base, Load32(base, kMainScene) + 8), 0x28);
+  const uint32_t first = Load32(base, list + 4), end = first + Load32(base, list) * 12;
+  for (uint32_t entry = first; entry != end; entry += 12)
+    if (const uint32_t model = Load32(base, entry)) CallVirtual(ctx, base, model, 0x10, 0);
+  Call(G(82174D48), ctx, base, Load32(base, kMainScene), ambient);
+  CallVirtual(ctx, base, Load32(base, Load32(base, kMainScene) + 8), 0x28);
+  Call(G(82187588), ctx, base, Load32(base, kD3DDevice), 1);
+  Call(G(821875C8), ctx, base, Load32(base, kD3DDevice), 1);
+}
+
+// (spots, width, height, r6): where the flare's origin (+10) is on the screen, and if it is in front
+// of the camera the flare drawn from there. +20 turns it off.
+void Native_LensFlareSpots_Draw(PPCContext& ctx, u8* base) {
+  const uint32_t spots = ctx.r3.u32, width = ctx.r4.u32, height = ctx.r5.u32, extra = ctx.r6.u32;
+  Frame f(ctx, base, 0xA0);
+  if (Load32(base, spots + 0x20) != 0) return;
+  const uint32_t at = uint32_t(Call(G(8217DE40), ctx, base, f.At(0x60), spots + 0x10, 0));
+  Store64(base, f.At(0x50), Load64(base, at));
+  Store64(base, f.At(0x58), Load64(base, at + 8));
+  const double depth = K(base, f.At(0x58)), zero = K(base, 0x82000CDC);
+  if (depth == zero || F32(K(base, 0x82000CEC) / depth) < zero) return;
+  const uint32_t x = uint32_t(MainToInt32(K(base, f.At(0x50)))), y = uint32_t(MainToInt32(K(base, f.At(0x54))));
+  Call(G(821795C0), ctx, base, spots, x, y, width, height, extra);
+}
+
+// (flare {count, textures}): gives the textures back and frees them and the spots (+10).
+void Native_LensFlare_Free(PPCContext& ctx, u8* base) {
+  const uint32_t flare = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  if (Load32(base, flare + 4) != 0) {
+    for (int32_t i = 0; i < LoadS32(base, flare); ++i) {
+      const uint32_t texture = Load32(base, Load32(base, flare + 4) + uint32_t(i) * 4);
+      if (texture == 0) continue;
+      CallVirtual(ctx, base, Load32(base, kResMgr), 0x44, texture);
+      Store32(base, Load32(base, flare + 4) + uint32_t(i) * 4, 0);
+    }
+    Call(G(82175498), ctx, base, Load32(base, flare + 4));
+    Store32(base, flare + 4, 0);
+  }
+  Call(G(820C80D0), ctx, base, flare + 0x10);
+}
+
+// (flare): LensFlareSpots_Draw with the platform's screen size.
+void Native_LensFlareSet_Draw(PPCContext& ctx, u8* base) {
+  const uint32_t flare = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  const uint32_t first = uint32_t(CallPure(G(82175438), ctx, base));
+  const uint32_t second = uint32_t(CallPure(G(82175438), ctx, base));
+  CallVirtual(ctx, base, first, 0x18);
+  const uint32_t height = uint32_t(MainToInt32(ctx.f1.f64));
+  CallVirtual(ctx, base, second, 0x14);
+  const uint32_t width = uint32_t(MainToInt32(ctx.f1.f64));
+  Call(G(820C81F0), ctx, base, flare + 0x10, width, height, 0);
+}
+
+// (flare, node): the element callback for L"LensFlare": its textures and spots, position,
+// intensities (0 to 1) and border size. 1 always.
+void Native_LensFlare_ReadXml(PPCContext& ctx, u8* base) {
+  const uint32_t flare = ctx.r3.u32, node = ctx.r4.u32;
+  Frame f(ctx, base, 0xC0);
+  const uint32_t name = uint32_t(Call(G(82123970), ctx, base, node));
+  if (uint32_t(CallPure(G(8220A690), ctx, base, name, 0x82000F80)) != 0) return Ret(ctx, 1);
+  Call(G(820C8450), ctx, base, flare);
+  const uint32_t textures = uint32_t(Call(G(82123BA8), ctx, base, node, 0x82000F20));  // L"Texture"
+  if (int32_t(textures << 2) <= 0) return Ret(ctx, 1);
+  Store32(base, flare + 4, uint32_t(Call(G(82175450), ctx, base, textures << 2)));
+  const uint32_t spots = uint32_t(Call(G(82123C10), ctx, base, node, 0x82000EF8));  // L"Spot"
+  Call(G(820C8120), ctx, base, flare + 0x10, spots);
+  Store32(base, flare, textures);
+  Store64(base, f.At(0x70), 0);  // the walker's cursors: {textures, 0, 0, spots}
+  Store64(base, f.At(0x78), 0);
+  Store32(base, f.At(0x7C), flare + 0x10);
+  Store32(base, f.At(0x70), Load32(base, flare + 4));
+  Call(G(821239F0), ctx, base, node, 0x820C8388, f.At(0x70));  // LensFlareXml_ReadTexture
+  const float zero = LoadF32(base, 0x82000CDC);
+  for (uint32_t i = 0; i < 12; i += 4) StoreF32(base, f.At(0x60 + i), zero);
+  Call(G(82123AD0), ctx, base, node, 0x82000EF0, f.At(0x60));  // L"Pos"
+  for (uint32_t i = 0; i < 12; i += 4) StoreF32(base, f.At(0x80 + i), LoadF32(base, f.At(0x60 + i)));
+  StoreF32(base, f.At(0x50), LoadF32(base, 0x82000CEC));
+  Store64(base, flare + 0x20, Load64(base, f.At(0x80)));  // the fourth word is what the stack held
+  Store64(base, flare + 0x28, Load64(base, f.At(0x88)));
+  Call(G(82123A40), ctx, base, node, 0x82000F64, f.At(0x50));  // L"IntensityMax"
+  ctx.f1.f64 = K(base, f.At(0x50));
+  CallF(G(82173D50), ctx, base, 1);
+  float value = float(ctx.f1.f64);
+  StoreF32(base, f.At(0x50), value);
+  StoreF32(base, f.At(0x54), zero);
+  StoreF32(base, flare + 0x14, value);
+  Call(G(82123A40), ctx, base, node, 0x82000F48, f.At(0x54));  // L"IntensityMin"
+  ctx.f1.f64 = K(base, f.At(0x54));
+  CallF(G(82173D50), ctx, base, 1);
+  value = float(ctx.f1.f64);
+  StoreF32(base, f.At(0x54), value);
+  StoreF32(base, flare + 0x10, value);
+  StoreF32(base, f.At(0x58), LoadF32(base, 0x82000E50));
+  Call(G(82123A40), ctx, base, node, 0x82000F30, f.At(0x58));  // L"BorderSize"
+  StoreF32(base, flare + 0x18, LoadF32(base, f.At(0x58)));
+  Ret(ctx, 1);
+}
+
+// (keep): starts the progress over: the best records and play time stay if keep, then the armies,
+// roster, level-ups, missions and events as at the start.
+void Native_Progress_Reset(PPCContext& ctx, u8* base) {
+  const uint32_t keep = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  auto globals = [&] { return uint32_t(CallPure(G(820C0038), ctx, base)); };
+  const uint32_t progress = Load32(base, globals() + 0xC4);
+  const uint32_t block = Load32(base, globals() + 0xC0);
+  const uint32_t roster = Load32(base, globals() + 0xAC);
+  if (keep != 0) {
+    Call(G(820CABB0), ctx, base, progress);
+    const uint32_t play_time = Load32(base, progress + 0x10);
+    Call(G(820CA888), ctx, base, progress);
+    Store32(base, progress + 0x10, play_time);
+  } else {
+    Store16(base, progress + 0x147E, 0);
+    Call(G(820CA8E0), ctx, base, progress);
+  }
+  Call(G(820CB090), ctx, base, progress);
+  CallVirtual(ctx, base, Load32(base, kMainPlatformObj), 0x1C);
+  Store32(base, block + 0x37A8, uint32_t(MainToInt32(ctx.f1.f64)));
+  Call(G(820D3168), ctx, base, roster);
+  Call(G(820D44F8), ctx, base);
+  Call(G(820D4538), ctx, base, 0x200B21, 0);
+  Call(G(82131060), ctx, base, Load32(base, globals() + 0xBC));
+  Call(G(8212FFF0), ctx, base, Load32(base, globals() + 0xB8));
+  Store32(base, Load32(base, globals() + 0xC0) + 0x379C, 0);
+  Store32(base, Load32(base, globals() + 0xC0) + 0x37A0, 0);
+}
+
+// (index): one {id, record} pair per record at +18, sorted by id, and the smallest and largest id.
+void Native_SortedIdIndex_Build(PPCContext& ctx, u8* base) {
+  const uint32_t index = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  Call(G(820CB750), ctx, base, index + 4);
+  const uint32_t bytes = Load32(base, index + 8) << 3;
+  if (int32_t(bytes) <= 0) return Ret(ctx, 0);
+  Call(G(820CB250), ctx, base, index);
+  uint32_t pair = uint32_t(Call(G(82175450), ctx, base, bytes));
+  uint32_t record = Load32(base, index + 0xC);
+  Store32(base, index + 0x18, pair);
+  for (const uint32_t end = pair + (Load32(base, index + 8) << 3); pair != end; pair += 8) {
+    const uint32_t id = uint32_t(CallVirtual(ctx, base, index, 0, record));
+    Store32(base, pair + 4, record);
+    Store32(base, pair, id);
+    if (LoadS32(base, index + 0x10) > int32_t(id)) Store32(base, index + 0x10, id);
+    if (LoadS32(base, index + 0x14) < int32_t(id)) Store32(base, index + 0x14, id);
+    record += Load32(base, index + 4);
+  }
+  CallAgain(G(8220AE40), ctx, base, Load32(base, index + 0x18), Load32(base, index + 8), 8, 0x821748D8);  // qsort
+  Ret(ctx, 1);
+}
+
+// (index): one record pointer per slot at +18; the first record of a slot stays.
+void Native_IdSlotIndex_Build(PPCContext& ctx, u8* base) {
+  const uint32_t index = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  if (const uint32_t old = Load32(base, index + 0x18)) {
+    Call(G(82175498), ctx, base, old);
+    Store32(base, index + 0x18, 0);
+  }
+  const uint32_t bytes = uint32_t(CallVirtual(ctx, base, index, 0)) << 2;
+  if (int32_t(bytes) <= 0) return Ret(ctx, 0);
+  const uint32_t slots = uint32_t(Call(G(82175450), ctx, base, bytes));
+  const int32_t count = LoadS32(base, index + 8);
+  Store32(base, index + 0x18, slots);
+  for (int32_t i = 0; i < count; ++i) {
+    const uint32_t record = uint32_t(Call(G(820CB220), ctx, base, index + 4, uint32_t(i)));
+    if (record == 0) continue;
+    const uint32_t id = uint32_t(CallVirtual(ctx, base, index, 8, record));
+    const uint32_t at = Load32(base, index + 0x18) + (uint32_t(CallVirtual(ctx, base, index, 4, id)) << 2);
+    if (Load32(base, at) == 0) Store32(base, at, record);
+  }
+  Ret(ctx, 1);
+}
+
+// (array, size, count, constructor): the compiler's loop over the elements of an array.
+void Native_VectorConstructorIterator(PPCContext& ctx, u8* base) {
+  const uint32_t array = ctx.r3.u32, size = ctx.r4.u32, constructor = ctx.r6.u32;
+  const int32_t count = S32(ctx.r5.u64);
+  Frame f(ctx, base, 0x80);
+  for (int32_t i = 0; i < count; ++i) CallPtr(ctx, base, constructor, array + uint32_t(i) * size);
+}
+
+// A slot of the effects manager holds an effect when its state (+160) is 2 (ready) or 3 (playing).
+bool FxLoaded(const u8* base, uint32_t slot) {
+  const uint32_t state = Load32(base, slot + 0x160);
+  return state == 3 || state == 2;
+}
+
+// (manager): releases the temporary effects, which are the last ones.
+void Native_FxManager_FreeTemporary(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  Frame f(ctx, base, 0x90);
+  const int32_t first = S32(Load32(base, fx + kFxCount) - Load32(base, fx + kFxTemporary));
+  for (int32_t i = first; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize;
+    if (Load32(base, slot + 0x170) == 0) continue;
+    if (FxLoaded(base, slot)) Call(G(821FAFE0), ctx, base, slot);
+    Store32(base, slot + 0x160, 0);
+  }
+  Store32(base, fx + kFxCount, uint32_t(first));
+  Store32(base, fx + kFxTemporary, 0);
+}
+
+// (manager, f1 dt, r5): advances the playing effects, slower while they fade (+168 = 2); one that
+// ended is stopped (vtable +2C).
+void Native_FxManager_Update(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  const uint64_t extra = ctx.r5.u64;
+  const double dt = ctx.f1.f64;
+  Frame f(ctx, base, 0x90);
+  const double fading = K(base, 0x82001120);
+  for (int32_t i = 0; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize;
+    const uint32_t mode = Load32(base, slot + 0x168);
+    if (Load32(base, slot + 0x160) != 3 || (mode != 1 && mode != 2)) continue;
+    ctx.f1.f64 = mode == 1 ? dt : F32(dt * fading);
+    ctx.r5.u64 = extra;
+    if (S32(CallF(G(820CCB30), ctx, base, 1, slot)) == 0) CallVirtual(ctx, base, slot, 0x2C);
+  }
+}
+
+// (manager): takes each loaded effect's object (+8) off its parent.
+void Native_FxManager_DetachAll(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  for (int32_t i = 0; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize;
+    if (!FxLoaded(base, slot)) continue;
+    const uint32_t object = Load32(base, slot + 8);
+    if (object == 0) continue;
+    if (const uint32_t parent = uint32_t(CallVirtual(ctx, base, object, 0xC)))
+      CallVirtual(ctx, base, parent, 0x18, object);
+  }
+}
+
+// (manager): releases every effect.
+void Native_FxManager_Clear(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  for (int32_t i = 0; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize;
+    if (FxLoaded(base, slot)) Call(G(821FAFE0), ctx, base, slot);
+    Store32(base, slot + 0x160, 0);
+  }
+  Store32(base, fx + kFxCount, 0);
+  Store32(base, fx + kFxTemporary, 0);
+}
+
+// Loads the requested effects (state 1) from slot `first` on, those with +170 (temporary) or those
+// without: a copy of the slot before if that is the same effect, else its model, animation, UV
+// animation and .CSE file from its folder. One that fails is switched off.
+void FxLoadSlots(PPCContext& ctx, u8* base, Frame& f, uint32_t fx, int32_t first, bool temporary) {
+  const uint32_t folder = f.At(0x50), model = f.At(0x350), motion = f.At(0x250), uv = f.At(0x150);
+  for (int32_t i = first; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize, before = slot - kFxSlotSize;
+    if (Load32(base, slot + 0x160) != 1 || (Load32(base, slot + 0x170) != 0) != temporary) continue;
+    if (i != 0 && Load32(base, before + 0x16C) == Load32(base, slot + 0x16C) && Load32(base, before + 0x160) == 2 &&
+        S32(Call(G(820CCBA8), ctx, base, slot, before)) != 0)
+      continue;
+    const uint32_t id = Load32(base, slot + 0x16C);
+    const uint32_t root = uint32_t(CallVirtual(ctx, base, Load32(base, kResMgr), 8));
+    CallPure(G(82209E00), ctx, base, folder, 0x82001384, root, 0x82001380, id);  // "%s%s%07d\"
+    Call(G(821E0028), ctx, base, folder);
+    CallPure(G(82209E00), ctx, base, model, 0x82001390, folder, Load32(base, slot + 0x16C));   // "%s%07d.XXM"
+    CallPure(G(82209E00), ctx, base, motion, 0x8200139C, folder, Load32(base, slot + 0x16C));  // "%s%07d.XXA"
+    CallPure(G(82209E00), ctx, base, uv, 0x820013A8, folder, Load32(base, slot + 0x16C));      // "%s%07d.XUV"
+    CallPure(G(82209E00), ctx, base, folder, 0x820013B4, folder, Load32(base, slot + 0x16C));  // "%s%07d.CSE"
+    if (S32(Call(G(821F87C0), ctx, base, slot, model, motion, uv)) == 0 ||
+        S32(Call(G(821FABB0), ctx, base, slot, folder)) == 0) {
+      Call(G(820CCA80), ctx, base, slot, 0);
+      continue;
+    }
+    if (const uint32_t node = Load32(base, slot + 0x13C)) Store32(base, node + 0x1C, Load32(base, 0x825E2474));
+    Call(G(821F7C40), ctx, base, slot, Load32(base, 0x825E247C));
+    Call(G(821F85C8), ctx, base, slot, 1);
+    Store32(base, slot + 0x160, 2);
+  }
+}
+
+// (manager): sorts the requests and loads the lasting effects from the FX archive.
+void Native_FxManager_LoadAll(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  Frame f(ctx, base, 0x4D0);
+  Call(G(821815B8), ctx, base);
+  const uint32_t flag = Load32(base, kLoadFlag);
+  const uint32_t packs = Load32(base, 0x825E17F8);
+  Store32(base, kLoadFlag, 0);
+  const uint32_t pack = uint32_t(Call(G(8217A7B8), ctx, base, packs, 3));
+  Call(G(821E06E0), ctx, base, pack);
+  Store32(base, kSceneArchive, pack);
+  Call(G(820CCCB0), ctx, base, fx);
+  FxLoadSlots(ctx, base, f, fx, 0, false);
+  Store32(base, kLoadFlag, flag);
+  Call(G(821815B8), ctx, base);
+}
+
+// (manager): loads the temporary effects, holding the resource manager's archive (+224, +228) if it
+// is free.
+void Native_FxManager_LoadTemporary(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  Frame f(ctx, base, 0x4E0);
+  uint32_t files = Load32(base, kResMgr);
+  const uint32_t flag = Load32(base, kLoadFlag);
+  const int32_t first = S32(Load32(base, fx + kFxCount) - Load32(base, fx + kFxTemporary));
+  Store32(base, kLoadFlag, 0);
+  const uint32_t owner = Load32(base, files + 0x228);
+  if (owner == 0 || owner == fx) {
+    Store32(base, files + 0x228, fx);
+    Store32(base, files + 0x224, 1);
+  } else {
+    Store32(base, files + 0x224, 0);
+  }
+  const uint32_t pack = uint32_t(Call(G(8217A7B8), ctx, base, Load32(base, 0x825E17F8), 3));
+  Call(G(821E06E0), ctx, base, pack);
+  Store32(base, kSceneArchive, pack);
+  FxLoadSlots(ctx, base, f, fx, first, true);
+  files = Load32(base, kResMgr);
+  Store32(base, kLoadFlag, flag);
+  if (Load32(base, files + 0x228) != fx) return;
+  Store32(base, files + 0x228, 0);
+  Store32(base, files + 0x224, 0);
+}
+
+// (manager): draws the playing effects with alpha writes on.
+void Native_FxManager_Draw(PPCContext& ctx, u8* base) {
+  const uint32_t fx = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  Call(G(82187B20), ctx, base, Load32(base, kD3DDevice), 0xF);
+  Call(G(820CD020), ctx, base, 0x38, f.At(0x50));
+  Call(G(82186E60), ctx, base, Load32(base, kD3DDevice), 0);
+  for (int32_t i = 0; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize;
+    const uint32_t mode = Load32(base, slot + 0x168);
+    if (Load32(base, slot + 0x160) == 3 && (mode == 1 || mode == 2) && Load32(base, slot + 0x164) != 0)
+      CallVirtual(ctx, base, slot, 0x10, 0);
+  }
+  Call(G(82186E60), ctx, base, Load32(base, kD3DDevice), Load32(base, f.At(0x50)));
+  Call(G(82187B20), ctx, base, Load32(base, kD3DDevice), 7);
+}
+
+// (): the effects manager, made the first time.
+void Native_FxManager_Create(PPCContext& ctx, u8* base) {
+  Frame f(ctx, base, 0x80);
+  uint32_t fx = Load32(base, kFxManager);
+  if (fx == 0) {
+    fx = uint32_t(CallPtr(ctx, base, Load32(base, kMainAllocator), 0x3C4E0, 0, 0x820013C0, 0x249));
+    if (fx != 0)
+      for (uint32_t i = 0; i < 650; ++i) Call(G(820CC9A8), ctx, base, fx + i * kFxSlotSize);
+    Store32(base, kFxManager, fx);
+  }
+  Ret(ctx, fx);
+}
+
+// (roster): an entry (0xB8 bytes) for each character with a nation, on its saved record, and room for
+// 32 more.
+void Native_Roster_Build(PPCContext& ctx, u8* base) {
+  const uint32_t roster = ctx.r3.u32;
+  Frame f(ctx, base, 0x90);
+  const uint32_t tables = Load32(base, uint32_t(CallPure(G(820C0038), ctx, base)) + 0xC0);
+  const uint32_t progress = Load32(base, uint32_t(CallPure(G(820C0038), ctx, base)) + 0xC4);
+  const uint32_t room = uint32_t(Call(G(820C9108), ctx, base, tables)) + 32;
+  if (int32_t(room * 0xB8) <= 0) return;
+  const uint32_t entries = uint32_t(Call(G(82175450), ctx, base, room * 0xB8));
+  const uint32_t v = TableBase(base, roster);
+  Store32(base, v + 0x10, entries);
+  Store32(base, roster + 0xC, room);
+  Store32(base, v + 0xC, 0);
+  uint32_t entry = Load32(base, v + 0x10);
+  const int32_t count = S32(Call(G(820C97D8), ctx, base, tables));
+  for (int32_t i = 0; i < count; ++i) {
+    const uint32_t character = uint32_t(Call(G(820C99E0), ctx, base, tables, uint32_t(i)));
+    if (character == 0 || Load8(base, character + 1) == 0) continue;
+    const uint32_t record = uint32_t(Call(G(820CA958), ctx, base, progress, Load32(base, v + 0xC)));
+    Call(G(820D1300), ctx, base, entry, character, record);
+    Call(G(820D1338), ctx, base, entry);
+    entry += 0xB8;
+    Store32(base, v + 0xC, Load32(base, v + 0xC) + 1);
+  }
+  Store32(base, roster + 0x10, Load32(base, v + 0xC));
+  Call(G(820CB620), ctx, base, v + 4, 0, Load32(base, v + 0xC) - 1);
+}
+
+// The first of node and its followers in list called `name`, passing those called `skip`; 0 if none.
+uint32_t FindSection(PPCContext& ctx, u8* base, uint32_t list, uint32_t node, uint32_t name, uint32_t skip = 0) {
+  for (; node != 0; node = uint32_t(Call(G(82123980), ctx, base, list))) {
+    const uint32_t is = uint32_t(Call(G(82123970), ctx, base, node));
+    if (skip != 0 && uint32_t(CallPure(G(8220A690), ctx, base, is, skip)) == 0) continue;
+    if (uint32_t(CallPure(G(8220A690), ctx, base, is, name)) == 0) return node;
+  }
+  return 0;
+}
+
+// (manager): one step of loading a stage's .gwd file (+84), numbered by +88: 1 the stage object and
+// its models, 2 the clips, 3 waits for the models, 4 the objects' second pass, 5 the clips' second
+// pass and the file closed (+88 = 10). 0 if there is nothing to load or a section is missing.
+void Native_StageObjects_LoadStep(PPCContext& ctx, u8* base) {
+  const uint32_t stage = ctx.r3.u32;
+  Frame f(ctx, base, 0x90);
+  const uint32_t file = Load32(base, stage + 0x84);
+  if (file == 0) return Ret(ctx, 0);
+  const uint32_t root = uint32_t(Call(G(82123970), ctx, base, file));
+  const uint32_t list = uint32_t(Call(G(821239A0), ctx, base, root));
+  const uint32_t first = uint32_t(Call(G(82123978), ctx, base, list));
+  constexpr uint32_t kObjects = 0x820016D4, kWorld = 0x820016C8, kClips = 0x820016B0;
+  const uint32_t step = Load32(base, stage + 0x88);
+  if (step == 3) {
+    if (S32(Call(G(821FBF70), ctx, base, Load32(base, stage + 0x1C))) != 0) Store32(base, stage + 0x88, 4);
+    return Ret(ctx, 1);
+  }
+  if (step == 0 || step > 5) return Ret(ctx, 0);
+  const uint32_t section = FindSection(ctx, base, list, first, step == 1 || step == 4 ? kObjects : kClips, step == 1 ? kWorld : 0);
+  if (section == 0) return Ret(ctx, 0);
+  if (step == 1) {
+    uint32_t objects = uint32_t(Call(G(821DD698), ctx, base, 0x34));
+    if (objects != 0) objects = uint32_t(Call(G(821FB480), ctx, base, objects));
+    Store32(base, stage + 0x1C, objects);
+    Call(G(821FC340), ctx, base, objects, section);
+    Store32(base, stage + 0x88, 2);
+    uint32_t effects = uint32_t(Call(G(821DD698), ctx, base, 0x10));
+    if (effects != 0) effects = uint32_t(Call(G(821FCE10), ctx, base, effects));
+    Store32(base, Load32(base, stage + 0x1C) + 8, effects);
+    Call(G(820CD3F0), ctx, base, Load32(base, kFxManager));
+  } else if (step == 2) {
+    Call(G(821FB278), ctx, base, Load32(base, stage + 0x20), section);
+    Store32(base, stage + 0x88, 3);
+  } else if (step == 4) {
+    Call(G(821FC470), ctx, base, Load32(base, stage + 0x1C), section);
+    Store32(base, stage + 0x88, 5);
+  } else {
+    Call(G(821FB330), ctx, base, Load32(base, stage + 0x20), section);
+    const uint32_t done = Load32(base, stage + 0x84);
+    Store32(base, stage + 0x88, 0x10);
+    CallVirtual(ctx, base, Load32(base, kResMgr), 0x54, done);
+    Store32(base, stage + 0x88, 0x10);
+    Store32(base, stage + 0x84, 0);
+  }
+  Ret(ctx, 1);
+}
+
+// (manager): draws the stage's objects while it plays (+24).
+void Native_StageObjects_DrawObjects(PPCContext& ctx, u8* base) {
+  const uint32_t stage = ctx.r3.u32;
+  const uint32_t objects = Load32(base, stage + 0x24) != 0 ? Load32(base, stage + 0x1C) : 0;
+  if (objects == 0) return Ret(ctx, 0);
+  Ret(ctx, uint32_t(Call(G(821FC090), ctx, base, objects)));
+}
+
+// (manager): the stage's camera back as it was, the objects and clips deleted, their effects freed.
+void Native_StageObjects_Unload(PPCContext& ctx, u8* base) {
+  const uint32_t stage = ctx.r3.u32;
+  Frame f(ctx, base, 0x70);
+  if (const uint32_t camera = Load32(base, stage + 0x28)) {
+    CallVirtual(ctx, base, Load32(base, camera + 8), 0x2C, stage + 0x30, 0);
+    ctx.f4.f64 = K(base, stage + 0x78);
+    ctx.f3.f64 = K(base, stage + 0x74);
+    ctx.f2.f64 = K(base, stage + 0x80);
+    ctx.f1.f64 = K(base, stage + 0x7C);
+    CallVirtualF(ctx, base, Load32(base, stage + 0x28), 0x30, 0xF, Load32(base, stage + 0x70));
+  }
+  if (const uint32_t objects = Load32(base, stage + 0x1C)) {
+    Call(G(821FC118), ctx, base, objects);
+    Call(G(821E88B8), ctx, base, objects);
+    Store32(base, stage + 0x1C, 0);
+  }
+  if (const uint32_t clips = Load32(base, stage + 0x20)) {
+    CallVirtual(ctx, base, clips, 0, 1);
+    Store32(base, stage + 0x20, 0);
+  }
+  Call(G(820CCD40), ctx, base, Load32(base, kFxManager));
+}
+
+// (manager, number, camera, r6): opens InGame\<number>.gwd for StageObjects_LoadStep and keeps the
+// camera's matrix (+30) and lens (+70) for StageObjects_Unload. 0 if the file is empty.
+void Native_StageObjects_Load(PPCContext& ctx, u8* base) {
+  const uint32_t stage = ctx.r3.u32, number = ctx.r4.u32, camera = ctx.r5.u32, extra = ctx.r6.u32;
+  Frame f(ctx, base, 0xA0);
+  if (Load32(base, stage + 0x20) != 0) Call(G(820D3F88), ctx, base, stage);
+  Call(G(820D3B20), ctx, base, stage);
+  uint32_t clips = uint32_t(Call(G(821DD698), ctx, base, 0x10));
+  if (clips != 0) clips = uint32_t(Call(G(821FB1B0), ctx, base, clips));
+  Store32(base, stage + 0x20, clips);
+  Store32(base, stage + 0x2C, extra);
+  Store32(base, stage + 0x28, camera);
+  const uint32_t matrix = uint32_t(CallVirtual(ctx, base, Load32(base, camera + 8), 8));
+  for (uint32_t i = 0; i < 0x40; i += 0x10) MainCopy16(base, stage + 0x30 + i, matrix + i);
+  const uint32_t lens = Load32(base, stage + 0x28) + 0x1C;
+  for (uint32_t i = 0; i < 0x14; i += 4) Store32(base, stage + 0x70 + i, Load32(base, lens + i));
+  CallPure(G(82209E00), ctx, base, f.At(0x50), 0x8200171C, number);
+  const uint32_t file = uint32_t(CallVirtual(ctx, base, Load32(base, kResMgr), 0x50, f.At(0x50)));
+  Store32(base, stage + 0x84, file);
+  if (file != 0 && uint32_t(Call(G(82123970), ctx, base, file)) == 0) {
+    CallVirtual(ctx, base, Load32(base, kResMgr), 0x54, Load32(base, stage + 0x84));
+    Store32(base, stage + 0x84, 0);
+    return Ret(ctx, 0);
+  }
+  Store32(base, stage + 0x88, 1);
+  Ret(ctx, 1);
+}
+
+// (manager, f1 dt): a loading step, or the clips and objects advanced; at the last clip's end it
+// stops and unloads. 1 while there is a stage.
+void Native_StageObjects_Update(PPCContext& ctx, u8* base) {
+  const uint32_t stage = ctx.r3.u32;
+  const double dt = ctx.f1.f64;
+  Frame f(ctx, base, 0x70);
+  if ((Load32(base, stage + 0x88) & 0xF) != 0) {
+    Call(G(820D3BA0), ctx, base, stage);
+    return Ret(ctx, 1);
+  }
+  if (Load32(base, stage + 0x24) == 0) return Ret(ctx, Load32(base, stage + 0x20) != 0);
+  const double time = F32(dt * K(base, 0x82000E0C));
+  ctx.f1.f64 = time;
+  CallF(G(821FB3A8), ctx, base, 1, Load32(base, stage + 0x20));
+  ctx.f1.f64 = time;
+  CallF(G(821FC018), ctx, base, 1, Load32(base, stage + 0x1C));
+  if (S32(Call(G(821FB3C0), ctx, base, Load32(base, stage + 0x20))) != 0) {
+    Store32(base, stage + 0x24, 0);
+    if (S32(Call(G(821FB3E8), ctx, base, Load32(base, stage + 0x20))) != 0) Call(G(820D3F88), ctx, base, stage);
+  }
+  Ret(ctx, 1);
+}
+
+// (rect): the two bars of a screen transition, the first blended over the picture (rows +14 to +18,
+// colours +4, +8), the second added to it (rows +1C to +20, greys +F, +13).
+void Native_ScreenRect_Draw(PPCContext& ctx, u8* base) {
+  const uint32_t rect = ctx.r3.u32;
+  Frame f(ctx, base, 0xA0);
+  if (Load32(base, rect) == 0) return;
+  const double screen = K(base, Load32(base, 0x825E89E4));
+  const uint32_t draw = Load32(base, uint32_t(CallPure(G(820C0038), ctx, base)) + 4);
+  const double width = double(float(MainToInt32(screen)));
+  auto device = [&] { return Load32(base, kD3DDevice); };
+  auto bar = [&](uint32_t top, uint32_t bottom, uint32_t from, uint32_t to) {
+    ctx.f1.f64 = K(base, 0x82000CDC);
+    ctx.f2.f64 = double(float(LoadS32(base, top)));
+    ctx.f3.f64 = width;
+    ctx.f4.f64 = double(float(S32(Load32(base, bottom) - Load32(base, top))));
+    ctx.r8.u64 = from;  // the floats take the places of r4 to r7
+    ctx.r9.u64 = to;
+    CallF(G(82179158), ctx, base, 0xF, draw);
+  };
+  auto grey = [&](uint32_t at) { return Load8(base, at) * 0x10101u; };
+  Call(G(82187588), ctx, base, device(), 0);
+  Call(G(821875C8), ctx, base, device(), 0);
+  Call(G(821E0300), ctx, base, 0, 0);
+  Call(G(82186EF8), ctx, base, device(), 1);
+  Call(G(82187018), ctx, base, device(), 6);
+  Call(G(821870A8), ctx, base, device(), 7);
+  bar(rect + 0x14, rect + 0x18, Load32(base, rect + 4), Load32(base, rect + 8));
+  const uint32_t from = grey(rect + 0xF), to = grey(rect + 0x13);
+  Call(G(82187018), ctx, base, device(), 8);
+  Call(G(821870A8), ctx, base, device(), 1);
+  bar(rect + 0x1C, rect + 0x20, from, to);
+  Call(G(82186EF8), ctx, base, device(), 0);
+  Call(G(82187588), ctx, base, device(), 1);
+  Call(G(821875C8), ctx, base, device(), 1);
+  Call(G(82187018), ctx, base, device(), 6);
+  Call(G(821870A8), ctx, base, device(), 7);
+}
+
+// (set, xml): a motion set from its file: the keys (8 bytes each) and behind them the motions.
+void Native_MotionSet_LoadXml(PPCContext& ctx, u8* base) {
+  const uint32_t set = ctx.r3.u32, xml = ctx.r4.u32;
+  Frame f(ctx, base, 0x90);
+  const uint32_t root = uint32_t(Call(G(82123970), ctx, base, xml));
+  if (root == 0) return Ret(ctx, 0);
+  const uint32_t keys = uint32_t(Call(G(82123C10), ctx, base, root, 0x82001740));     // L"Key"
+  const uint32_t motions = uint32_t(Call(G(82123BA8), ctx, base, root, 0x82001760));  // L"Motion"
+  const uint32_t bytes = (motions << 3) + (keys << 3);
+  if (int32_t(bytes) <= 0) return Ret(ctx, 0);
+  const uint32_t block = uint32_t(Call(G(82175450), ctx, base, bytes));
+  const uint32_t v = TableBase(base, set);
+  Store32(base, v + 0x10, block);
+  Store32(base, set + 0x1C, block + (keys << 3));
+  Store32(base, f.At(0x54), Load32(base, v + 0x10));
+  Store32(base, f.At(0x50), block + (keys << 3));
+  Call(G(821239F0), ctx, base, root, 0x820D45D8, f.At(0x50));  // MotionSetXml_ReadEntry
+  Store32(base, v + 0xC, keys);
+  Store32(base, set + 0x18, motions);
+  Call(G(820CB620), ctx, base, v + 4, 0, Load32(base, v + 0xC) - 1);
+  Call(G(820CB9E8), ctx, base, set);
+  Ret(ctx, 1);
+}
+
+// (table, path, id): loads a motion file into the next of the 50 sets. (A file that does not load
+// stays open, as in the original.)
+void Native_MotionTable_LoadFile(PPCContext& ctx, u8* base) {
+  const uint32_t table = ctx.r3.u32, path = ctx.r4.u32;
+  const int32_t id = S32(ctx.r5.u64);
+  Frame f(ctx, base, 0x80);
+  const uint32_t xml = uint32_t(CallVirtual(ctx, base, Load32(base, kResMgr), 0x50, path));
+  if (xml == 0) return Ret(ctx, 0);
+  const uint32_t v = TableBase(base, table);
+  if (LoadS32(base, v + 0xC) >= 50) return Ret(ctx, 0);
+  if (S32(Call(G(820D4728), ctx, base, table + 0xC + Load32(base, v + 0xC) * 0x3C, xml)) == 0) return Ret(ctx, 0);
+  Store32(base, table + 0x20 + Load32(base, v + 0xC) * 0x3C, uint32_t(id));
+  Store32(base, v + 0xC, Load32(base, v + 0xC) + 1);
+  if (LoadS32(base, v + 0x18) < id) Store32(base, v + 0x18, uint32_t(id));
+  if (LoadS32(base, v + 0x14) > id) Store32(base, v + 0x14, uint32_t(id));
+  CallVirtual(ctx, base, Load32(base, kResMgr), 0x54, xml);
+  Ret(ctx, 1);
+}
+
+// (table, whole object): the motion table's constructor: its bases, then the 50 sets at +C.
+void Native_MotionTable_Construct(PPCContext& ctx, u8* base) {
+  const uint32_t table = ctx.r3.u32;
+  const bool whole = ctx.r4.u32 != 0;
+  Frame f(ctx, base, 0x80);
+  if (whole) {
+    Store32(base, table + 4, 0x82001790);
+    Store32(base, table + 8, 0x82001788);
+    Store32(base, table + 0xBC8, 0x82001B00);
+  }
+  Store32(base, table, 0x82004B44);
+  Store32(base, TableBase(base, table) + 4, 0x820008FC);
+  Call(G(820D4930), ctx, base, table + 8, 0);
+  Store32(base, table + 8 + Load32(base, Load32(base, table + 8) + 4), 0x82001B00);
+  for (uint32_t i = 0; i < 50; ++i) Call(G(820D4A20), ctx, base, table + 0xC + i * 0x3C, 1);
+  Store32(base, table, 0x82004B44);
+  const uint32_t v = TableBase(base, table);
+  Store32(base, v + 4, 0x82001780);
+  Store32(base, v, v - table - 0xBC4);
+  Store32(base, v + 0x10, table + 0xC);
+  Call(G(820CB750), ctx, base, v + 8);
+  Ret(ctx, table);
+}
+
 // --- Check ----------------------------------------------------------------------------------------
 
 using Ranges = std::vector<Range>;
@@ -5743,6 +6508,69 @@ OUT(JobQueue_Push) { return {{ctx.r3.u32 + 0x48, 0x40}}; }
 OUT(JobQueue_Destructor) { return {{ctx.r3.u32, 4}, {ctx.r3.u32 + 0x48, 0x40}, {0x825E2114, 4}}; }
 OUT(Sf3Media_OpenMemory) { return {{ctx.r3.u32 + 8, 0x10}}; }
 OUT(PostEffect_DrawDebug) { return {}; }
+OUT(SkyBox_Update) { return {{ctx.r3.u32 + 4, 4}}; }
+OUT(SkyBox_UpdateAll) { return {}; }
+OUT(SkyBox_DrawAll) { return {}; }
+OUT(LensFlareSpots_Draw) { return {}; }
+OUT(LensFlare_Free) { return {{ctx.r3.u32, 8}, {Load32(base, ctx.r3.u32 + 4), Load32(base, ctx.r3.u32) * 4}}; }
+OUT(LensFlareSet_Draw) { return {}; }
+OUT(LensFlare_ReadXml) { return {{ctx.r3.u32, 0x40}}; }
+OUT(Progress_Reset) {
+  const uint32_t progress = Load32(base, 0x825E16E0 + 0xC4), block = Load32(base, 0x825E16E0 + 0xC0);
+  return {{progress + 0x10, 4}, {progress + 0x147E, 2}, {block + 0x379C, 0x10}};
+}
+OUT(SortedIdIndex_Build) { return {{ctx.r3.u32, 0x1C}}; }
+OUT(IdSlotIndex_Build) { return {{ctx.r3.u32, 0x1C}}; }
+// The effects manager's counts and, of each slot in use, the object, the node and the state words.
+std::vector<Range> FxSlots(const u8* base, uint32_t fx) {
+  std::vector<Range> out = {{fx + kFxCount, 8}};
+  for (int32_t i = 0; i < LoadS32(base, fx + kFxCount); ++i) {
+    const uint32_t slot = fx + uint32_t(i) * kFxSlotSize;
+    out.push_back({slot + 8, 4});
+    out.push_back({slot + 0x13C, 4});
+    out.push_back({slot + 0x160, 0x1C});
+  }
+  return out;
+}
+OUT(VectorConstructorIterator) { return {}; }
+OUT(FxManager_FreeTemporary) { return FxSlots(base, ctx.r3.u32); }
+// Only the state and mode of the slots that play: the loader thread adds and loads slots meanwhile.
+OUT(FxManager_Update) {
+  std::vector<Range> out;
+  for (int32_t i = 0; i < LoadS32(base, ctx.r3.u32 + kFxCount); ++i) {
+    const uint32_t slot = ctx.r3.u32 + uint32_t(i) * kFxSlotSize;
+    if (Load32(base, slot + 0x160) == 3) out.push_back({slot + 0x160, 0xC});
+  }
+  return out;
+}
+OUT(FxManager_DetachAll) { return FxSlots(base, ctx.r3.u32); }
+OUT(FxManager_Clear) { return FxSlots(base, ctx.r3.u32); }
+OUT(FxManager_LoadAll) {
+  std::vector<Range> out = FxSlots(base, ctx.r3.u32);
+  out.push_back({kLoadFlag, 4});
+  out.push_back({kSceneArchive, 4});
+  return out;
+}
+OUT(FxManager_LoadTemporary) {
+  std::vector<Range> out = Out_FxManager_LoadAll(ctx, base);
+  out.push_back({Load32(base, kResMgr) + 0x224, 8});
+  return out;
+}
+OUT(FxManager_Draw) { return {}; }
+OUT(FxManager_Create) { return {{kFxManager, 4}}; }
+OUT(Roster_Build) { return {{ctx.r3.u32 + 0xC, 8}, {TableBase(base, ctx.r3.u32), 0x1C}}; }
+OUT(StageObjects_LoadStep) { return {{ctx.r3.u32 + 0x1C, 0x70}}; }
+OUT(StageObjects_DrawObjects) { return {}; }
+OUT(StageObjects_Unload) { return {{ctx.r3.u32 + 0x1C, 0x70}}; }
+OUT(StageObjects_Load) { return {{ctx.r3.u32 + 0x1C, 0x70}}; }
+OUT(StageObjects_Update) { return {{ctx.r3.u32 + 0x1C, 0x70}}; }
+OUT(ScreenRect_Draw) { return {}; }
+OUT(MotionSet_LoadXml) { return {{ctx.r3.u32 + 0x18, 8}, {TableBase(base, ctx.r3.u32), 0x1C}}; }
+OUT(MotionTable_LoadFile) {
+  const uint32_t v = TableBase(base, ctx.r3.u32);
+  return {{v, 0x1C}, {ctx.r3.u32 + 0xC + Load32(base, v + 0xC) * 0x3C, 0x3C}};
+}
+OUT(MotionTable_Construct) { return {{ctx.r3.u32, 0xC}, {ctx.r3.u32 + Load32(base, 0x82001794), 0x20}}; }
 OUT(App_Malloc) { return {}; }
 OUT(App_AllocZeroed) { return {}; }
 OUT(App_Free) { return {}; }
@@ -5861,10 +6689,14 @@ void Compare(const Function& f, PPCContext& ctx, u8* base) {
 
 // The original once, its calls recorded; then the native version from the same memory and stack, its
 // calls answered from the record. The original's result stands.
-// The allocators that take the size first: operator new, App_Malloc, malloc, the engine's.
+// The allocators that take the size first: operator new, App_Malloc, App_AllocZeroed, malloc, the engine's.
 constexpr bool IsAllocator(uint32_t address) {
-  return address == 0x821DD698 || address == 0x82175448 || address == 0x8220BCD0 || address == 0x821DFC08;
+  return address == 0x821DD698 || address == 0x82175448 || address == 0x82175450 || address == 0x8220BCD0 || address == 0x821DFC08;
 }
+
+// Functions that fill the zeroed block they allocate themselves: the replay starts with it zeroed
+// again and the result is compared as well.
+bool FillsItsBlock(std::string_view name) { return name == "SortedIdIndex_Build" || name == "IdSlotIndex_Build"; }
 
 void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   CallJournal journal;
@@ -5884,10 +6716,13 @@ void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   // The blocks the original allocated are live now, and the replay gets the same addresses: what the
   // native code stores in a new block before a call fills it would undo that call.
   Ranges fresh;
+  const bool fills = FillsItsBlock(f.name);
   for (const JournalEntry& e : journal.entries)
     if (IsAllocator(e.target) && uint32_t(e.r3_out) >= 0x10000)
-      fresh.push_back({uint32_t(e.r3_out), std::min<uint32_t>(uint32_t(e.r[0]), 0x1000)});
+      fresh.push_back({uint32_t(e.r3_out), std::min<uint32_t>(uint32_t(e.r[0]), fills ? 0x100000 : 0x1000)});
   const std::vector<uint8_t> filled = Snapshot(base, fresh);
+  if (fills)
+    for (const Range& r : fresh) std::memset(base + r.at, 0, r.size);
 
   Restore(base, start, before);
   PPCContext native = args;
@@ -5898,6 +6733,7 @@ void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   } catch (const ReplayStopped&) {
   }
   t_journal = outer;
+  const bool same_block = !fills || Snapshot(base, fresh) == filled;
   Restore(base, fresh, filled);
   std::string why = journal.mismatch;
   if (why.empty() && journal.next != journal.entries.size())
@@ -5908,6 +6744,7 @@ void JournalCheck(const Function& f, PPCContext& ctx, u8* base) {
   if (why.empty() && f.result == Result::Float && !SameFloat(ctx.f1.f64, native.f1.f64))
     why = std::format("f1 is {}, native {}", ctx.f1.f64, native.f1.f64);
   if (why.empty() && native.r1.u32 != args.r1.u32) why = "the stack pointer moved";
+  if (why.empty() && !same_block) why = "the block it allocated and filled";
   const u8* expected = after.data();
   for (const Range& r : journal.watch) {
     for (uint32_t i = 0; i < r.size && why.empty(); ++i)
@@ -5927,7 +6764,7 @@ void Checked(uint32_t index, PPCContext& ctx, u8* base) {
     JournalCheck(f, ctx, base);
   else
     Compare(f, ctx, base);
-  if (g_calls[index]++ == 0) REXLOG_INFO("[sf3 appdata] first checked call: {}", f.name);
+  if (g_calls[index]++ == 0) REXLOG_INFO("[sf3 appdata] first checked call: {} (r3 {:08X})", f.name, ctx.r3.u32);
   static std::atomic<uint32_t> total{0};
   const uint32_t n = ++total;
   if ((n & (n - 1)) == 0 || n % 100000 == 0)

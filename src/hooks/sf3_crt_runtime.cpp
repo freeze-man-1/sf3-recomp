@@ -4974,7 +4974,7 @@ void MaybeSelfTest(std::string_view name, PPCContext& ctx, u8* base) {
 // (sf3_journal.h) records. The rest run as usual: its native code may do their work itself.
 static bool JournaledHere(const char* symbol) {
   const uint32_t a = sf3::AddressOf(symbol);
-  return a == 0x8220BCD0 || a == 0x8220BF38 || a == 0x8220A650;  // malloc, free, rand
+  return a == 0x8220BCD0 || a == 0x8220BF38 || a == 0x8220A650 || a == 0x8220AE40;  // malloc, free, rand, qsort
 }
 
 // Logs the first call of each native function, to show which ones a session reached.

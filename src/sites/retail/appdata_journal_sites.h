@@ -2,11 +2,6 @@
 // src/hooks/sf3_appdata.cpp calls: each gets a hook that only records the call for a journal check
 // (SF3_JOURNALED in src/hooks/sf3_journal.h) and runs the original.
 
-SF3_JOURNALED(sub_820CCF28, 0x820CCF28)  // FxManager_Clear
-SF3_JOURNALED(sub_820CD738, 0x820CD738)  // FxManager_Create
-SF3_JOURNALED(sub_820D3030, 0x820D3030)  // Roster_Build
-SF3_JOURNALED(sub_820D4820, 0x820D4820)  // MotionTable_LoadFile
-SF3_JOURNALED(sub_820D4B28, 0x820D4B28)  // MotionTable_Construct
 SF3_JOURNALED(sub_820D58C8, 0x820D58C8)  // called by GlobalManager_CreateAll
 SF3_JOURNALED(sub_820D5FF0, 0x820D5FF0)  // called by a virtual table
 SF3_JOURNALED(sub_820D6100, 0x820D6100)  // called by a virtual table
@@ -118,6 +113,7 @@ SF3_JOURNALED(sub_821764A0, 0x821764A0)  // Actor_RotateAboutSelf
 SF3_JOURNALED(sub_821765B0, 0x821765B0)  // Matrix_OrientTowards
 SF3_JOURNALED(sub_82179C40, 0x82179C40)  // LoadingScreen_AnimateIcon
 SF3_JOURNALED(sub_8217B3D8, 0x8217B3D8)  // PostEffect_Init
+SF3_JOURNALED(sub_8217DE40, 0x8217DE40)  // Camera_WorldToScreen
 SF3_JOURNALED(sub_82180CD0, 0x82180CD0)  // Platform_Update
 SF3_JOURNALED(sub_821B5AA0, 0x821B5AA0)  // called by a virtual table
 SF3_JOURNALED(sub_821C1B00, 0x821C1B00)  // ID3DXBuffer::QueryInterface
@@ -176,7 +172,20 @@ SF3_JOURNALED(sub_821F0E50, 0x821F0E50)  // called by a virtual table
 SF3_JOURNALED(sub_821F13A8, 0x821F13A8)  // called by a virtual table
 SF3_JOURNALED(sub_821F1438, 0x821F1438)  // called by a virtual table
 SF3_JOURNALED(sub_821F16E8, 0x821F16E8)  // called by a virtual table
+SF3_JOURNALED(sub_821F7C40, 0x821F7C40)  // called by FxManager_LoadAll
+SF3_JOURNALED(sub_821F87C0, 0x821F87C0)  // called by FxManager_LoadAll
 SF3_JOURNALED(sub_821FA998, 0x821FA998)  // called by a virtual table
+SF3_JOURNALED(sub_821FABB0, 0x821FABB0)  // called by FxManager_LoadAll
+SF3_JOURNALED(sub_821FAFE0, 0x821FAFE0)  // called by FxManager_FreeTemporary
+SF3_JOURNALED(sub_821FB278, 0x821FB278)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FB330, 0x821FB330)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FB3E8, 0x821FB3E8)  // called by StageObjects_Update
+SF3_JOURNALED(sub_821FBF70, 0x821FBF70)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FC018, 0x821FC018)  // called by StageObjects_Update
+SF3_JOURNALED(sub_821FC090, 0x821FC090)  // called by StageObjects_DrawObjects
+SF3_JOURNALED(sub_821FC118, 0x821FC118)  // called by StageObjects_Unload
+SF3_JOURNALED(sub_821FC340, 0x821FC340)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FC470, 0x821FC470)  // called by StageObjects_LoadStep
 SF3_JOURNALED(sub_821FC6C8, 0x821FC6C8)  // called by a virtual table
 SF3_JOURNALED(sub_821FC9C8, 0x821FC9C8)  // called by a virtual table
 SF3_JOURNALED(sub_821FCDD8, 0x821FCDD8)  // called by a virtual table
