@@ -138,3 +138,4 @@ SF3_JOURNALED(sub_821FC090, 0x821FC090)  // called by StageObjects_DrawObjects
 SF3_JOURNALED(sub_821FC118, 0x821FC118)  // called by StageObjects_Unload
 SF3_JOURNALED(sub_821FC340, 0x821FC340)  // called by StageObjects_LoadStep
 SF3_JOURNALED(sub_821FC470, 0x821FC470)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821E88B8, 0x821E88B8)  // operator_delete
