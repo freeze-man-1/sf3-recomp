@@ -5,7 +5,8 @@
 //     result: what the function returns (Int in r3, or Void)
 //     output: the memory it writes, for the check (see Output in sf3_battleai.cpp)
 // The action state machines (8210A020, 8210A348, 8210A528, 8210A848, 8210AA58, 8210AD08, 8210B0E0,
-// 8210B8D8, 8210BB40, 8210C168) and the decision routine 8210C5D0 stay recompiled and call these.
+// 8210B8D8, 8210BB40, 8210C168) and the decision routine 8210C5D0 call these;
+// they are in battlecombat_ai_sites.h and battlecombat_plan_sites.h.
 
 // Positions: two floats 8 bytes apart (x, z) the same within 0.0001.
 SF3_AI(Vec_SameXZ, sub_8210A750, Int, None)

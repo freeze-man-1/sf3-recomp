@@ -117,6 +117,27 @@ void ReplayCall(PPCContext& ctx, Fn fn, uint32_t target, uint32_t ints, uint32_t
 
 inline bool Replaying() { return g_on && t_replay != nullptr; }
 
+// An argument register the original leaves alone since the callee does not read it.
+struct Unused {};
+
+// How many bytes from a frame offset on belong to one local whose address goes to calls. The check
+// compares exactly those (without this: 16, since a callee may read a whole vector). For functions
+// with small locals side by side that have nothing to do with each other.
+struct Local {
+  uint32_t offset, size;
+};
+class Locals {
+ public:
+  template <size_t N>
+  explicit Locals(const Local (&locals)[N]) : Locals(locals, N) {}
+  ~Locals();
+  Locals(const Locals&) = delete;
+  Locals& operator=(const Locals&) = delete;
+
+ private:
+  Locals(const Local* locals, size_t count);
+};
+
 enum class Result { Void, Int, Float };
 struct Function {
   const char* name;
@@ -228,7 +249,8 @@ inline ArgMask SetArgs(PPCContext& ctx, A... args) {
   int at = 0, real = 0;
   (
       [&] {
-        if constexpr (std::is_floating_point_v<A>) {
+        if constexpr (std::is_same_v<A, trace::Unused>) {
+        } else if constexpr (std::is_floating_point_v<A>) {
           m.floats |= 1u << real;
           f[real++]->f64 = double(args);
         } else {

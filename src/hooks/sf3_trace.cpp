@@ -35,6 +35,9 @@
 #include "../../tools/tracecheck/tracecheck.h"
 #endif
 
+extern "C" void sub_82209D60(PPCContext& __restrict, u8*);  // memset
+extern "C" void sub_8220A910(PPCContext& __restrict, u8*);  // memcpy
+
 namespace sf3::trace {
 
 bool g_on = false;
@@ -222,7 +225,7 @@ void TraceCall(PPCContext& ctx, u8* base, Fn fn, uint32_t target) {
   Record* const record = t_record;
   record->Before(ctx, fn, target);
 #ifdef SF3_TRACE_OFFLINE
-  offline::Answer(ctx, fn, fn ? FindCallee(fn)->changes : ~0u, record->sp_, record->segments_.back().first);
+  offline::Answer(ctx, fn, fn ? FindCallee(fn)->ints : 0xFF, fn ? FindCallee(fn)->changes : ~0u, record->sp_, record->segments_.back().first);
 #else
   t_record = nullptr;
   if (fn != nullptr) {
@@ -323,7 +326,11 @@ class Replay {
       }
 #endif
       if (missing) throw Stop{std::format("{}: it reads r{}, which the native version does not pass", where, 3 + std::countr_zero(missing))};
-      if (missing_f) throw Stop{std::format("{}: it reads f{}, which the native version does not pass", where, 1 + std::countr_zero(missing_f))};
+      if (missing_f) {
+        const int i = std::countr_zero(missing_f);
+        throw Stop{std::format("{}: it reads f{}, which the native version does not pass or sets by hand: {}, native {}", where, i + 1,
+                               std::bit_cast<double>(c.args.f[i]), std::bit_cast<double>(mine.f[i]))};
+      }
     }
     if (uint32_t(mine.r1) != uint32_t(c.args.r1))
       throw Stop{std::format("{}: the frame is {:X} bytes, native {:X}", where, r_.sp_ - uint32_t(c.args.r1), r_.sp_ - uint32_t(mine.r1))};
@@ -333,8 +340,16 @@ class Replay {
       r[i]->u64 = c.left.r[i];
       f[i]->u64 = c.left.f[i];
     }
+    if (fn == sub_82209D60 || fn == sub_8220A910) {  // both now hold the same there
+      for (uint32_t a = uint32_t(c.args.r[0]), end = a + uint32_t(c.args.r[2]); a != end; ++a)
+        if (frame_.contains(a) || native_frame_.contains(a)) frame_[a] = native_frame_[a] = 0;
+    }
     ++at_;
     stored_.clear();
+  }
+  void SetLocals(const Local* locals, size_t count) {
+    locals_ = locals;
+    local_count_ = count;
   }
   void End() {
     if (at_ != r_.calls_.size())
@@ -368,7 +383,10 @@ class Replay {
     for (int i = 0; i < 8; ++i) {
       const uint32_t p = uint32_t(call.args.r[i]);
       if (!((callee == nullptr ? ints : callee->ints) >> i & 1) || !r_.InFrame(p)) continue;
-      for (uint32_t a = p; a < p + kPassedBytes; ++a) {
+      // What a memset or memcpy overwrites does not matter.
+      if (i == 0 && (call.fn == sub_82209D60 || call.fn == sub_8220A910)) continue;
+      const uint32_t known = LocalSize(p - sp);
+      for (uint32_t a = p; a < p + (known != 0 ? known : kPassedBytes); ++a) {
         const auto o = frame_.find(a), n = native_frame_.find(a);
         if (o == frame_.end() || (n != native_frame_.end() && n->second == o->second)) continue;
         // Past a vector it may be something else, which the native version need not store.
@@ -436,6 +454,13 @@ class Replay {
   const Record& r_;
   size_t at_ = 0;  // the call to come, and the segment before it
   ByteMap stored_;
+  uint32_t LocalSize(uint32_t offset) const {  // 0: not known
+    for (size_t i = 0; i < local_count_; ++i)
+      if (locals_[i].offset == offset) return locals_[i].size;
+    return 0;
+  }
+  const Local* locals_ = nullptr;
+  size_t local_count_ = 0;
   static constexpr uint32_t kPassedBytes = 0x40;  // a matrix or a hit record
   ByteMap frame_, native_frame_;  // what the original and the native version stored on the stack so far
   uint32_t steps_ = 0;
@@ -445,6 +470,13 @@ uint64_t ReplayLoad(uint32_t a, uint32_t size) { return t_replay->Load(a, size);
 void ReplayStore(uint32_t a, uint32_t size, uint64_t v) { t_replay->Store(a, size, v); }
 void ReplayCall(PPCContext& ctx, Fn fn, uint32_t target, uint32_t ints, uint32_t floats) {
   t_replay->Call(ctx, fn, target, ints, floats);
+}
+
+Locals::Locals(const Local* locals, size_t count) {
+  if (Replaying()) t_replay->SetLocals(locals, count);
+}
+Locals::~Locals() {
+  if (Replaying()) t_replay->SetLocals(nullptr, 0);
 }
 
 bool Available(uint32_t address) { return FindOriginal(address) != nullptr; }

@@ -36,6 +36,7 @@ for s in $sources; do compile "src/hooks/sf3_battlecombat_$s.cpp" "$out/$s.o"; d
 compile src/hooks/sf3_battlecombat.cpp "$out/list.o"
 compile src/hooks/sf3_trace.cpp "$out/trace.o"
 compile tools/tracecheck/tracecheck.cpp "$out/main.o"
+compile tools/tracecheck/planning.cpp "$out/planning.o"
 # The game's functions are never called here, but each needs an address of its own.
 {
   echo '#include <cstdlib>'
@@ -44,9 +45,13 @@ compile tools/tracecheck/tracecheck.cpp "$out/main.o"
 } > "$out/stubs.cpp.new"
 cmp -s "$out/stubs.cpp.new" "$out/stubs.cpp" || cp "$out/stubs.cpp.new" "$out/stubs.cpp"
 compile "$out/stubs.cpp" "$out/stubs.o"
-$CXX --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13 -mcmodel=medium $objects -o "$out/tracecheck"
+if [ -n "$(find $objects -newer "$out/tracecheck" 2>/dev/null)" ] || [ ! -e "$out/tracecheck" ]; then  # so two runs can go side by side
+  $CXX --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13 -mcmodel=medium $objects -o "$out/tracecheck"
+fi
 # A native loop on made-up data can run away and fill the PC's memory: each process gets at most
 # 1.5 GB, and is the first to go when memory runs out.
 ulimit -v 1500000
 echo 1000 > /proc/self/oom_score_adj 2>/dev/null || true
-exec "$out/tracecheck" "$@"
+steps=""
+[ "$group" = plan ] && steps="--steps 150000"  # one function that fills tables of thousands of entries
+exec "$out/tracecheck" $steps "$@"

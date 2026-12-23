@@ -485,7 +485,7 @@ address	name	status	evidence	source
 8210C020	AiPlan_Init	confirmed	Native version gives the same results as the original	claude
 8210C0C0	AiPlan_DistanceSum	confirmed	Native version gives the same results as the original	claude
 8210C168	AiPlan_Offer	confirmed	(plan, -, cell, step, r7, target tile, r9, flag, f1..f4, stack): compares the candidate cell against the plan's best by the toggles AiPlan_Init stored (+4C..+60), using AiPlan_DistanceSum and Tile_Distance; if better stores it at +0..+47, +64 the cell; the native version matched it on every call of a battle	claude
-8210C5D0	AiPlan_Actions	probable	The AI's attack planning: AttackRange_Tiles for its attack, Ex1 and Ex2 ranges (Ex1 behind a gauge check, Ex2 behind an air flag at range +4), targets and results (Rules_ActionResult)	claude
+8210C5D0	AiPlan_Actions	confirmed	(state, goal 0..3, on an order tile, &action, &step, &tile): the AI's decision for one unit: rates the tiles in reach, lists attacks and skills, scores every target and tile through AiPlan_Offer and writes the best action and the way there; the native version (sf3_battlecombat_plan.cpp) makes the same calls and stores	claude
 821116B8	BSAIThink_Update	confirmed	Vtable 82003064 [4], instance [825E1FCC]: sets the grid up for the unit (MoveGrid_MarkEnemies, MoveGrid_SetupRange), AiPlan_Actions, then hands the plan to BSAIAct [825E2058]; the native version matched it on every call of a battle	claude
 821119E0	BSAIWarp_Setup	probable	Called by BSAIAct_Update on [825E2064]: +10 the acting state, +18 the unit, +20..+2F the position (16 bytes)	claude
 82111A00	BSAIWarp_Enter	probable	vtable 820030C4 [2], instance [825E2064]: phase +14 = 1	claude

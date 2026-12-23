@@ -178,6 +178,7 @@ address	status	note
 8210B8D8	native	AiTargets_ScoreActives: src/hooks/sf3_battlecombat_ai.cpp (retail only)
 8210BB40	native	AiTargets_ScoreSupport: src/hooks/sf3_battlecombat_ai.cpp (retail only)
 8210BF48	native	AiTargets_ListVisible: src/hooks/sf3_battlecombat_ai.cpp (retail only)
+8210C5D0	native	AiPlan_Actions: src/hooks/sf3_battlecombat_plan.cpp (retail only)
 8210C168	native	AiPlan_Offer: src/hooks/sf3_battlecombat_ai.cpp (retail only)
 821116B8	native	BSAIThink_Update: src/hooks/sf3_battlecombat_ai.cpp (retail only)
 82111A10	native	BSAIWarp_Update: src/hooks/sf3_battlecombat_ai.cpp (retail only)

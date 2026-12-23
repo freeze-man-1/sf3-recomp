@@ -513,7 +513,7 @@ unusable; the best is a real target first, then the higher score, then the lower
 distance sum of a plan's units, and the path steps the AI picks on the movement grid. The path search
 there takes a fourth argument, whether it may pass through tiles other units hold; the original
 passes it on from its caller's r6 or r7. The action state machines and the 20 KB decision routine
-8210C5D0 stay recompiled.
+8210C5D0 came later (see "Battle combat").
 - `SF3_NATIVE_BATTLEAI=check` keeps the originals and compares: 9 functions on random inputs once
   (27,000 cases), and every call the game makes (over 1,000 in a new game's first battle, 10 of the 20
   functions). No differences (2026-12-17). Three deliberate mistakes were planted and all were reported.
@@ -1734,10 +1734,10 @@ no longer decide anything).
 ## Battle combat: the AI, attacks and effects (2026-12-22)
 
 All 296 functions of 8210A020..8211CC58 (three areas: battle AI, battle actions, battle effects) have a
-name. 130 of them are readable C++ here; the rest were native before, except AiPlan_Actions. The code is in
+name, and all are native: 131 of them as readable C++ here, the rest from before. The code is in
 src/hooks/sf3_battlecombat*.cpp (lists in
 src/sites/retail/battlecombat_*_sites.h): `_ai` (the AI's states, targets, boost points, attack areas),
-`_plan` (empty: the place for the AI's decision), `_actions` (attacks, results, turn order, rewards), `_effects`
+`_plan` (the AI's decision, AiPlan_Actions), `_actions` (attacks, results, turn order, rewards), `_effects`
 (units flying and
 being pulled, effect tasks). `SF3_NATIVE_BATTLECOMBAT=off` runs only the originals.
 
@@ -1757,15 +1757,23 @@ original.
   runs both on made-up memory, arguments and call results (10,000 cases per function by default) and counts the
   original's branch targets reached; `--case K` repeats one. It takes about a minute for a group and needs no
   build of the game.
+- `plan` is one 20 KB function that random memory hardly gets into, so tools/tracecheck/planning.cpp makes up a small
+  battle for it (units, cells, tiles, shapes, skills) and answers its calls within their limits; one case in
+  eight stays random. Small locals side by side in its frame are listed with their sizes (trace::Locals).
+- A native version must not read a local again where the original kept it in a register: on the record it may
+  get a later value.
 - To use it for another area: write the code with sf3::traced's Load, Store, Call and Frame, list it in a sites
   file, and give tools/tracegen.py that list.
 - What it cannot tell: the made-up memory is random, so objects may overlap or be null. Differences only at addresses
   near 0, or where two pointers are the same object, are not mistakes; tracecheck counts those with an unaligned
   object apart. A native version run on its own is not timed or run on other threads by the check.
 - Planted mistakes (a wrong constant, unit, flag, or value in a local vector) are all found within 10,000 cases.
-- Results: offline, all 130 agree, apart from a few made-up cases with null or overlapping objects. In the
+- Results: offline, all 131 agree, apart from a few made-up cases with null or overlapping objects. In the
   game (POW Rescue, 25 minutes) 9.9 million calls of 100 of them gave no difference, and the same battle ran as
-  long with the native versions and no crash. The test driver did not win it. Not yet seen in the game, only
+  long with the native versions and no crash. AiPlan_Actions came after
+  that: over 10,000 made-up cases (six seeds) without a difference, at most 1,205 of its 1,230 branch targets reached
+  in one run; in the game the same battle once to its end checked (6 minutes, 5.2 million calls of 96 functions, no
+  difference) and once native (5 minutes, no crash). The driver won neither. The test driver did not win it. Not yet seen in the game, only
     offline: AttackArea_AddTiles, AttackArea_Line, AttackArea_LineTile, AttackLine_FirstUnit,
   AttackRange_LineTile, AttackRange_LineTiles, AttackShape_UnitAt, BSAIWarp_Update,
   BattleAttack_CollisionDamage, BattleAttack_CureAilment, BattleAttack_DelayedHit, BattleAttack_Heal,
@@ -1823,6 +1831,19 @@ colliding units and objects take damage), FxCallback is a timer that calls a fun
 (+11C) and the next (+118); the battle waits while FxTasks_IsBusy. A batch of hits (BattleFx_BeginHitBatch,
 _ApplyHit, _EndHitBatch) is sorted along the push, the farthest first, so pushed units do not run into each other.
 
-### Left recompiled
-AiPlan_Actions (8210C5D0, 20 KB in one function, two thirds of the AI area): the AI's whole decision. It can be done
-the same way, but is a piece of work of its own.
+### The AI's decision (AiPlan_Actions, 8210C5D0)
+In this order, for each decision (attacking and then walking away are two):
+1. The tiles in reach get a value (1 to 127, over bit 0: the unit is there). Each enemy whose attack reaches a tile
+   takes 1 to 10 off, by the damage it would do; boost points add. +5 danger starts at 40: +2 for each lower tile
+   beside it, more for closed or steep sides, less for allies beside it.
+2. After its attack a unit that may move again goes to a tile with a better value, but not if it fights at close range
+   and was hit. With standby ability 39 and under a quarter of its HP it uses that or keeps the gauge for it.
+3. It heals or cures itself if that is worth it: heals over 60% only at 40% HP or less, over 40% at 60%, others at 80%.
+4. Actions: the attack, the anti-air attack (4), the attack on the unit it launched (5), own skills (8 to 10) and
+   skills from equipment (11 to 13). An attack's score is its damage per gauge, up to 30% more for the target with the
+   least HP left, more for an ailment the target does not have. A defeat also counts by the harm that unit could do.
+5. Every tile an action can be done from is offered to AiPlan_Offer. Factors: 0.5 for a close attack from another
+   height, 1.05 for a launch or push the next attack can follow, 0.2 if it cannot or if the gauge does not come
+   out even, 1.2 to 1.4 for pushing a unit off a ledge, into an object or into another unit, 0.5 into an ally.
+6. The best action is taken, after a buff of its own if one helps. Else a support ability, else a walk: to the best
+   boost point, to the safest tile, or toward the nearest enemy.
