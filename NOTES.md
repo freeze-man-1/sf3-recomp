@@ -2317,3 +2317,14 @@ Open: one start froze (2026-12-22). On the way to the first battle, at "Cassius 
 game thread waited on a lock; no stacks were taken. It has not come back: 8 repeats, then 20 starts with
 SF3_NATIVE_BATTLECOMBAT=native and 20 with =off, all reached the battle. Whether it is this code or an older
 bug is unknown. If it happens again, take the stacks of every thread (gdb, thread apply all bt) first.
+
+## All five areas together: the test after the merge (2026-12-23)
+
+One battle per area in check mode (200 s each) on the merged build, 0 differences: battle UI 2.73 million calls,
+battle AI 2.8 million, screens 2.28 million, app data 1.3 million, world map 24,000. A tour of the HQ screens:
+world map 86,000 calls and screens 351,000, 0 differences, and once with everything native, no crash. A native
+battle of 45 minutes: 137 turns, all finished.
+
+A stuck enemy turn that is not a bug: a test script that writes a unit's position while that unit walks its path
+leaves BSAITurn waiting for ever (the game still draws). The recompiled original does the same
+(SF3_NATIVE_BATTLECOMBAT=off, on the third try). A script must not move the acting unit, [[825E1FC4]+C]+8E4.
