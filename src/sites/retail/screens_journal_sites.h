@@ -15,7 +15,6 @@ SF3_JOURNALED(sub_820D8EB0, 0x820D8EB0)  // MsgBoxManager_OpenMessage (varargs, 
 SF3_JOURNALED(sub_821FDEC0, 0x821FDEC0)  // (sprite font glyph draw)
 SF3_JOURNALED(sub_822009B0, 0x822009B0)  // (icon list loader helper)
 SF3_JOURNALED(sub_82200B00, 0x82200B00)  // (icon apply helper)
-SF3_JOURNALED(sub_820CCC70, 0x820CCC70)  // (scene light helper)
 SF3_JOURNALED(sub_821FF648, 0x821FF648)  // (cut-in animation loader helper)
 SF3_JOURNALED(sub_820E0188, 0x820E0188)  // (ghost draw helper)
 SF3_JOURNALED(sub_821F6790, 0x821F6790)  // (scene, layer name): the layer's animation state

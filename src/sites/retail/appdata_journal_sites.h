@@ -2,11 +2,6 @@
 // src/hooks/sf3_appdata.cpp calls: each gets a hook that only records the call for a journal check
 // (SF3_JOURNALED in src/hooks/sf3_journal.h) and runs the original.
 
-SF3_JOURNALED(sub_820CCF28, 0x820CCF28)  // FxManager_Clear
-SF3_JOURNALED(sub_820CD738, 0x820CD738)  // FxManager_Create
-SF3_JOURNALED(sub_820D3030, 0x820D3030)  // Roster_Build
-SF3_JOURNALED(sub_820D4820, 0x820D4820)  // MotionTable_LoadFile
-SF3_JOURNALED(sub_820D4B28, 0x820D4B28)  // MotionTable_Construct
 SF3_JOURNALED(sub_820DF8A0, 0x820DF8A0)  // called by a virtual table
 SF3_JOURNALED(sub_820E37A0, 0x820E37A0)  // called by a virtual table
 SF3_JOURNALED(sub_820E3990, 0x820E3990)  // Cursor_Update
@@ -189,3 +184,17 @@ SF3_JOURNALED(sub_822047E0, 0x822047E0)  // called by a virtual table
 SF3_JOURNALED(sub_822048B0, 0x822048B0)  // called by a virtual table
 SF3_JOURNALED(sub_82205E38, 0x82205E38)  // called by a virtual table
 SF3_JOURNALED(sub_82205F68, 0x82205F68)  // called by a virtual table
+SF3_JOURNALED(sub_8217DE40, 0x8217DE40)  // Camera_WorldToScreen
+SF3_JOURNALED(sub_821F7C40, 0x821F7C40)  // called by FxManager_LoadAll
+SF3_JOURNALED(sub_821F87C0, 0x821F87C0)  // called by FxManager_LoadAll
+SF3_JOURNALED(sub_821FABB0, 0x821FABB0)  // called by FxManager_LoadAll
+SF3_JOURNALED(sub_821FAFE0, 0x821FAFE0)  // called by FxManager_FreeTemporary
+SF3_JOURNALED(sub_821FB278, 0x821FB278)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FB330, 0x821FB330)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FB3E8, 0x821FB3E8)  // called by StageObjects_Update
+SF3_JOURNALED(sub_821FBF70, 0x821FBF70)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FC018, 0x821FC018)  // called by StageObjects_Update
+SF3_JOURNALED(sub_821FC090, 0x821FC090)  // called by StageObjects_DrawObjects
+SF3_JOURNALED(sub_821FC118, 0x821FC118)  // called by StageObjects_Unload
+SF3_JOURNALED(sub_821FC340, 0x821FC340)  // called by StageObjects_LoadStep
+SF3_JOURNALED(sub_821FC470, 0x821FC470)  // called by StageObjects_LoadStep
