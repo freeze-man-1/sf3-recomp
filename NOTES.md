@@ -2339,6 +2339,10 @@ battle of 45 minutes: 137 turns, all finished.
 A native battle won: victory, level-ups, the rank board, the dialogue after it and back to the HQ, no crash (the
 test script heals the party and sets the enemies to 1 HP).
 
+With AiPlan_Actions merged as well: 5 minutes of battle checked (4 million calls, 0 differences), 5 minutes native, and
+eight stops with SIGTERM during a battle, no crash report. The one left by a stop at the preparation menu (see
+"Battle combat") did not come back, but these stops were not at that menu.
+
 A stuck enemy turn that is not a bug: a test script that writes a unit's position while that unit walks its path
 leaves BSAITurn waiting for ever (the game still draws). The recompiled original does the same
 (SF3_NATIVE_BATTLECOMBAT=off, on the third try). A script must not move the acting unit, [[825E1FC4]+C]+8E4.
