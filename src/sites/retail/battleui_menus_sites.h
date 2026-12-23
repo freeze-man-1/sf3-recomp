@@ -1,0 +1,21 @@
+// sf3 - native battle stage and battle UI: 820E9F00..820EE600 (banners, the skill menu, the command wheel, turn and level displays). Bodies are in src/hooks/sf3_battleui_menus.cpp.
+// See battleui_sites.h for SF3_BATTLEUI(name, symbol, result).
+
+SF3_BATTLEUI(BattleNotice_Build, sub_820E9F68, None)
+SF3_BATTLEUI(BattleNotice_DrawText, sub_820EA1B8, None)
+SF3_BATTLEUI(FightBanner_Init, sub_820EA308, None)
+SF3_BATTLEUI(FightBanner_ReleaseTextures, sub_820EA330, None)
+SF3_BATTLEUI(FightBanner_Build, sub_820EA388, None)
+SF3_BATTLEUI(AbilityMenu_UpdateTransition, sub_820EA8D8, R3)
+SF3_BATTLEUI(AbilityMenu_Build, sub_820EA950, None)
+SF3_BATTLEUI(AbilityMenu_DrawList, sub_820EAB88, None)
+SF3_BATTLEUI(AbilityMenu_SetUnit, sub_820EAD78, None)
+SF3_BATTLEUI(AbilityMenu_SelectFirstUsable, sub_820EAE40, None)
+SF3_BATTLEUI(UHBoard_Update, sub_820EB018, None)
+SF3_BATTLEUI(UHBoard_IndexOfUnit, sub_820EB140, R3)
+SF3_BATTLEUI(UHBoard_ctor, sub_820EB1F8, R3)
+SF3_BATTLEUI(UHBoard_Build, sub_820EBA58, None)
+SF3_BATTLEUI(UnitInfoPanel_SetUnit, sub_820EBBF8, None)
+SF3_BATTLEUI(UnitInfoPanel_Update, sub_820EBCB0, None)
+SF3_BATTLEUI(CommandWheel_ClearButtons, sub_820EC1E0, None)
+SF3_BATTLEUI(CommandWheel_Reset, sub_820EC6E8, None)
