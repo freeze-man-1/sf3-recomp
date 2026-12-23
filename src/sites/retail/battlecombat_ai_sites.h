@@ -3,11 +3,20 @@
 
 // Hooked by sf3_battleqol.cpp, which calls these.
 #ifndef SF3_COMBAT_HOOKED
+SF3_COMBAT(BSAIMove_Enter, sub_8210A7D8, Void)
+SF3_COMBAT(BSAIThink_Update, sub_821116B8, Void)
 #endif  // SF3_COMBAT_HOOKED
 
 #ifndef SF3_COMBAT_WRAPPED
 
 // The states of a unit the AI moves.
+SF3_COMBAT(BSAIAct_Update, sub_8210A020, Void)
+SF3_COMBAT(BSAITarget_Enter, sub_8210A348, Void)
+SF3_COMBAT(BSAITarget_Update, sub_8210A528, Void)
+SF3_COMBAT(BSAIMove_Update, sub_8210A848, Void)
+SF3_COMBAT(BSAIWait_Update, sub_8210AA58, Void)
+SF3_COMBAT(BSAIWait_ShowRange, sub_8210AD08, Void)
+SF3_COMBAT(BSAIWarp_Update, sub_82111A10, Void)
 
 // What the AI weighs up.
 SF3_COMBAT(AiGrid_ThreatScores, sub_8210B0E0, Void)
@@ -18,6 +27,10 @@ SF3_COMBAT(AiTargets_ListVisible, sub_8210BF48, Void)
 SF3_COMBAT(AiPlan_Offer, sub_8210C168, Void)
 
 // The battle's start and the boost points on its map.
+SF3_COMBAT(BSBoostPoints_Update, sub_82111C28, Void)
+SF3_COMBAT(BSBattleStart_Update, sub_82111F58, Void)
+SF3_COMBAT(BSConditions_Enter, sub_821121A0, Void)
+SF3_COMBAT(BSConditions_Update, sub_821123B8, Void)
 SF3_COMBAT(BoostPoint_IsActive, sub_82112440, Int)
 SF3_COMBAT(BoostPoints_Load, sub_82112470, Int)
 SF3_COMBAT(BoostPoint_At, sub_82112620, Int)

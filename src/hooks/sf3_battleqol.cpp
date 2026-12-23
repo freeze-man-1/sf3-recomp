@@ -115,7 +115,9 @@ SF3_HOOKED(sub_82116DB8)  // BattleAttack_ApplyHit(attack, hit): an attack reach
 SF3_HOOKED(sub_82121D18)  // MapObject_SetOrb(object, on): the white item orb
 #undef SF3_HOOKED
 
-// The game's own part of ApplyHit, native (or the recompiled original): sf3_battlecombat.cpp.
+// The game's own part of three of these, native (or the recompiled original): sf3_battlecombat.cpp.
+extern "C" void sf3_combat_sub_8210A7D8(PPCContext&, u8*);
+extern "C" void sf3_combat_sub_821116B8(PPCContext&, u8*);
 extern "C" void sf3_combat_sub_82116DB8(PPCContext&, u8*);
 
 namespace {
@@ -726,14 +728,14 @@ REX_HOOK_RAW(sub_8210A7D8) {
   g_move_state = 0;
   g_pass.clear();
   StopWalk("the AI moves");
-  __imp__sub_8210A7D8(ctx, base);
+  sf3_combat_sub_8210A7D8(ctx, base);
 }
 
 REX_HOOK_RAW(sub_821116B8) {
   const bool was = t_ai_planning;
   t_ai_planning = true;
   g_ai_turn = true;
-  __imp__sub_821116B8(ctx, base);
+  sf3_combat_sub_821116B8(ctx, base);
   t_ai_planning = was;
 }
 

@@ -334,9 +334,8 @@ void EnvironmentHit(PPCContext& ctx, u8* base, uint32_t battle, uint32_t unit, u
 }
 
 void AddItem(u8* base, uint32_t attack, uint32_t item) {
-  const uint32_t count = Load32(base, attack + kItemCount);
-  Store32(base, attack + kItems + count * 4, item);
-  Store32(base, attack + kItemCount, count + 1);
+  Store32(base, attack + kItems + Load32(base, attack + kItemCount) * 4, item);
+  Store32(base, attack + kItemCount, Load32(base, attack + kItemCount) + 1);
 }
 bool HasItemRoom(const u8* base, uint32_t attack) { return LoadS32(base, attack + kItemCount) < kMaxItems; }
 

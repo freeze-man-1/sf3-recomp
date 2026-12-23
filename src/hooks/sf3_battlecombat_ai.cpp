@@ -1116,6 +1116,690 @@ void Native_AiPlan_Offer(PPCContext& ctx, u8* base) {
   Store8(base, plan + kPlanStep + 1, Load8(base, step + 1));
 }
 
+// ------------------------------------------------------------------------------------------------
+// The states of a unit the AI moves
+// ------------------------------------------------------------------------------------------------
+
+namespace {
+
+// BSAIAct (+14 the unit, see the top) and what BSAITarget and BSAIWait have in common.
+constexpr uint32_t kActUnit = 0x14, kActFollowed = 0x18, kActAttack = 0x1C, kActAbility = 0x20, kActAction = 0x24,
+                   kActTile = 0x28, kActDirection = 0x2C, kActStep = 0x30, kActPosition = 0x40;
+constexpr uint32_t kReturnTo = 0x14, kAimTile = 0x24, kAimDirection = 0x28;
+constexpr uint32_t kTargetUnit = 0x1C, kTargetAttack = 0x20;  // BSAITarget
+constexpr uint32_t kWaitAction = 0x1C, kWaitUnit = 0x20;      // BSAIWait
+enum ActPhase { kActDone = 1, kActUseAbility = 2, kActMove = 3, kActAttackTarget = 4, kActUseAction = 5 };
+
+// The range shown on the map: the units it covers.
+constexpr uint32_t kRangeCount = 0x10C, kRangeUnits = 0x110;
+
+uint32_t Phase(const u8* base, uint32_t state) { return Load32(base, state + kPhase); }
+void SetPhase(u8* base, uint32_t state, uint32_t phase) { Store32(base, state + kPhase, phase); }
+void Leave(PPCContext& ctx, u8* base, uint32_t state) {
+  SetPhase(base, state, 0);
+  SetNext(ctx, base, state, Load32(base, state + kReturnTo));
+}
+bool IsOutOrDown(const u8* base, uint32_t unit) { return (Load32(base, unit + kUnitOut) & kOutOrDown) != 0; }
+bool IsIdle(PPCContext& ctx, u8* base, uint32_t unit) { return Call(sub_8211EE70, ctx, base, unit) != 0; }
+void MarkActed(PPCContext& ctx, u8* base, uint32_t battle) {
+  Store32(base, battle + kFlags, Load32(base, battle + kFlags) | kFlagActed);
+  Call(sub_82114430, ctx, base, battle, 1);
+}
+
+// The camera follows the target; one that is not the unit on the target tile is let go.
+void LetGoOfOther(u8* base, uint32_t target) {
+  const uint32_t act = Load32(base, kStateAct), followed = Load32(base, act + kActFollowed);
+  if (target != 0 && followed != 0 && followed != target) Store32(base, act + kActFollowed, 0);
+}
+// How the range is shown: with the followed unit marked or without.
+uint32_t RangeMode(const u8* base) { return Load32(base, Load32(base, kStateAct) + kActFollowed) != 0 ? 9 : 8; }
+
+// The range on the map: whom it may cover (bits), the shapes and the colours (ARGB) of its layers.
+constexpr uint32_t kYellow = 0x80FFFF00, kRed = 0x80FF0000, kOrange = 0x80FFA000, kGreen = 0x8000FF00;
+struct Layers {
+  uint32_t shape, tile, direction, area_colour, colour, inner, inner_colour, outer, outer_colour;
+};
+constexpr uint32_t kCandidateCount = 0xA0, kCandidates = 0xB0, kMostCandidates = 0x40;  // locals of both callers
+void ListCandidates(PPCContext& ctx, u8* base, const Frame& f, uint32_t battle, bool map_objects) {
+  Store32(base, f.At(kCandidateCount), kMostCandidates);
+  Call(sub_82209D60, ctx, base, f.At(kCandidates), 0, kMostCandidates * 4);
+  Call(sub_821161C8, ctx, base, battle, f.At(kCandidateCount), f.At(kCandidates), 0, map_objects ? 1 : 0);
+}
+void ShowRange(PPCContext& ctx, u8* base, const Frame& f, uint32_t range, uint32_t unit, uint32_t whom, uint32_t mode,
+               const Layers& l) {
+  Store32(base, f.At(0x54), l.shape);
+  Store16(base, f.At(0x5E), uint16_t(l.tile));
+  Store32(base, f.At(0x64), l.direction);
+  Store32(base, f.At(0x6C), l.area_colour);
+  Store32(base, f.At(0x74), l.colour);
+  Store32(base, f.At(0x7C), l.inner);
+  Store32(base, f.At(0x84), l.inner_colour);
+  Store32(base, f.At(0x8C), l.outer);
+  Store32(base, f.At(0x94), l.outer_colour);
+  Call(sub_820F8500, ctx, base, range, unit, Load32(base, f.At(kCandidateCount)), f.At(kCandidates), whom, mode, 0,
+       unit + kUnitRow);
+}
+// An attack around a unit (shape 4 with no reach) turns it to its first target; the targets turn to the unit.
+void FaceEachOther(PPCContext& ctx, u8* base, uint32_t range, uint32_t unit, uint32_t shape) {
+  if (Load8(base, shape) == 4 && Load8(base, shape + 1) == 0)
+    Call(sub_820F66F0, ctx, base, unit, Load32(base, range + kRangeCount), range + kRangeUnits);
+  Call(sub_820F6688, ctx, base, Load32(base, range + kRangeCount), range + kRangeUnits, unit + kUnitPosition);
+}
+
+// Moves the state's unit a step on: to = where the way goes, from = where the unit is (positions).
+void MoveToward(PPCContext& ctx, u8* base, uint32_t agent, float dt, uint32_t to, uint32_t from, uint32_t way) {
+  const float x = LoadF32(base, to) - LoadF32(base, from), z = LoadF32(base, to + 8) - LoadF32(base, from + 8);
+  StoreF32(base, way, x);
+  StoreF32(base, way + 4, LoadF32(base, kZeroF));
+  StoreF32(base, way + 8, z);
+  StoreF32(base, way + 12, LoadF32(base, kZeroF));
+  Call(sub_820F5D58, ctx, base, agent, dt, way);
+}
+
+bool HasPosition(const u8* base, uint32_t position) {
+  const float none = LoadF32(base, kNoPosition);
+  return LoadF32(base, position) != none || LoadF32(base, position + 4) != none || LoadF32(base, position + 8) != none;
+}
+
+// BSAIAct's phase 3: walking, or for large units going straight to a position.
+void ActMove(PPCContext& ctx, u8* base, uint32_t state, uint32_t battle, uint32_t range) {
+  const auto unit = [&] { return Load32(base, state + kActUnit); };
+  const bool large = Call(sub_8211F200, ctx, base, unit()) != 0;
+  const bool walks = !large && Load32(base, state + kActStep) != 0;
+  if (!walks && !(large && HasPosition(base, state + kActPosition))) {
+    SetPhase(base, state, Load32(base, state + kActAction) != 0 ? kActUseAction : kActAttackTarget);
+    return;
+  }
+  if (!IsIdle(ctx, base, unit())) return;
+  if (range != 0) Call(sub_820F6850, ctx, base, range);
+  Call(sub_8211D7E0, ctx, base, unit(), -1);
+  const uint32_t flags = battle + kFlags;
+  if (Load32(base, flags) & kFlagActed) {
+    Store32(base, state + kActFollowed, 0);
+    Store32(base, flags, Load32(base, flags) | 0x08000000);
+    Call(sub_82114450, ctx, base, battle, Load32(base, flags) >> 25 & 1);
+    Store32(base, flags, Load32(base, flags) & ~0x04000000u);
+  } else {
+    Store32(base, flags, Load32(base, flags) | kFlagActed);
+  }
+  uint32_t next;
+  if (walks) {
+    next = kStateMove;
+    Call(sub_8210A7A8, ctx, base, Load32(base, next), state, unit(), Load32(base, state + kActStep));
+  } else if (Load32(base, state + kActAction) != 0) {
+    next = kStateStep;
+    Call(sub_8210AF00, ctx, base, Load32(base, next), state, unit(), state + kActPosition);
+  } else {
+    next = kStateWarp;
+    Call(sub_821119E0, ctx, base, Load32(base, next), state, unit(), state + kActPosition);
+  }
+  SetNext(ctx, base, state, Load32(base, next));
+}
+// Phase 2.
+void ActUseAbility(PPCContext& ctx, u8* base, uint32_t state, uint32_t battle, uint32_t range) {
+  if (Load32(base, state + kActAbility) == 0) return SetPhase(base, state, kActMove);
+  if (Call(sub_82115D10, ctx, base, battle) != 0) return SetPhase(base, state, kActDone);
+  if (!IsIdle(ctx, base, Load32(base, state + kActUnit))) return;
+  constexpr uint32_t kAbilityFlags = 0x14, kEndsTurn = 0x10000000;
+  if (Load32(base, Load32(base, state + kActAbility) + kAbilityFlags) & kEndsTurn) SetPhase(base, state, kActDone);
+  if (range != 0) Call(sub_820F6850, ctx, base, range);
+  Call(sub_82109D70, ctx, base, Load32(base, kStateAbility), state, Load32(base, state + kActUnit),
+       Load32(base, state + kActAbility));
+  SetNext(ctx, base, state, Load32(base, kStateAbility));
+}
+}  // namespace
+
+// (state): carries the AI's plan out, a phase at a time.
+void Native_BSAIAct_Update(PPCContext& ctx, u8* base) {
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  const uint32_t battle = Object(base, kTheBattle), range = Object(base, kRangeView), phase = Phase(base, state);
+  switch (phase) {
+    case kActDone:
+      if (Call(sub_82109FB8, ctx, base, Load32(base, state + kActUnit)) == 0) return;
+      SetNext(ctx, base, Load32(base, state + kParent), Load32(base, kStateTurnDone));
+      SetPhase(base, state, 0);
+      return;
+    case kActUseAbility: return ActUseAbility(ctx, base, state, battle, range);
+    case kActMove: return ActMove(ctx, base, state, battle, range);
+    case kActAttackTarget:
+    case kActUseAction: {
+      const bool attacks = phase == kActAttackTarget;
+      const uint32_t what = Load32(base, state + (attacks ? kActAttack : kActAction));
+      if (what == 0) {
+        SetPhase(base, state, 0);
+        SetNext(ctx, base, state, Load32(base, kStateThink));
+        return;
+      }
+      const uint32_t next = attacks ? kStateTarget : kStateWait;
+      Call(attacks ? sub_8210A320 : sub_8210AA28, ctx, base, Load32(base, next), Load32(base, kStateThink),
+           Load32(base, state + kActUnit), what, state + kActTile, Load32(base, state + kActDirection));
+      SetNext(ctx, base, state, Load32(base, next));
+      return;
+    }
+  }
+}
+
+// (state): shows the attack's range and the target's forecast.
+void Native_BSAITarget_Enter(PPCContext& ctx, u8* base) {
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x230);
+  const uint32_t hud = Object(base, kHudChances), battle = Object(base, kTheBattle), range = Object(base, kRangeView),
+                 units = Object(base, kUnits);
+  const uint32_t camera = Load32(base, Call(sub_820C0038, ctx, base) + kCamera), unit = Load32(base, battle + kActor);
+  Call(sub_82120890, ctx, base, units);
+  if (camera != 0) Call(sub_820C5D70, ctx, base, camera, unit + kUnitPosition);
+  SetPhase(base, state, 1);
+  ClearTimer(base, state + kTimer);
+  ListCandidates(ctx, base, f, battle, true);
+  const uint32_t target = UnitAt(ctx, base, units, LoadTile(base, state + kAimTile));
+  LetGoOfOther(base, target);
+
+  const uint32_t mode = RangeMode(base);
+  const uint32_t outer = Call(sub_8211F460, ctx, base, unit), inner = Call(sub_8211F470, ctx, base, unit);
+  const auto shape = [&] { return Call(sub_8211F478, ctx, base, unit, Load32(base, state + kTargetAttack)); };
+  const uint32_t whom = 2, direction = Load32(base, state + kAimDirection), tile = Load16(base, state + kAimTile);
+  ShowRange(ctx, base, f, range, unit, whom, mode,
+            {shape(), tile, direction, kYellow, kRed, inner, kOrange, outer, kYellow});
+  FaceEachOther(ctx, base, range, unit, shape());
+  Call(sub_820F3F98, ctx, base, target);
+  Store32(base, Load32(base, kStateAct) + kActFollowed, target);
+  Store32(base, hud + 4, 0);
+  Store32(base, hud + 0x174, 0);
+}
+
+// (state, dt): waits half a second (phase 1), attacks and waits for the end of it (2), after some attacks waits half
+// a second more (3), then lets the map's events run (4).
+void Native_BSAITarget_Update(PPCContext& ctx, u8* base) {
+  const uint32_t state = ctx.r3.u32, timer = state + kTimer;
+  const float dt = float(ctx.f1.f64);
+  Frame f(ctx, base, 0xC0);
+  const uint32_t range = Object(base, kRangeView), events = Object(base, kMapEvents), panel = Object(base, kTargetPanel),
+                 battle = Object(base, kTheBattle), units = Object(base, kUnits);
+  const auto unit = [&] { return Load32(base, state + kTargetUnit); };
+  if (LoadS32(base, range + kRangeCount) <= 0 && Call(sub_82109FB8, ctx, base, unit()) != 0) {
+    SetNext(ctx, base, Load32(base, state + kParent), Load32(base, kStateTurnDone));
+    SetPhase(base, state, 0);
+  }
+  const float time = LoadF32(base, timer), wait = LoadF32(base, kHalfF);
+  switch (Phase(base, state)) {
+    case 1: {
+      if (time < wait) return AddTime(base, timer, dt);
+      const uint32_t target = UnitAt(ctx, base, units, LoadTile(base, state + kAimTile));
+      MarkActed(ctx, base, battle);
+      Call(sub_8211FC78, ctx, base, unit());
+      Copy16(base, f.At(0x50), Call(sub_820CFE28, ctx, base, f.At(0x60), unit() + kUnitRow, range));
+      Call(sub_820F3DD8, ctx, base, panel, unit(), Load32(base, range + kRangeCount), range + kRangeUnits, target,
+           Load32(base, state + kTargetAttack), 0, f.At(0x50));
+      const uint32_t cost = Call(sub_82112A20, ctx, base, Load32(base, state + kTargetAttack));
+      Call(sub_8211D7E0, ctx, base, unit(), 0 - cost);
+      if (const uint32_t objects = Object(base, kMapObjects)) Call(sub_8211D340, ctx, base, objects);
+      return SetPhase(base, state, 2);
+    }
+    case 2: {
+      if (Load32(base, panel) != 0) {
+        Call(sub_820F3B70, ctx, base, panel, dt);
+        return;
+      }
+      const uint32_t followed = Load32(base, kStateAct) + kActFollowed;
+      if (const uint32_t target = Load32(base, followed); target != 0 && IsOutOrDown(base, target)) Store32(base, followed, 0);
+      if (!(Load32(base, battle) & kFlagWaitAtEnd)) return SetPhase(base, state, 4);
+      SetPhase(base, state, 3);
+      return ClearTimer(base, timer);
+    }
+    case 3: return time > wait ? SetPhase(base, state, 4) : AddTime(base, timer, dt);
+    case 4:
+      if (Call(sub_8212B208, ctx, base, events, dt) == 0) Leave(ctx, base, state);
+      return;
+  }
+}
+
+void Native_BSAIMove_Enter(PPCContext& ctx, u8* base) {
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x60);
+  Call(sub_82105200, ctx, base, state);
+  if (const uint32_t agent = Load32(base, kMoveAgent)) Store32(base, agent + 0x134, 1);
+}
+
+// (state, dt): walks along the grid's path (+58 the step it is on), then goes back to the state at +54.
+void Native_BSAIMove_Update(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kMoveUnit = 0x10, kMoveReturnTo = 0x54, kMoveStep = 0x58;
+  const uint32_t state = ctx.r3.u32;
+  const float dt = float(ctx.f1.f64);
+  Frame f(ctx, base, 0xD0);
+  const uint32_t terrain = Object(base, kTerrain), grid = Object(base, kGrid), goal = f.At(0x60), position = f.At(0x70),
+                 agent = Load32(base, kMoveAgent);
+  Call(sub_820C0038, ctx, base);
+  uint32_t step = Load32(base, state + kMoveStep);
+  if (step == 0) return SetNext(ctx, base, state, Load32(base, state + kMoveReturnTo));
+  Copy16(base, position, Load32(base, state + kMoveUnit) + kUnitPosition);
+  TileToWorld(ctx, base, terrain, LoadTile(base, step), goal);
+  if (Call(sub_8210A750, ctx, base, goal, position) == 0) {
+    MoveToward(ctx, base, agent, dt, goal, position, f.At(0x90));
+    Call(sub_82104D88, ctx, base, state);
+    return;
+  }
+  step = Call(sub_820F8B20, ctx, base, grid, Load32(base, state + kMoveStep));
+  Store32(base, state + kMoveStep, step);
+  if (step == 0) {
+    Call(sub_8211CD68, ctx, base, Load32(base, state + kMoveUnit), goal);
+    return;
+  }
+  TileToWorld(ctx, base, terrain, LoadTile(base, step), goal);
+  MoveToward(ctx, base, agent, dt, goal, position, f.At(0x80));
+}
+
+// (state): shows the range of the action the AI uses.
+void Native_BSAIWait_ShowRange(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kDataKind = 5, kDataEffect = 9, kDataValue = 0xC, kShape = 8;
+  constexpr uint32_t kKindSupport = 7, kEffectRevive = 0xF;
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x200);
+  const uint32_t units = Object(base, kUnits), battle = Object(base, kTheBattle), range = Object(base, kRangeView);
+  Call(sub_82120890, ctx, base, units);
+  const auto action = [&] { return Load32(base, state + kWaitAction); };
+  const uint32_t unit = Load32(base, battle + kActor);
+  uint32_t data = Load32(base, action()), whom = 2;
+  if (Load8(base, data + kDataKind) == kKindSupport) {
+    whom = Call(sub_820D3698, ctx, base, action()) != 0 ? 5 : 1;
+    data = Load32(base, action());
+    if (Load8(base, data + kDataKind) == kKindSupport && LoadS16(base, data + kDataValue) > 0) whom |= 8;
+    if (Load8(base, data + kDataEffect) == kEffectRevive) whom |= 0x10;
+  }
+  const bool helps = Load8(base, data + kDataKind) == kKindSupport || Load8(base, data + kDataEffect) == kEffectRevive;
+  ListCandidates(ctx, base, f, battle, false);
+  LetGoOfOther(base, UnitAt(ctx, base, units, LoadTile(base, range)));
+  ShowRange(ctx, base, f, range, unit, whom, RangeMode(base),
+            {action() + kShape, Load16(base, state + kAimTile), Load32(base, state + kAimDirection), kYellow,
+             helps ? kGreen : kRed, 0, 0, 0, 0});
+  FaceEachOther(ctx, base, range, unit, action() + kShape);
+}
+
+// (state, dt): once the unit is ready shows the action's name (phase 1), after half a second uses it on the units in
+// range (2), waits for its end (3), at times half a second more (4), and lets the map's events run (5).
+void Native_BSAIWait_Update(PPCContext& ctx, u8* base) {
+  const uint32_t state = ctx.r3.u32, timer = state + kTimer;
+  const float dt = float(ctx.f1.f64);
+  Frame f(ctx, base, 0x120);
+  const uint32_t panels = Object(base, kPanels), battle = Object(base, kTheBattle), range = Object(base, kRangeView),
+                 events = Object(base, kMapEvents);
+  const auto action = [&] { return Load32(base, state + kWaitAction); };
+  const auto unit = [&] { return Load32(base, state + kWaitUnit); };
+  const float time = LoadF32(base, timer), wait = LoadF32(base, kHalfF);
+  switch (Phase(base, state)) {
+    case 1: {
+      constexpr uint32_t kNamePanel = 0x1BC8;
+      if (Call(sub_8211EF10, ctx, base, unit()) == 0) return;
+      const uint32_t used = action();
+      SetPhase(base, state, 2);
+      ClearTimer(base, timer);
+      if (used != 0) Call(sub_820EF030, ctx, base, panels + kNamePanel, Load32(base, used));
+      return;
+    }
+    case 2: {
+      if (time < wait) return AddTime(base, timer, dt);
+      const uint32_t used = action(), targets = f.At(0x60);
+      const int32_t count = LoadS32(base, range + kRangeCount);
+      if (used == 0 || count <= 0) return Leave(ctx, base, state);
+      Call(sub_82209D60, ctx, base, targets, 0, 0x80);
+      uint32_t n = 0;
+      for (int32_t i = 0; i < count; ++i) {
+        const uint32_t object = Load32(base, range + kRangeUnits + uint32_t(i) * 4);
+        if (Load32(base, object + kUnitOnMap) == 1) Store32(base, targets + n++ * 4, object);
+      }
+      if (n == 0) return Leave(ctx, base, state);
+      Call(sub_82115150, ctx, base, battle, unit(), used);
+      MarkActed(ctx, base, battle);
+      Call(sub_8211FC78, ctx, base, unit());
+      if (Load8(base, Load32(base, action()) + 6) != 0) Call(sub_820F6538, ctx, base);
+      Store32(base, f.At(0x54), 0);
+      Call(sub_82127BF8, ctx, base, Load32(base, kActionPlayer), action(), unit(), n, targets, range,
+           Load32(base, range + 4), 0);
+      return SetPhase(base, state, 3);
+    }
+    case 3:
+      Call(sub_82127E98, ctx, base, Load32(base, kActionPlayer), dt);
+      if (Load32(base, Load32(base, kActionPlayer) + 0xC) != 0) return;
+      if (!(Load32(base, battle) & kFlagWaitAtEnd)) return SetPhase(base, state, 5);
+      SetPhase(base, state, 4);
+      return ClearTimer(base, timer);
+    case 4: return time > wait ? SetPhase(base, state, 5) : AddTime(base, timer, dt);
+    case 5:
+      if (Call(sub_8212B208, ctx, base, events, dt) == 0) Leave(ctx, base, state);
+      return;
+  }
+}
+
+// (state): the unit vanishes (phases 1 and 2), appears at its new place (3) and is idle again (4).
+void Native_BSAIWarp_Update(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kWarpReturnTo = 0x10, kWarpPhase = 0x14, kWarpUnit = 0x18, kWarpPosition = 0x20;
+  constexpr uint32_t kVanish = 8, kVanished = 9, kAppear = 0xA;
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x70);
+  const uint32_t camera = Load32(base, Call(sub_820C0038, ctx, base) + kCamera);
+  const auto unit = [&] { return Load32(base, state + kWarpUnit); };
+  switch (Load32(base, state + kWarpPhase)) {
+    case 1:
+      if (!IsIdle(ctx, base, unit())) return;
+      Call(sub_82120EE8, ctx, base, unit() + kUnitMotion, kVanish);
+      Store32(base, state + kWarpPhase, 2);
+      return;
+    case 2:
+      if (Load32(base, unit() + kUnitAction) != kVanished) return;
+      Call(sub_8211CD68, ctx, base, unit(), state + kWarpPosition);
+      if (camera != 0) Call(sub_820C5D70, ctx, base, camera, state + kWarpPosition);
+      Store32(base, state + kWarpPhase, 3);
+      return;
+    case 3:
+      if (Load32(base, unit() + kUnitAction) == kAppear) Store32(base, state + kWarpPhase, 4);
+      return;
+    case 4:
+      if (!IsIdle(ctx, base, unit())) return;
+      Store32(base, state + kWarpPhase, 0);
+      SetNext(ctx, base, state, Load32(base, state + kWarpReturnTo));
+      return;
+  }
+}
+
+namespace {
+
+// A unit's order from the map's events: +4 a list of tiles it goes to and holds, +8 it gives them up for an enemy.
+enum Goal { kNoGoal = 0, kHoldTiles = 1, kGoToTiles = 2, kEnemyInReach = 3 };
+
+// Whether the unit can reach the tile of an enemy it sees. Uses the caller's frame.
+bool EnemyInReach(PPCContext& ctx, u8* base, const Frame& f, uint32_t grid, uint32_t unit) {
+  constexpr uint32_t kMost = 0x1A;
+  const uint32_t count_at = f.At(0x58), list = f.At(0x90);
+  Call(sub_820F9BE0, ctx, base, grid, unit, unit + kUnitPosition);
+  Call(sub_820F9F28, ctx, base, grid, unit, unit + kUnitPosition, 1, 1);
+  Store32(base, count_at, kMost);
+  Call(sub_82209D60, ctx, base, list, 0, kMost * 4);
+  Call(sub_8210BF48, ctx, base, unit, count_at, list);
+  const int32_t count = LoadS32(base, count_at);
+  for (int32_t i = 0; i < count; ++i) {
+    const Tile t = LoadTile(base, Load32(base, list + uint32_t(i) * 4) + kUnitRow);
+    const uint32_t cell = Call(sub_820F8A10, ctx, base, grid, t.row, t.column);
+    if (cell != 0 && (Load8(base, cell + 3) & 0x80)) return true;
+  }
+  return false;
+}
+uint32_t FindTileList(PPCContext& ctx, u8* base, uint32_t lists, uint32_t id) {
+  return Call(sub_820CB378, ctx, base, lists, id, 0, Load32(base, lists + 8) - 1);
+}
+}  // namespace
+
+// (state): sets the movement grid up for the unit whose turn it is, plans, and hands the plan to BSAIAct.
+void Native_BSAIThink_Update(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kPlanning = 0x30, kPathStart = 0x1AC;
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x160);
+  const uint32_t tile = f.At(0x50), step_at = f.At(0x54), position = f.At(0x60), plan = f.At(0x70);
+  Store8(base, tile, 0xFF);
+  Store8(base, tile + 1, 0xFF);
+  Store32(base, step_at, 0);
+  for (uint32_t i = 0; i < 12; i += 4) StoreF32(base, position + i, LoadF32(base, kNoPosition));
+  for (uint32_t i = 0; i < 0x14; i += 4) Store32(base, plan + i, 0);
+  const uint32_t grid = Object(base, kGrid), terrain = Object(base, kTerrain), lists = Object(base, kTileLists),
+                 act = Load32(base, kStateAct), unit = Load32(base, Object(base, kTheBattle) + kActor);
+
+  uint32_t step = 0;
+  if (!IsOutOrDown(base, unit) && Load32(base, unit + kUnitSide) != 0) {
+    uint32_t goal = kNoGoal, on_tile = 0, tiles = 0;
+    const uint32_t order = Load32(base, unit + kUnitOrder);
+    if (order != 0 && LoadS32(base, order + 4) > 0 && LoadS32(base, unit + kUnitOrderDelay) <= 0)
+      tiles = FindTileList(ctx, base, lists, Load32(base, order + 4));
+    if (tiles != 0) {
+      on_tile = Call(sub_82128B98, ctx, base, unit, Load32(base, order + 4));
+      if (Load32(base, order + 8) != 0 && EnemyInReach(ctx, base, f, grid, unit)) {
+        Call(sub_8211E5D0, ctx, base, unit);
+        goal = kEnemyInReach;
+      } else {
+        goal = on_tile != 0 ? kHoldTiles : kGoToTiles;
+      }
+    }
+
+    Call(sub_820F9BE0, ctx, base, grid, unit, unit + kUnitPosition);
+    if (goal == kHoldTiles) {
+      // No attack from the tiles it holds.
+      const uint32_t first = Load32(base, tiles + 4), end = first + uint32_t(LoadS16(base, tiles + 2)) * 4;
+      for (uint32_t entry = first; entry != end; entry += 4) {
+        const Tile t = LoadTile(base, entry);
+        const uint32_t cell = Call(sub_820F8A58, ctx, base, grid, t.row, t.column);
+        if (cell != 0) Store8(base, cell + 2, Load8(base, cell + 2) | 0x20);
+      }
+    }
+    Call(sub_820F9F28, ctx, base, grid, unit, unit + kUnitPosition, 1, goal != kHoldTiles ? 1 : 0);
+    Call(sub_820FA400, ctx, base, grid, unit);
+
+    Store32(base, state + kPlanning, 0);
+    Call(sub_8210C5D0, ctx, base, state, goal, on_tile, plan, step_at, tile);
+    Store32(base, state + kPlanning, 1);
+    if (const int32_t delay = LoadS32(base, unit + kUnitOrderDelay); delay > 0)
+      Store32(base, unit + kUnitOrderDelay, uint32_t(delay - 1));
+
+    if (const Tile t = LoadTile(base, tile); t.row >= 0 && t.column >= 0) {
+      TileToWorld(ctx, base, terrain, t, position);
+    } else {
+      step = Load32(base, step_at);
+      if (step != 0 && Call(sub_8211F200, ctx, base, unit) != 0) {
+        // A large unit does not walk: it goes straight to the path's end.
+        if (const uint32_t goal_step = Load32(base, grid + kPathStart))
+          TileToWorld(ctx, base, terrain, LoadTile(base, goal_step), position);
+        step = 0;
+      }
+    }
+  }
+  Call(sub_82109E80, ctx, base, act, unit, plan, step, position);
+  SetNext(ctx, base, state, act);
+}
+
+// ------------------------------------------------------------------------------------------------
+// The battle's start
+// ------------------------------------------------------------------------------------------------
+
+namespace {
+constexpr uint32_t kShownEffect = 0x975E0;
+constexpr uint32_t kStartWaitF = 0x82001B28;
+
+uint32_t BoostRecords(const u8* base, uint32_t table) { return table + Load32(base, Load32(base, table) + 4); }
+int32_t BoostCount(const u8* base, uint32_t table) { return LoadS32(base, BoostRecords(base, table) + 8); }
+
+struct UnitRange {
+  uint32_t begin, end;
+};
+UnitRange AllUnits(const u8* base, uint32_t units) {
+  const uint32_t first = Load32(base, units + 0xC);
+  return {first, first + Load32(base, units + 8) * kUnitSize};
+}
+
+void PlayAt(PPCContext& ctx, u8* base, uint32_t effect, uint32_t unit) {
+  Call(sub_82176720, ctx, base, effect, unit + kUnitPosition, 0);
+}
+
+// Gives the unit on a boost point, or its whole side, what the point gives. False if there is nothing to give.
+bool GiveBoost(PPCContext& ctx, u8* base, uint32_t point, uint32_t unit, uint32_t units, uint32_t battle, uint32_t loader) {
+  enum { kHp, kSideHp, kSp, kSideSp, kGauge, kLeaderPoints };
+  const auto type = [&] { return Load32(base, point + 4); };
+  switch (type()) {
+    case kHp: Call(sub_821156A8, ctx, base, battle, 0, unit, 50, 1); break;
+    case kSp:
+      Call(sub_8211D7F0, ctx, base, unit, 100);
+      Call(sub_820E87C8, ctx, base, unit, 100);
+      break;
+    case kGauge:
+      Call(sub_8211D7E0, ctx, base, unit, 3);
+      Call(sub_820E8790, ctx, base, unit, 3);
+      break;
+    case kLeaderPoints:
+      if (Load32(base, unit + kUnitSide) != 1) return false;
+      Call(sub_821143D8, ctx, base, battle, 100);
+      Call(sub_820E8800, ctx, base, unit, 100);
+      break;
+    case kSideHp:
+    case kSideSp: {
+      const UnitRange all = AllUnits(base, units);
+      for (uint32_t ally = all.begin; ally != all.end; ally += kUnitSize) {
+        if (Load32(base, ally + kUnitOut) != 0 || Call(sub_8211CCC8, ctx, base, ally, unit) == 0) continue;
+        if (type() == kSideHp) {
+          Call(sub_821156A8, ctx, base, battle, 0, ally, 20, 1);
+        } else if (type() == kSideSp) {
+          Call(sub_8211D7F0, ctx, base, ally, 50);
+          Call(sub_820E87C8, ctx, base, ally, 50);
+        }
+        PlayAt(ctx, base, Call(sub_821762E8, ctx, base, kShownEffect), ally);
+      }
+      return true;
+    }
+    default: return false;
+  }
+  PlayAt(ctx, base, Call(sub_820CCFA8, ctx, base, loader, kShownEffect), unit);
+  return true;
+}
+}  // namespace
+
+// (state, dt): at the start of a round, one boost point (+14) after the other: gives its boost and shows it a second.
+void Native_BSBoostPoints_Update(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kIndex = 0x14, kOrderIndex = 0x8EC;
+  const uint32_t state = ctx.r3.u32, timer = state + kTimer;
+  const float dt = float(ctx.f1.f64);
+  Frame f(ctx, base, 0xA0);
+  const uint32_t table = Object(base, kBoostPoints), units = Object(base, kUnits), battle = Object(base, kTheBattle);
+  const uint32_t camera = Load32(base, Call(sub_820C0038, ctx, base) + kCamera), loader = Load32(base, kLoader);
+  Call(sub_820C0038, ctx, base);
+  const uint32_t point = Call(sub_820CB220, ctx, base, BoostRecords(base, table) + 4, Load32(base, state + kIndex));
+  if (Load32(base, battle + kOrderIndex) != 0) return SetNext(ctx, base, state, Load32(base, kStateNextUnit));
+
+  const uint32_t phase = Phase(base, state);
+  if (phase == 2) {
+    if (LoadF32(base, timer) < LoadF32(base, kOneF)) return AddTime(base, timer, dt);
+    Call(sub_82111BD8, ctx, base, state);
+    return;
+  }
+  if (phase != 1) return;
+  uint32_t unit = 0;
+  if (LoadS32(base, state + kIndex) < BoostCount(base, table) && point != 0 && Call(sub_82112440, ctx, base, point) != 0)
+    unit = UnitAt(ctx, base, units, LoadTile(base, point));
+  if (unit != 0 && GiveBoost(ctx, base, point, unit, units, battle, loader)) {
+    Call(sub_820C5D70, ctx, base, camera, unit + kUnitPosition);
+    SetPhase(base, state, 2);
+    ClearTimer(base, timer);
+  } else if (Phase(base, state) == 1) {
+    ClearTimer(base, timer);
+    Call(sub_82111BD8, ctx, base, state);
+  }
+}
+
+// (state, dt): the banner (phase 1), the units appear (2), abilities that work from the start and the boost points
+// are turned on, and after a moment (3) the victory conditions are shown.
+void Native_BSBattleStart_Update(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kBanner = 0x48, kStartTimer = 0x14, kLeader = 0xA2C, kFromTheStart = 5, kAppear = 9;
+  const uint32_t state = ctx.r3.u32, timer = state + kStartTimer;
+  const float dt = float(ctx.f1.f64);
+  Frame f(ctx, base, 0xA0);
+  const uint32_t battle = Object(base, kTheBattle), units = Object(base, kUnits), events = Object(base, kMapEvents);
+  const bool banner_over = Call(sub_820EA738, ctx, base, Object(base, kPanels) + kBanner, dt) != 0;
+  switch (Phase(base, state)) {
+    case 1: {
+      if (!banner_over) return;
+      if (events != 0) Store32(base, events + 0x40, 1);
+      const UnitRange all = AllUnits(base, units);
+      for (uint32_t unit = all.begin; unit != all.end; unit += kUnitSize)
+        Call(sub_82120EE8, ctx, base, unit + kUnitMotion, kAppear);
+      SetPhase(base, state, 2);
+      constexpr uint32_t kCue = 0x820020EC;  // "5010083"
+      Call(sub_8217D238, ctx, base, Load32(base, kAudio), kCue, 0, 0);
+      return;
+    }
+    case 2: {
+      if (Call(sub_82120940, ctx, base, units, 2) == 0) return;
+      const uint32_t panels = Object(base, kPanels);
+      Store32(base, panels + 8, 1);
+      Store32(base, panels + 0x14, 0);
+      bool any = false;
+      const UnitRange all = AllUnits(base, units);
+      for (uint32_t unit = all.begin; unit != all.end; unit += kUnitSize) {
+        const uint32_t slots = Call(sub_8211F338, ctx, base, unit), end = slots + Call(sub_8211F328, ctx, base, unit) * 4;
+        for (uint32_t slot = slots; slot < end; slot += 4) {
+          const uint32_t ability = Load32(base, slot);
+          if (Load8(base, ability + 3) != kFromTheStart) continue;
+          Call(sub_820F3390, ctx, base, unit, ability, Load32(base, unit + kUnitOut) == 0 ? 1 : 0);
+          any = true;
+        }
+      }
+      const uint32_t table = Object(base, kBoostPoints), leader = Load32(base, battle + kLeader);
+      const bool boosts = leader != 0 && !IsOutOrDown(base, leader);
+      Store32(base, table + 4, boosts ? 1 : 0);
+      const bool waits = any && boosts && BoostCount(base, table) > 1;
+      StoreF32(base, timer, LoadF32(base, waits ? kZeroF : kStartWaitF));
+      return SetPhase(base, state, 3);
+    }
+    case 3:
+      if (LoadF32(base, timer) < LoadF32(base, kStartWaitF)) return AddTime(base, timer, dt);
+      SetPhase(base, state, 0);
+      return SetNext(ctx, base, Load32(base, state + kParent), Load32(base, kStateConditions));
+  }
+}
+
+// (state): makes the turn order, puts the cursor on the map's first tile of interest (or on the leader) and opens the
+// panel with the victory conditions.
+void Native_BSConditions_Enter(PPCContext& ctx, u8* base) {
+  constexpr uint32_t kStage = 0xB4, kStageTiles = 0x78, kScript = 0xBC, kLeaderId = 0xE7, kConditions = 0x6C;
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0xC0);
+  const uint32_t position = f.At(0x60), facing = f.At(0x70);
+  const uint32_t battle = Object(base, kTheBattle), units = Object(base, kUnits);
+  Call(sub_82116838, ctx, base, battle);
+  Call(sub_82114750, ctx, base, battle);
+
+  uint32_t tile = 0;
+  if (const uint32_t id = Load32(base, Load32(base, Call(sub_820C0038, ctx, base) + kStage) + kStageTiles)) {
+    const uint32_t list = FindTileList(ctx, base, Object(base, kTileLists), id);
+    if (list != 0 && Load16(base, list + 2) != 0) tile = Load32(base, list + 4);
+  }
+  if (tile != 0) {
+    TileToWorld(ctx, base, Object(base, kTerrain), LoadTile(base, tile), position);
+    Copy16(base, facing, Call(sub_821286F0, ctx, base, f.At(0x80), tile));
+  } else {
+    uint32_t unit = FindTileList(ctx, base, units, kLeaderId);
+    if (unit == 0) unit = Load32(base, battle + kActor);
+    if (unit != 0) {
+      Copy16(base, position, unit + kUnitPosition);
+      Copy16(base, facing, unit + 0x20);
+    }
+  }
+  const uint32_t at = Aligned(Load32(base, kMapCursor) + 0x20);
+  const float x = LoadF32(base, position), y = LoadF32(base, position + 4), z = LoadF32(base, position + 8);
+  StoreF32(base, at, x);
+  StoreF32(base, at + 4, y);
+  StoreF32(base, at + 8, z);
+  StoreF32(base, at + 12, LoadF32(base, kZeroF));
+  Call(sub_8212FFA8, ctx, base, Load32(base, kMapCursor));
+  Call(sub_8212FA50, ctx, base, Load32(base, kMapCursor), LoadF32(base, facing), LoadF32(base, facing + 8), 1);
+
+  const uint32_t events = Object(base, kMapEvents);
+  const uint32_t script = Load32(base, Load32(base, Call(sub_820C0038, ctx, base) + kScript) + 0x7738);
+  Store32(base, state + 0x10, Load32(base, Object(base, kPanels) + 4));
+  Store32(base, Object(base, kPanels) + 8, 3);
+  Store32(base, Object(base, kPanels) + 0x14, 0);
+  Call(sub_8212F1C0, ctx, base, Object(base, kConditionTiles));
+  const auto value = [&](uint32_t which) {
+    return Call(sub_821297F8, ctx, base, events, Load32(base, Load32(base, events + kConditions) + which));
+  };
+  const uint32_t defeat = value(4), victory = value(0);
+  Call(sub_820EA088, ctx, base, Object(base, kPanels) + 0x18, Load32(base, Load32(base, script + 4) + 0x34) + 4, victory,
+       defeat);
+}
+
+// (state): when the panel is closed, on to the cursor.
+void Native_BSConditions_Update(PPCContext& ctx, u8* base) {
+  const uint32_t state = ctx.r3.u32;
+  Frame f(ctx, base, 0x80);
+  if (Call(sub_820EA108, ctx, base, Object(base, kPanels) + 0x18) == 0) return;
+  CopyVector(base, f.At(0x50), Load32(base, kMapCursor) + 0x20);
+  Call(sub_82101B30, ctx, base, Load32(base, kStateCursor), f.At(0x50), Load32(base, kStateSelect));
+  SetNext(ctx, base, state, Load32(base, kStateCursor));
+}
+
 }  // namespace sf3::combat
 
 #endif  // SF3_RETAIL
