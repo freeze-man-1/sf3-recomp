@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.5
+
+- **Much more of the game is native code:** 82% of the game's own code by size, up from 28% in 0.1.4. New in this
+  version: the world map, missions, title and party select; dialogue, message boxes and the shared screens; the battle
+  AI, attacks and effects; the battle stage and its screens; saves, settings and the application itself. The game
+  should play as before: the native code was compared with the original as it ran, with no differences left.
+- [NOTES.md](NOTES.md) describes the code and what was tested. Some rarely used parts, such as healing and buffs in
+  battle and the ending, have not been seen in a full game yet.
+- **Known problems:** in testing the game froze once at "Cassius has joined the party" and once left a crash report
+  while closing. Neither came back in many tries. If the game freezes or crashes, please report it with the log, and
+  say what you were doing. Save often.
+- This version is built anew on your PC the first time, as every update is (about 10 minutes).
+
 ## 0.1.4
 
 - **A QoL tab** in the launcher and the in-game menu, for the battle options below. Each is on by default and can
