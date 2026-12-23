@@ -1953,5 +1953,5 @@ Left as recompiled code:
   colour packing with saturation.
 - 820CC5F0 CDescriptionManager_Destructor and 820CD108 FxManager_Destruct: run only when the globals are
   deleted at shutdown, which no test session reaches.
-- 820C0038 GlobalManager_Get and 820C7428 Input_Update: hooked for other work (sf3_teststate.cpp,
-  sf3_battleqol.cpp).
+- 820C0038 GlobalManager_Get, 820C7428 Input_Update and 8217BFF0 TileHighlight_Add: hooked for other work
+  (sf3_teststate.cpp, sf3_battleqol.cpp, sf3_battlemove.cpp).
