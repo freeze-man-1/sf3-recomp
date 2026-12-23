@@ -43,6 +43,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 
 // The functions themselves: originals and hooked symbols.
 #define SF3_TABLE(name, symbol)                                 \
@@ -1603,6 +1604,8 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
   if (!called.test_and_set()) REXLOG_INFO("[sf3 tables] first call: " #name);
 #define SF3_TABLE(name, symbol)                                \
   REX_HOOK_RAW(symbol) {                                       \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     if (!UseNative()) return __imp__##symbol(ctx, base);       \
     SF3_FIRST_CALL(name)                                       \
     Native_##name(ctx, base);                                  \
@@ -1610,6 +1613,8 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
 #define SF3_TABLE_ENUM SF3_TABLE
 #define SF3_TABLE_ROW(name, symbol)                                                                \
   REX_HOOK_RAW(symbol) {                                                                           \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     if (GetMode() == Mode::kCheck && t_native_load == 0)                                           \
       return CheckRow(#name, __imp__##symbol, Native_##name, ctx, base);                           \
     if (!UseNative()) return __imp__##symbol(ctx, base);                                           \
@@ -1618,6 +1623,8 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
   }
 #define SF3_CHECKED(check, name, symbol)                                                           \
   REX_HOOK_RAW(symbol) {                                                                           \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     MaybeSelfTest(ctx, base);                                                                      \
     if (GetMode() == Mode::kCheck && t_native_load == 0)                                           \
       return check(#name, __imp__##symbol, InNativeLoad<Native_##name>, ctx, base);                \

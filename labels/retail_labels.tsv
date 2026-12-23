@@ -323,15 +323,273 @@ address	name	status	evidence	source
 820D4C58	MotionPlayer_SetVtable	confirmed	Native version gives the same results as the original	claude
 820D4CC8	MotionPlayer_Stop	confirmed	Native version gives the same results as the original	claude
 820D4CFC	EmptyFunction	confirmed	Single blr	claude
+820D4E10	DialogTextPlayer_Start	probable	(player at DSM+0xD38) sets line index +1C=-1, clears the text (DialogText_SetText(+20,0)), loads the first line (820D4D88), state +8=1	claude
+820D4E68	DialogTextPlayer_Advance	probable	state +4: 0 -> next line via 820D4D88 (returns 1 if one started), 1 (typing) -> DialogText_ShowAll; called on A in DialogScenarioManager_Update	claude
+820D4EC8	Dialog_PlayVoiceCue	probable	"sprintf(""%d"", id), 8217D898/8217D9D0 (MEDIA\SFX\ .wav loader) on [825E2834], then Sf3Audio_PlayCue(id, id/100000==17)"	claude
+820D4F50	DialogScenarioManager_BindUI	confirmed	"FindChild (vtable +14) ""BG"", ""DialogBox_Text"", ActorImage_%02d, ActorImage_Gone_%02d, ActorName_%02d, ActorName_%02d_Text (x2), ""Button""; vtable +24 ""Dialog.uia""; +10AC=[root+770]; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820D5130	DialogScenarioManager_UpdateActorAnims	confirmed	per actor slot (2): plays ActorImage_%02d / ActorImage_Gone_%02d through 821F7150 on +10AC with dt +10B8, releases the old texture (+1094) via [825E89E0] vtable +44; returns 1 when all done (+10BC); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D5250	DialogScenarioManager_DrawVoiceId	probable	"swprintf(L""%d"", line record +4) and draws it with 821788B8 at the DialogBox_Text node position, only while text player state <2"	claude
+820D5308	DialogScenarioManager_Start	probable	(mgr, scenario id) stores id at +D14, state 0, takes input focus (Input_SetField124) into +1C; called by EventSequence_Update for ids 17xxxxx-19xxxxx	claude
+820D5358	DialogScenarioManager_Finish	confirmed	restores the saved BGM name (+10E0) via Sf3Audio_PlayBgmWma when +D08 set, stops voice (8217D650/8217DB60), next state 6; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D53F8	DialogScenarioManager_IsFinished	probable	returns state +4 == 6; EventSequence_Update polls [GlobalManager+F0]	claude
+820D5410	DialogResource_IsLoaded	probable	(mgr, handle) handle!=0 && [825E89E0] vtable +58(handle)==0 -> 1	claude
+820D5460	DialogScenarioManager_ReleaseScenarioFile	probable	releases +108C through [825E89E0] vtable +54 and clears it	claude
+820D54B8	DialogScenarioManager_ReleaseTextures	confirmed	releases +1090 (background) and the 2x3 actor texture handles at +1094 through [825E89E0] vtable +44; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D5540	DialogScenarioManager_LoadScenarioFile	probable	ResourcePath_Format(+D14, 0) then [825E89E0] vtable +50 -> +108C	claude
+820D5588	DialogScenarioManager_PlayLineVoice	probable	(mgr, line) stops audio, plays the line record's +4 cue through Dialog_PlayVoiceCue if non-zero	claude
+820D55E8	DialogScenarioManager_Draw	confirmed	UINode_GetRootAndDispatch on the scene in states 2-5; draws the line text (+EE8) at DialogBox_Text and the two actor names (+CFC) with 821788B8; DrawVoiceId when +D0C; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D5748	DialogScenarioManager_Cleanup	probable	clears +D50, table +D10 vtable +8 (clear), ReleaseScenarioFile, ReleaseTextures	claude
+820D57A0	DialogScenarioManager_LoadNextActorTextures	confirmed	"for the next line's two actors: ResourcePath_Format(id, 4) (""%s%sUN%0*d%s"") and [825E89E0] vtable +40 into +109C; releases pending ones if +10BC; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820D5878	DialogScenarioManager_AreActorTexturesLoaded	confirmed	loops the 2 handles at +109C with DialogResource_IsLoaded; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D58C8	DialogScenarioManager_Constructor	confirmed	821DDD10(this,6) state base, vtable 82001844, 3 x 0x43C UI text objects at +48 (821FDF08), table +D10 (820D6698), text player +D38 (820D4D00), memset +1090 0x1C; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D5988	DialogScenarioManager_Destructor	probable	vtable 82001844, Cleanup, MotionPlayer_SetVtable(+D38), DialogScenarioTable_Destructor(+D10), 821FDB18 on the 3 UI text objects	claude
+820D59E8	DialogScenarioManager_StartLineAudio	confirmed	"on line 0 with a BGM id (+D1C): saves current BGM name (8217DBC8) to +10E0, fades (8217D628), Sf3Audio_PlayBgmWma(""%d""); then PlayLineVoice; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820D5AA8	DialogScenarioManager_LoadTextures	probable	"background ResourcePath_Format(+D18, 3) (""BG\"") through [825E89E0] vtable +40 -> +1090, then LoadNextActorTextures"	claude
+820D5B10	DialogScenarioManager_AreTexturesLoaded	probable	background +1090 and the actor textures loaded	claude
+820D5B68	DialogScenarioManager_ShowLine	confirmed	swaps actor textures, sets textures on ActorImage nodes (821FDE20/821FE270), dims the inactive speaker (vtable +54 colour 7F/FF), plays ActorImage/ActorImage_Gone anims (821F7720/821F6FF8/821F7150), next state 3 or StartLineAudio on the last line; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D5FF0	DialogScenarioManager_OnEnterState	confirmed	vtable 82001844 slot 0; switch on state: 0 memset+LoadScenarioFile, 1 LoadTextures, 3 LoadNextActorTextures, 4 StartLineAudio, 6 MotionPlayer_Stop, restore input, Cleanup; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D6100	DialogScenarioManager_Update	confirmed	"vtable 82001844 slot 6 (f1 dt); state 0 wait file -> DialogScenarioTable_Parse, 1 wait textures, 3 wait actors, 4/5 anims and 0.6 s wait, 5 A (Input_IsPressed 0) advances, Start (2) Finish, ""Button"" anim; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820D63B0	DialogDataFile_DeletingDestructor	probable	vtable 8200188C slot 0: sets vtable 8200188C, operator_delete if flag&1	claude
+820D63F8	DialogDataFile_Load	probable	vtable 820018AC slot 1: vtable +8 (clear), +10 (path for id), +C (load path), stores id at +4	claude
+820D6458	DialogScenarioTable_GetPath	probable	"vtable 820018AC slot 4: sprintf(buf, ""DIALOG\1700000.txt"") ignoring the id"	claude
+820D6498	DialogScenarioRows_Reserve	probable	vector of 0x28-byte rows: 820DF280 clear, allocator [825C8DB0](n*0x28, AGSTL.h line 15) -> +8, count +10	claude
+820D6508	DialogScenarioTable_Clear	probable	vtable 820018AC slot 2: clears the row vector (+10), frees the XML copy +24 through [825C8DB4], id +4=0	claude
+820D6578	DialogScenarioTable_ReadRows	confirmed	per row (0x28): int +0, int +4 (voice cue), string +8 (text), 2 x {int image id, string name (null if 821FF0D0 match), bool gone}, last int, +24=7FFFFFFF; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D6698	DialogScenarioTable_Constructor	probable	vtable 820018AC, row vector vtable 82001FB0 at +10, zero fields	claude
+820D66D0	DialogScenarioTable_Destructor	probable	vtable 820018AC, Clear, row vector 820DF280, base vtable 8200188C	claude
+820D6728	DialogScenarioTable_Parse	probable	"XML L""DialogScenario"" -> L""Table"": two header ints to +8/+C (background id, BGM id), copies the next Table (.\Module\DialogScenarioManager.cpp line 0x51), ReadRows"	claude
+820D6820	DialogScenarioTable_DeletingDestructor	probable	vtable 820018AC slot 0: Destructor + operator_delete if flag&1	claude
+820D6870	DialogScenarioTable_LoadFile	probable	vtable 820018AC slot 3: [825E89E0] vtable +50 load, Parse, vtable +54 release	claude
+820D68C8	ResourcePath_Format	probable	"(id, kind) sprintf into static 825E1810 with prefix/suffix table 825C0250; kind 3 ""%s%sBG\%0*d%s"", kind 4 ""%s%sUN%0*d%s"", others ""%s%0*d%s"""	claude
+820D69A8	DialogText_SetText	confirmed	"wcslen -> +32C, wcscpy to +0, replaces '@' with '""'; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820D6A50	DialogText_SetVisibleCount	probable	wcsncpy n chars of +0 into +190, terminates, +330=n	claude
+820D6AB8	DialogText_Update	confirmed	typewriter: elapsed +324 += dt, visible = min(speed +320 * elapsed, length +32C), progress +328 = visible/length; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D6B70	DialogText_Restart	probable	elapsed and progress = 0, SetVisibleCount(0)	claude
+820D6B88	DialogText_ShowAll	probable	progress = 1.0, SetVisibleCount(length)	claude
+820D6BA0	ColorFade_SetRange	confirmed	(fade, colour bytes, float4 a, float4 b): per channel computes the pulse midpoint (+18..+1B) and amplitude (+1C..+1F) bytes; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D6D90	ColorFade_Update	confirmed	(fade, dt) timer +8 vs duration +C (loop flag bit 30, done bit 29); type 1 fade in, 2 fade out, 3 flash FF/64, 4/5/6 cos pulses; writes the colour +14; returns 1 when done; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7128	ColorFadeList_IndexOf	probable	walks the +4 chain from head: 0 if the fade is in the list, -1 if not	claude
+820D7158	ColorFadeList_HasType	probable	walks the chain for a fade whose type +0 equals r4	claude
+820D7188	ColorFadeList_Insert	probable	inserts after the head when the head has flag bit 28, else at the front	claude
+820D71C0	ColorFadeList_Remove	confirmed	clears the fade's active bit 31 (+20) and unlinks it; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7210	ColorFadeList_RemoveType	confirmed	unlinks and deactivates every fade of a type; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7268	ColorFade_Init	confirmed	(fade, type, ARGB) memset 0x24, stores type and colour bytes, sets durations per type (floats 82001650/1644/1840...), ColorFade_SetRange for 4-6, active bit; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
 820D7410	MemsetA00	confirmed	Tail-calls memset(r3, 0, 0xA00)	claude
+820D7420	ColorFadePool_AllocList	confirmed	first of 32 list slots at +904 (8 bytes) without bit 31, returns its address (+900+8i); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7460	ColorFadePool_AllocFade	confirmed	first of 64 0x24-byte fades whose +20 bit 31 is clear; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7498	ColorFadePool_Update	confirmed	(pool, dt) 32 lists: ColorFade_Update on the head, ColorFadeList_Remove when done; called by 820E2108; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7508	ActorRef_Set	probable	(obj, src) 82120C30(obj+50), +48 = src ? src+1C : 0; called by the ACTOR\MODEL loaders 8215D998/8216E2F8	claude
+820D7560	ActorResource_SetFromId	probable	[GlobalManager+C0] lookups 820C9A28(id), then fields +54/+58/+5C through 820C98F8/820C98A0/820C9950 -> +84/+88/+8C, id -> +0	claude
+820D75E0	MessageBoxBase_Constructor	confirmed	vtable 82001BB0; zeroes +4, question +44, the 2 choices (+444, 0x10 each), count +464, selected +468; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7620	MessageBoxBase_SetVtable	probable	stores vtable 82001BB0 (base part of the MessageBox destructor)	claude
 820D7630	WcscpyAt44	confirmed	Tail-calls wcscpy(r3 + 0x44, r4)	claude
+820D7638	MsgBox_SetChoices	confirmed	(box, n, wchar*[]) wcscpy each to +444+0x10*i, count +464=n; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7688	MsgBox_GetChoiceText	probable	returns box+444+0x10*i	claude
+820D7698	MsgBox_MoveSelection	confirmed	(box, down) selected +468 +-1 wrapped modulo count +464 (no-op for 1 choice); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D76E8	MsgBox_SetSelected	probable	stores r4 at +468; 17 callers	claude
+820D76F0	MsgChoiceRows_Reserve	probable	allocator n*0x10 (.\Utility\AGSTL.h line 15) -> +8, count +10	claude
+820D7760	MsgTextRows_Reserve	probable	allocator n*0xC (.\Utility\AGSTL.h line 15) -> +8, count +10	claude
+820D77D0	MessageBoxData_FindChoiceSet	confirmed	linear search of the 0x10-byte choice rows (+8, count +C) by id; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7818	MessageBoxData_FindMessage	confirmed	linear search of the 0xC-byte message rows (+1C, count +20) by id; used by MsgBoxManager_OpenMessage; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7860	MessageBoxData_Clear	probable	clears both row vectors, frees the XML copies +28/+2C through [825C8DB4]	claude
+820D78D8	MessageBoxData_ReadChoiceSets	confirmed	copies the table (.\Module\MessageBoxData.cpp line 0x42); rows {id, count, 2 choice strings (null if 821FF0D0 match)}; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D79F8	MessageBoxData_ReadMessages	confirmed	copies the table (.\Module\MessageBoxData.cpp line 0x6C); rows {id, FindChoiceSet(int), text string}; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7AD8	MessageBoxData_Constructor	probable	two row vectors (vtable 82001FB0) at +0 and +14, zero fields	claude
+820D7B18	MessageBoxData_Destructor	probable	Clear then both vectors' 820DF280	claude
+820D7B70	MessageBoxData_Parse	probable	"(data, xml) Clear; first L""Table"" -> ReadChoiceSets, next L""Table"" -> ReadMessages"	claude
+820D7C00	MessageBoxData_ConstructorThunk	probable	calls MessageBoxData_Constructor, returns this (MsgBoxManager_Constructor +548)	claude
+820D7C30	MessageBoxData_ClearThunk	probable	tail-calls MessageBoxData_Clear	claude
+820D7C38	MessageBoxData_DestroyAll	probable	Clear then Destructor (MsgBoxManager_Destructor)	claude
+820D7C70	MessageBoxData_Load	probable	"sprintf(""%s%s"", [825E89E4]+8, ""TEXT\MsgBox.txt""), [825E89E0] vtable +50, L""MsgBox"" node -> Parse, vtable +54 release"	claude
+820D7D10	MessageBox_Destructor	probable	vtable 82001A08 then MessageBoxBase_SetVtable	claude
+820D7D20	MsgBox_BindUI	confirmed	(box, group) FindChild MsgBox_Message, MsgBox_Selection_Mark, MsgBox_Selection, MsgBox_Selection_%02d_Text / _MarkPos (2), MsgBox_BG_Sub_%02d (1-8); memset when no group; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D7E90	MsgBox_OnOpen	probable	"takes input focus (Input_SetField124 -> +4D8), Sf3Audio_PlayCue ""5020002"""	claude
+820D7EE8	MsgBox_OnClose	probable	gives input focus back (Input_SetField124 +4D8)	claude
+820D7F20	MsgBox_Update	confirmed	when it has choices: A -> vtable +4 (decide) + cue 5020001; B -> SetSelected(0) + cue 5020003; up/down (14/15) or stick past -500/+? with latch +4E4 -> MoveSelection + cue 5020000; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8110	MsgBox_Layout	confirmed	positions the 9 MsgBox_BG_Sub pieces (3x3, nine-slice) from +4B8..+4D4, the message node, the selection node (vtable +4C) and the mark on the selected choice's MarkPos; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D82F0	MsgBox_SetCallback	probable	+4DC = callback, +4E0 = context	claude
+820D8300	MsgBox_InvokeCallback	probable	vtable 82001A08 slot 1: tail-calls callback +4DC(context +4E0, selected +468)	claude
+820D8318	MsgBox_IsAccepted	probable	1 if fewer than 2 choices, else selected +468 != 0	claude
+820D8340	MessageBox_Constructor	probable	MessageBoxBase_Constructor, vtable 82001A08, zero group +46C, layout floats +4B8..+4D4, callback +4DC/+4E0, latch +4E4	claude
+820D83B8	MessageBox_DeletingDestructor	probable	vtable 82001A08 slot 0: MessageBox vtable, MessageBoxBase_SetVtable, operator_delete if flag&1	claude
+820D8410	MsgBox_Draw	confirmed	Layout, UINode_GetRootAndDispatch on the group, draws question +44 at MsgBox_Message and each choice (MsgBox_GetChoiceText) at Selection_%02d_Text with 821788B8; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8530	MsgBox_UpdateLayout	confirmed	measures the question (82178810), adds the selection node size, computes the box rectangle +4B8..+4D4 around the centre +4B0/+4B4; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8648	MsgBox_SetPosition	probable	+4B0 = x, +4B4 = y, then MsgBox_UpdateLayout	claude
+820D8658	MsgBoxManager_BindGroup	probable	"FindChild ""group_msgbox"" -> +0"	claude
+820D86A0	MsgBoxArray_Free	confirmed	calls each 0x4E8-byte box's vtable slot 0 (destroy, no delete), frees the array through [825C8DB4]; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8730	MsgBoxArray_Allocate	confirmed	Free, then n*0x4E8 (.\Utility\AGSTL.h line 15), MessageBox_Constructor on each, count +10; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D87B0	MsgBoxManager_LoadData	probable	MessageBoxData_Clear + MessageBoxData_Load on +548; called by 820C0CD8 (Global.uia / Dialog / MsgBox)	claude
+820D87E8	MsgBoxArray_DeletingDestructor	probable	vtable 82001AD8, Free, operator_delete if flag&1	claude
+820D8840	MsgBoxPool_Destructor	probable	vtable 82001ADC, list +14 (vtable 82002B08) 82178860, base 82001AD8 MsgBoxArray_Free	claude
+820D88A0	MsgBoxPool_DeletingDestructor	probable	MsgBoxPool_Destructor + operator_delete if flag&1	claude
+820D88F0	ObjectPool_Release	probable	(pool, &obj) if used < capacity: List_Remove a node from +14, stores obj, 82175A80 into +C, used +1C++; 7 callers	claude
+820D8958	MsgBoxManager_Destructor	probable	MessageBoxData_DestroyAll(+548), list +524 82178860, MsgBoxPool_Destructor(+4EC), MessageBox_Destructor(+4); called by 820C1940	claude
+820D89C0	ObjectPool_Reset	confirmed	clears the lists +C..+18, links every 0xC-byte node of +8 (count +20) with List_InsertAfter into +14, +1C=0; 21 callers; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8A30	MsgBoxManager_Update	confirmed	(mgr, dt) if count +540: MsgBox_Update on every open box of the list at +530; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8A90	MsgBoxManager_Draw	confirmed	if count +540: MsgBox_Draw on every open box of the list at +530; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8AE0	MsgBoxPool_Init	confirmed	(pool, n) MsgBoxArray_Allocate(n), list +14 82175A10(n) + ObjectPool_Reset, pushes every box (822005B8); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8B50	ObjectPool_Acquire	probable	takes the first node of the free list (+20) via 82175B00 and returns its object (+8); 11 callers	claude
+820D8BA0	MsgBoxManager_CloseTop	probable	unlinks the last open box (+534, 82175B00), MsgBox_OnClose, returns it to the pool (ObjectPool_Release +500), +578=0; returns 1 while boxes remain	claude
+820D8C28	MsgBoxPool_Constructor	probable	(pool, n) vtable 82001ADC, list vtable 82002B08 at +14, MsgBoxPool_Init when n	claude
+820D8CA8	MsgBoxManager_Constructor	probable	MessageBox_Constructor(+4), MsgBoxPool_Constructor(+4EC, 0), list +524, MessageBoxData_ConstructorThunk(+548), pool of 5 boxes, open list of 5; called by GlobalManager_CreateAll	claude
+820D8D38	MsgBoxManager_OpenV	probable	(mgr, nChoices, choices, callback, ctx, fmt, ...) ObjectPool_Acquire, vswprintf, MsgBox_BindUI(group +0), set text/choices/callback, SetSelected(0), SetPosition (staggered by open count *0x14), MsgBox_OnOpen, appended to +524; 16 callers	claude
+820D8E58	MsgBoxManager_Close	confirmed	(mgr, all) CloseTop, repeated while boxes remain if all; 35 callers; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D8EB0	MsgBoxManager_OpenMessage	probable	"(mgr, callback, ctx, message id, ...) MessageBoxData_FindMessage, vswprintf the text, '@' -> '""', OpenV with the row's choice set"	claude
+820D8F58	GlobalDialogList_SetUnlocked	probable	(list, id, on) Progress_FindEntry([GlobalManager+C4], id): bit 31 of the entry value = on	claude
+820D8FD8	GlobalDialogList_IsRead	probable	Progress_FindEntry(id): bit 30 of the entry value as 0/-1 (0 if no entry)	claude
+820D9040	GlobalDialogList_SetRead	probable	Progress_FindEntry(id): bit 30 = (value != 0)	claude
+820D90B8	GlobalDialogList_RegisterProgress	confirmed	Progress_AddEntry for every 0x88-byte entry id that Progress_FindEntry lacks; called by Progress_ApplyLoaded; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820D9120	GlobalDialogList_Reserve	probable	allocator n*0x88 (.\Utility\AGSTL.h line 15) -> +8, count +10	claude
+820D9190	GlobalDialogList_Clear	probable	list +14 82178860, +34=0, ObjectPool_Reset(+14), entries vector 820DF280, +C/+10 = 0	claude
+820D91D8	GlobalDialogList_BuildAvailable	probable	ObjectPool_Reset, pushes every entry whose progress bit 31 is set unless it is read and +86 != 0	claude
+820D9278	GlobalDialogList_GetAvailable	probable	(list, out[], max) BuildAvailable, copies up to max entry pointers, returns count +30	claude
+820D92D8	GlobalDialogList_Constructor	probable	vector vtable 82001FB0 at +0, list vtable 82002B08 at +14, zero fields	claude
+820D9328	GlobalDialogList_Destructor	probable	Clear, list 82178860, vector 820DF280	claude
+820D9380	GlobalDialogList_Load	confirmed	"[825E89E0] vtable +50 ""DIALOG\Global.txt"", L""List"" -> L""Table"", rows {int id, name wchar[0x40] (TypedValue_CopyString), short +84, short +86}; called by 820C1020; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820D94E8	EventSequence_Next	probable	index +C++, remaining +10--; state 2 while ids remain, else reset (memset ids +14 0x20)	claude
+820D9538	EventSequence_OnMsgBoxDone	probable	message box callback: MsgBoxManager_Close([GlobalManager+F8], 0), EventSequence_Next	claude
+820D9578	EventSequence_Update	confirmed	runs up to 8 ids (+14): id/100000==20 movie (Sf3Media_LoadMovieNumbered, skip with Start), 17-19 DialogScenarioManager_Start, 0x47/0x48/0x50/0x63/0x0D message boxes (MsgBoxManager_OpenMessage + 820C9xxx names); 11 callers; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
 820D9870	LevelUpTable_ReadRow	confirmed	Native version reads every row of the disc's files the same; fields named by the file's column captions	claude
 820D99B8	LevelUpTable_Load	confirmed	Loads MISC\2100001.UTF; the natively loaded table is identical	claude
 820D99C8	LevelUpTableSet_Add	confirmed	The natively loaded tables are identical	claude
+820D9AB8	TableSetBase_Constructor	probable	virtual-base constructor: vtable 82003C7C, vbase vtable 82001B00 and size 0x28 through the vbtable; called by LevelUpTableSet_Constructor and RandomItemTableSet_Constructor	claude
+820D9B30	TableBase_Constructor	probable	virtual-base constructor: vbtable 82000BB0, vtable 82000C24, vbase vtable 82001B00, size 0x2C	claude
+820D9BC8	TableDense_Constructor	probable	TableBase_Constructor then vtable 82000C24 (TableDense_FindById slot 2) and vbase 82001B00	claude
+820D9C48	TableDenseRecords_Constructor	probable	TableDense_Constructor then vtable 82000C24 again (next level of the same hierarchy)	claude
+820D9CC8	LevelUpTable_Constructor	probable	vbtable 82000C1C, TableDenseRecords_Constructor, vtable 82000C88 (RecordId32_Set, TableDense_FindById), vbase 82004B04; 8 of them built by LevelUpTableSet_Constructor (0x28 apart)	claude
 820D9D48	LevelUpTableSet_Constructor	confirmed	Sets the virtual tables; its object gets the table's file	claude
+820D9E58	Table_GetField0C	probable	returns [r4+0xC] (r4 = the table argument)	claude
+820D9E60	Table_GetField0CThunk	probable	vtable 82001B00/82004B04 slot 2: this -= [this-4] (vbase adjust), then Table_GetField0C	claude
+820D9E70	LevelUpTableSet_FindByIndexOfId	probable	vtable 82001B00 slot 3: this-0x148 then Table_FindByIndexOfId	claude
 820D9E78	MissionTextTable_ReadRow	confirmed	Native version reads every row of the disc's files the same; fields named by the file's column captions	claude
 820D9FD0	MissionTextTable_Load	confirmed	Loads MISSION\MissionD.txt; the natively loaded table is identical	claude
 820D9FE0	MissionTextTable_Destructor	confirmed	Frees the descriptions, then the records	claude
+820DA0A0	UIAnimGroup_Constructor	confirmed	vtable 82001B24, 6 node slots (+20, +38, +50, +EC index), count +108, floats +4, flags +10/+14/+C8; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DA100	UIAnimGroup_Release	probable	for each of +108 entries: [825E89E0] vtable +44 on the texture +38, 821FF9F0 on +50; +10=0	claude
+820DA188	UIAnimGroup_Update	probable	(group, dt) time +8 += dt; per node 821FF158 on its anim (+50) and applies position (bit 0), colour vtable +54 (bit 1), scale (bit 2); at the end resets colours to FF and stops (+10)	claude
+820DA3F0	UIAnimGroup_DrawTrail	probable	draw callback (no direct callers): node from [GlobalManager+104], draws [+150] after-images with fading alpha (821FFB30/821FFBC8/821FEEB8), then vtable +3C	claude
+820DA628	CutIn_LoadAnimation	probable	"sprintf ""%s%s%s"" with ANIM\ and the .uia name, reads XML attrs ObjectCount/Duration, per child node finds a node under Global/CUTIN (vtable+0x14), CutInFace nodes get ICON\CUTIN\<id>.png texture, view_window node remembered at +0x1c"	claude
+820DAC18	CutIn_Draw	probable	if +0x10 active: sets the viewport (821F5898) to the view_window node rect at +0x20[+0x1c], draws layer Global/CUTIN (821F59E0), restores viewport; callers 820E7F80, 82123D90	claude
+820DAD10	CutIn_DeletingDestructor	probable	sets vtable 82001B24, calls 820DA100 (CutIn dtor), operator_delete if flag&1	claude
+820DAD68	CutIn_Load	probable	"sprintf ""%u.png"" of the id into +0xC8, then CutIn_LoadAnimation with the given .uia or default ""CutIn.uia""; called with Sf3Audio cue code by 82106520/82106618/821245C8"	claude
+820DADD8	SelectMenu_ClearMenu	probable	stores 0 at +0x18 (current menu definition); folded into vtables 8200134C/8201B0D8/8201B2B0 slot 9 too	claude
+820DADE8	SelectMenu_SetCursor	probable	stores arg at +0x1c (cursor index); also slot 10 of vtable 8201B2E0	claude
+820DADF0	SelectMenu_MoveCursor	probable	cursor +0x1c +1 or -1 (arg) modulo item count [+0x18]+0x14, returns if only one item; callers SelectMenu_Update, 820EAB50	claude
+820DAE48	Array12_Reserve	confirmed	AGSTL array: frees (820DF280) then allocates n*0xC (alloc source .\Utility\AGSTL.h), zeroes entries, capacity at +0x10; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DAEF0	MenuTable_GetDef	probable	returns [+0xC] + index*0x1C (menu definition entry)	claude
+820DAF00	Array_DeletingDestructor	probable	sets vtable 82001FB0 (AGSTL array; slot 0 of vtable 82001FB0), Array_Free, operator_delete if flag&1	claude
+820DAF58	MenuDef_DeletingDestructor	probable	0x1C menu definition: resets item array at +8 (vtable 82001FB0) with Array_Free, operator_delete if flag&1; called per element by Array28_Clear	claude
+820DAFB8	Array28_Clear	confirmed	destroys each 0x1C element (MenuDef_DeletingDestructor flag 0), frees the block through the allocator [825C8DB0]+4, zeroes data/capacity; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DB038	MenuTable_FindById	confirmed	walks the 0x1C entries of the array at +4 and returns the one whose first word equals the id, else 0; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DB0C8	Array28_DeletingDestructor	probable	sets vtable 82001BA8 (slot 0), Array28_Clear, operator_delete if flag&1	claude
+820DB120	Array28_Reserve	confirmed	clears then allocates n*0x1C (.\Utility\AGSTL.h), constructs each element with an empty item array (vtable 82001FB0); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DB1D8	SelectMenu_SetMenu	probable	+0x18 = MenuTable_FindById(id), cursor +0x1c = 0; called by SelectMenu_Open, 820EAD78	claude
+820DB210	MenuTable_Init	probable	Array28_Reserve(n) on the array at +4, count +0x10 = 0	claude
+820DB250	MenuTable_Destructor	probable	sets vtable 82050430, clears the 0x1C-entry array at +4 (vtable 82001BA8) twice as the inlined member dtor does	claude
+820DB2B8	MenuDef_ClearItems	probable	stores 0 at +0x14 (item count of the def's array at +8)	claude
+820DB2C8	Array12_PushBack	probable	appends a 12-byte element (count +0xC < capacity +0x10), returns 1, or 0 when full	claude
+820DB318	MenuDef_AddItem	probable	packs (id, value, text) into a 12-byte item and Array12_PushBack on the array at +8; callers MapEvents_Run, 820EAD78	claude
+820DB350	MenuDef_Init	probable	+0 id, +4 second arg, Array12_Reserve(capacity) on +8, count 0; callers BattleStage code 820E0EC0, 820EAF70	claude
+820DB398	SelectMenu_Close	probable	SelectMenu_ClearMenu, gives input focus back (Input_SetField124 with the saved +0x38); caller 8212ABA0	claude
+820DB3D8	SelectMenu_Update	confirmed	takes the input gate, reads stick (Input_StickDirection) and buttons 0 (confirm: calls vtable slot 0 then restores [825E2074]+0x34 from +0x48), 0xd/0xc (down/up) with stick repeat flag +0x44, SelectMenu_MoveCursor; caller 820E1F00; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DB550	SelectMenu_InvokeCallback	probable	vtable 82001BAC slot 0 (82001BA8[1]): calls the function pointer at +0x3c with the argument at +0x40	claude
+820DB568	SelectMenu_GetFrameRect	probable	copies rect +0x28..+0x34 to out, enlarges it by a margin, minimum width/height constants	claude
+820DB5F8	SelectMenu_Destructor	probable	sets vtable 82001BAC, SelectMenu_ClearMenu, restores input focus from +0x38, MenuTable_Destructor; caller 820E0AC0	claude
+820DB648	SelectMenu_DrawFrame	probable	SelectMenu_GetFrameRect then MsgBoxFrame_Draw9Slice of that rect	claude
+820DB690	SelectMenu_Layout	probable	measures every item text (82200108 on a temp text node) to get the widest/total height into +0x30/+0x34, centres the box on screen ([825E89E4] width/height *0.5) into +0x28/+0x2c	claude
+820DB780	SelectMenu_DrawItems	probable	draws each item text with a temp text node, highlighted style (821FFB18) for the cursor row +0x1c, normal (821FFB00) otherwise, rows stacked by the text height + spacing	claude
+820DB880	SelectMenu_Open	probable	saves [825E2074]+0x34 to +0x48 and sets it 1, takes input focus (Input_SetField124, old focus to +0x38), SelectMenu_SetMenu(id), callback +0x3c/arg +0x40, SelectMenu_Layout; caller MapEvents_Run	claude
+820DB8F8	SelectMenu_Draw	probable	if a menu is set: SelectMenu_DrawFrame then SelectMenu_DrawItems; caller 820E1E98 (vtable 82002044 slot 4)	claude
+820DB938	DrawQuad_SetColor	probable	converts 4 colour bytes to floats at +0x18..+0x24 and zeroes +0x28..+0x44	claude
+820DB9C8	DrawQuad_DeletingDestructor	probable	sets vtable 82001BB0, operator_delete if flag&1; slot 0 of vtables 82001BB0 and 82001FC0	claude
+820DBA10	Align_ApplyToPoint	confirmed	alignment code low nibble 0 left/1 centre/2 right, bits 4-7 0x00 top/0x10 middle/0x20 bottom: subtracts 0, w/2 or w (h/2, h) from x,y and writes them out; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DBA80	Align_RectAnchor	confirmed	returns the point of rect {x,y,w,h} named by the same alignment code (left/centre/right, top/middle/bottom); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DBB10	Align_InRect	probable	Align_RectAnchor of the rect then Align_ApplyToPoint of the w,h: position of a w*h box aligned inside the rect	claude
+820DBB68	Sprite_Draw	probable	81 callers: (x, y, w, h, source sprite, colour 0xRRGGBBAA, align); w==-1 means the source's size (+0x20c/+0x210); aligns, writes pos +0x1c/+0x20 and size +0x44/+0x48 of the shared sprite 825E1B14, sets its colour (821FFBC8), copies the source image (821FE270) and draws it (UINode_GetRootAndDispatch)	claude
+820DBC20	Sprite_DrawInRect	probable	Align_InRect of the sprite size inside the rect then Sprite_Draw	claude
+820DBCB8	SpriteFont_DrawString	confirmed	for each char of an ASCII string (spaces skipped) sets the atlas frame char-base (821FE2C8) on a temp sprite (821FE3F8 ctor, 821FE148 dtor) and draws it, cell w/h and spacing from args, colour and alignment from stack; clears [825E89E4]+0x228 after; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DBE30	SpriteFont_DrawNumber	confirmed	sprintf of the number with format 820017BC, when y==299.5 picks colour mode [825E89E4]+0x228 by value (>=90 1, >=80 2, else 3), then SpriteFont_DrawString; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DBF00	SpriteFont_DrawNumberInRect	probable	Align_RectAnchor then SpriteFont_DrawNumber; caller 820E0188	claude
+820DBF78	Icon_GetSize5	probable	temp sprite, IconManager_ApplyIcon(type 5, 3), returns sprite size * scale; caller 820EC380	claude
+820DC000	Text_Measure	confirmed	splits a UTF-16 string on \r\n into 825E1910, measures each line with font [825E89E4]+0x98 vtable+8, returns max width and total height (+ line spacing); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DC128	DrawQuad_Constructor	probable	zeroes rect +0..+0x14, DrawQuad_SetColor(0,0,0,0), +0x48 = 0	claude
+820DC190	Text_DrawInRect	probable	measures with font [825E89E4]+0x98, Align_InRect, draws the text with the text renderer GlobalManager+4 (821788B8) in the given colour	claude
+820DC280	Icon_DrawType5WithOverlay	confirmed	IconManager_ApplyIcon(5, a) drawn with Sprite_Draw scaled, then if b>0 IconManager_ApplyIcon(6, b, sub a) drawn in its rect with align 0x22 (a==3) or 0x20; 5 callers incl. 821698D8; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DC3D0	Icon_DrawType2WithMark	confirmed	IconManager_ApplyIcon(2, a) drawn with Sprite_Draw; a==0: type 4 icon in align 0x22; else if flag: type 3 mark at an offset; 22 callers (status/skill screens); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DC578	Text_DrawMultiline	confirmed	measures (Text_Measure), aligns, sets font colour (font vtable+0xC), then draws each \r\n line with 821788B8, line by line; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DC770	Text_DrawMultilineInRect	probable	Text_Measure, Align_InRect, Text_DrawMultiline	claude
+820DC800	TextList_Draw	confirmed	for n entries of 16 bytes {rect, text, align, colour} calls Text_DrawInRect; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DC860	MsgBoxFrame_Draw9Slice	probable	finds node Global/MsgBox (821F5B20/821F64F0) and its 9 child parts (821FFCB0), places them around the rect (corners, edges, centre) and draws each with UIImage_DrawClipped; caller SelectMenu_DrawFrame	claude
+820DCAC8	TextList_DrawOne	probable	TextList_Draw(entry, 1); 0 direct callers	claude
+820DCAD8	IconManager_Constructor	probable	0x304-byte object at GlobalManager+0x114 (GlobalManager_CreateAll): count +0x1a4 = 0, lists +0x1a8 and +0x1fc (82200A28), memset +0x250 0x14	claude
+820DCB30	IconManager_LoadFlagIcons	confirmed	sprintf ICON\FLAG\FL%03d for the 13 ids at 82001D40 into the list at +0x1fc; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DCBA0	IconManager_BindAtlases	confirmed	for the groups in 825C0338 (Global...) looks up each named node (82200678/82201080) into the slots from +0x264; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DCC40	IconManager_SetCharList	probable	memcpy n ids to +0x100, count +0x1a4; 5 callers	claude
+820DCC88	IconManager_LoadCharIcon	confirmed	kind 0 %sUI360\ICON\CHAR\MEDIUM\US%03d, 1 %sICON\CHAR\LARGE\UN%03d, else ICON\FLAG\FL%03d; loads the texture ([825E89E0] vtable+0x40), releases the previous one of that kind (+0x44), caches at +(0x94+kind)*4; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DCD58	IconManager_FormatSmallCharIcon	probable	sprintf %sICON\CHAR\SMALL\UH%03d with the data root [825E2840]+0x40	claude
+820DCDA0	Icon_FormatRankPath	probable	rank letter s or a..d: ICON\RANK\rank_%c, else ICON\RANK\rank	claude
+820DCE10	IconManager_ReleaseAll	confirmed	releases the 5 textures at +0x250 ([825E89E0] vtable+0x44), clears +0x264 (0xA0), frees lists +0x1fc/+0x1a8, count 0; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DCE90	IconManager_LoadCharIcons	confirmed	for the +0x1a4 ids at +0x100: IconManager_FormatSmallCharIcon and add to list +0x1a8 (822009B0); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DCF08	IconManager_ApplyIcon	confirmed	111 callers: (type 0-11, index, sprite, sub) jump table: 0 small char icon list, 1/2/7 atlas frames (+0x280/+0x288/+0x278), 3/4 fixed UV rects (+0x290/+0x28c), 5/8 1-based atlas frames, 6 overlay frames, 9 medium / 10 large char icon, 11 flag; sets the sprite's texture/frame (821FDE20/821FE090/821FDD08); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DD058	IconManager_Destructor	probable	IconManager_ReleaseAll then frees lists +0x1fc/+0x1a8 (82200BE8); caller 820C18F8	claude
+820DD098	IconManager_LoadAll	probable	IconManager_LoadCharIcons, IconManager_LoadFlagIcons, IconManager_BindAtlases; 5 callers	claude
+820DD0D8	TableBase_BaseConstructor	probable	sets vtables 82000C14/82004B2C/82001B00/82000C24/82004B44/820008FC of a class with virtual bases; callers MissionTextTable_BaseConstructor3, 8212EA48	claude
+820DD1A8	UITransition_SetTile	confirmed	writes the 6 vertices (two triangles) of one 0x90-byte tile: centre-offset position, size, colour from the arg; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DD2B0	UITransition_BuildTiles	confirmed	by transition type [+0x1CE80] (2-5) lays out 40x20 tiles (diagonal, horizontal or vertical orders) with UITransition_SetTile, sets each tile state 2; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DD580	UITransition_Start	probable	47 callers: type (>=7 picks rand()%7), tile count 800 (+0x1CE88), active +0x1CE84 = 1, UITransition_BuildTiles	claude
+820DD618	UITransitionManager_Create	probable	singleton [825E1FB8]: allocates 0x1CE94 bytes with source .\Module\UITransitionManager.cpp, memset; caller 82177230 (app init)	claude
+820DD6A8	UITransition_UpdateSweep	confirmed	steps tiles in order: each frame starts up to 40 more, fades tile alpha with dt, tile state 1 -> 0 when transparent, counts down +0x1CE88; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DD7F8	UITransition_UpdateDissolve	probable	type 6: starts rand()%800 tiles each frame, fades them, counts down live tiles	claude
+820DD938	UITransition_Update	probable	if active: type 6 UITransition_UpdateDissolve else UITransition_UpdateSweep; ends when the live tile count is 0; caller 82176D68	claude
+820DD9B8	UITransition_Draw	probable	active: alpha blend states, Z off, draws 0x640 triangles of the tile vertices with the captured screen texture (821DFFE8/821E0030); inactive: captures the screen (8217ADF0/8217B030) to +0x1CE90; caller AGApp_Frame	claude
+820DDA80	UITransitionManager_Destroy	probable	frees [825E1FB8] through the allocator and clears it; caller AGApp_Shutdown	claude
+820DDAD0	SceneLight_Release	probable	releases the loaded light resources of scene slot 0 (count +0x694, list +0x698) through [825E89E0] vtable+0x1c	claude
+820DDB30	SceneLight_CollectNode	probable	enumeration callback: adds a scene node to the list (count +4, items +8) unless it is [825E2344]+8	claude
+820DDB70	SceneLight_ApplyLights	probable	sets the scene ambient (82174D48 on [825E2344]), then attaches every light of the list to the scene root [825E2484]+0x130 (light vtable +0x20/+0x14)	claude
+820DDC10	SceneLight_DetachLights	probable	for each light of the list calls its vtable +0x24 and +0x18	claude
+820DDC80	SceneLight_SetLightParams	probable	for each light of scene slot i sets its 0x40-byte params (+0x40 stride) through vtable+0x2c, plus an override if given	claude
+820DDD18	SceneLight_Destructor	probable	tail-branch to SceneLight_Release; caller 820C1A60	claude
+820DDD20	SceneLight_LoadScene	confirmed	loads <id>.SCN (82173CF8 name), XML SceneData: Ambient colour (byte-swapped) and every Light: loads <id>.LHT (82173CF8, [825E89E0] vtable+0x18), stores the light and its 4 vectors; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DDED8	SceneLight_Enter	probable	if no scene active (state 3): saves current scene lights (82174DE0, enumeration with SceneLight_CollectNode), detaches them, sets slot params, applies slot i lights, state = i; 3 callers	claude
+820DDF88	SceneLight_Leave	probable	if a slot is active: detaches its lights, re-applies the saved list, state = 3; 6 callers	claude
+820DDFE0	SceneLight_Constructor	confirmed	0x9D0 object at GlobalManager+0xE4 (GlobalManager_CreateAll): constructs the 2 light param arrays (820CCC70, 12 of 0x40) and state = 3; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DE038	SceneLight_LoadAll	confirmed	SceneLight_LoadScene for the 2 scene ids 0x686B4 and 0x68718 into slots +0x350, +0x690; caller 820C1020; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DE098	UIHelpBar_Create	probable	singleton [825E1FBC]: allocates 0x28 bytes with source .\Module\UIHelpBar.cpp, +4 = 0; caller 820C0CD8	claude
+820DE110	UIHelpBar_Bind	confirmed	"finds child ""Group"" then ""help"", batton_circle, batton_X, batton_start, batton_select, batton_triangle, batton_square, LB01, RB01 (vtable+0x14) into +4..+0x24, start x at +0; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+820DE2B0	UIHelpBar_Draw	confirmed	28 callers: (entries {button index, text}, count): draws the help bar node, then for each entry places the button icon node at the running x, draws it and the text (821788B8, 82178838 width) unless the text is 82001F30 (empty); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DE3E8	UIHelpBar_Destroy	probable	frees [825E1FBC] and clears it; caller GlobalManager_DestroyAll	claude
+820DE438	TargetCurve_UpdateOne	confirmed	per curve (0xC80 bytes): state +0xc78 0 grow/1 travel/2 shrink, time +0xc74 += dt, sets alpha of the 32 vertex pairs of the two strips (+0x40, +0x670) by time*speed +0xc70; returns the state (3 = done); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DE6B0	TargetCurve_ShowWhole	probable	if not idle: alpha 0xFF on all 32 vertex pairs of both strips, state 2, time 0; callers 82102A20, 82103468	claude
+820DE730	TargetCurve_DrawOne	probable	if not idle: sets the texture (821DFFE8) and draws the strip vertices from +0x40 (821E0528, 0x80 vertices, type 6)	claude
+820DE790	TargetCurve_Update	confirmed	TargetCurve_UpdateOne for the 4 curves (0xC80 apart), returns 1 while any is active; caller Cursor_Update; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DE7E8	TargetCurve_DeletingDestructor	probable	releases the curve.png texture at +0x3200 ([825E89E0] vtable+0x44), operator_delete if flag&1	claude
+820DE850	TargetCurve_Build	probable	computes a curved arc from the start to the end point (VMX math), fills the vertex strips, saves the ends (+0x640/+0x658), state 0, speed +0xc70, time 0; callers 82102D98, 82103220	claude
+820DEDE0	TargetCurve_Constructor	confirmed	4 curves idle (+0xc78 = 3), loads ICON\ETC\curve.png ([825E89E0] vtable+0x40) into +0x3200; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DEE50	TargetCurve_Draw	confirmed	saves render states (820CD020), Z write off, additive blend, TargetCurve_DrawOne for the 4 curves, restores; caller 820FB498; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DEF20	TargetCurve_Free	probable	TargetCurve_DeletingDestructor(0) then frees through the allocator [825C8DB0]+4	claude
+820DEF68	TargetCurve_Create	probable	singleton [825E1FC0]: allocates 0x3210 bytes with source .\Module\CTargetCurve.cpp, TargetCurve_Constructor; caller GlobalManager_CreateAll	claude
+820DEFD8	TargetCurve_Destroy	probable	TargetCurve_Free([825E1FC0]) and clears it; caller GlobalManager_DestroyAll	claude
+820DF018	FloatTween_Reset	probable	zeroes the 4 floats {from, current, target, t}	claude
+820DF038	FloatTween_SetTarget	probable	returns 0 if +8 already equals the value; else +8 = value, +0 = current +4, and if current equals it or the instant flag is set: current = value and t +0xc = 0.5 (done), else t = 0; returns 1	claude
+820DF090	FloatTween_Step	confirmed	while t < 0.5 advances t by dt and moves current = from + (target-from)*t*k, clamped; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DF0E8	DrawQuad_DrawAdditiveRect	probable	calls the object's vtable+0x3c, saves blend states, additive blend, draws a white rect of alpha 0x4C (DrawQuad + UIImage_DrawClipped), restores; 0 direct callers	claude
+820DF1E8	UIObject_DeletingDestructor	probable	sets base vtable 82001F80, operator_delete if flag&1; slot 0 of vtables 82001F80/82001F8C/82001F98/8201BC28	claude
+820DF230	UIGhostChild_Constructor	probable	vtable 82001FA4, +4/+8 = 0, constructs the member at +0xc (822017B8); called for the child nodes of several UI classes (16 callers)	claude
+820DF280	Array_Free	probable	AGSTL array: frees the data at +8 through the allocator [825C8DB0]+4, zeroes data and +0x10; 32 callers	claude
+820DF2D8	Matrix_FromBasis	probable	VMX: builds a 4x4 matrix from vectors in one of three orders (mode 0/1/2) into the out matrix	claude
+820DF500	UINode_SetBasisTransform	probable	Matrix_FromBasis of 4 vectors, then node vtable+0x2c(matrix, mode)	claude
+820DF590	UINode_SetClipRect	confirmed	rounds a float rect to ints and stores it at +0x54..+0x60; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DF628	RingBuffer_PopFront	confirmed	drops n entries (8 bytes each) from the front: head +0x14 wraps at capacity +0x10, count +0xc; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DF6B0	UIGhost_AgeHistory	confirmed	counts history entries whose time reached 0.5, RingBuffer_PopFront of that many, then adds the step to every remaining entry time, clamped at 0.5; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DF8A0	UIGhost_Draw	probable	vtable 82001FB4 slot 1 (82001F80[14]): draws the node, then one copy per history entry (frame from the ring buffer +0x1c), scaled/faded by the entry time, then the current frame +0xb4	claude
+820DFB60	RingBuffer_PushBack	confirmed	appends an 8-byte entry, dropping the oldest when full; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+820DFBE8	UIGhost_Constructor	probable	vtable 82001FB4, -1 at +0x14/+0x18, ring buffer +0x1c (820F49F0 capacity 5), child +0x34 (UIGhostChild_Constructor) linked with UINode_LinkParentChild; callers 820EC9D0, 820F1040	claude
+820DFC80	UIGhost_Destructor	probable	destroys child +0x34 (82201660, vtable 82001F80), frees the ring buffer +0x1c (Array_Free), base vtable 82001F80	claude
+820DFCE0	UIGhost_DeletingDestructor	probable	UIGhost_Destructor, operator_delete if flag&1; vtable 82001FB4 slot 0 (82001F80[13])	claude
+820DFD30	UIGhost_SetFrame	probable	if the frame differs from +0xb4: RingBuffer_PushBack {old frame, 0.0}, +0xb4 = frame; callers 820EC978, 820EC980, 820F0308	claude
+820DFD90	UIFollow_Attach	probable	UINode_LinkParentChild then +0x80 = the followed object; 4 callers	claude
+820DFDD0	UIFollow_GetTargetRect	probable	rect of the first node of [+0x80]+0xc (821FFC88) copied twice into the out struct, valid flag +0x24 = 1	claude
+820DFE68	UIFollow_UpdateTransform	probable	UIFollow_GetTargetRect, then sets the transform of node +0x84 (vtable+0x20, UINode_SetBasisTransform) to cover that rect; 5 callers	claude
 820E0CA4	EmptyFunction	confirmed	Single blr	claude
 820E3990	Cursor_Update	probable	A battle cursor object's per-frame update (dt in f1); while RT (input slot 9) is held and +90 is set, dt is doubled (2.0 at 82001664)	claude
 820E3C30	Cursor_Position	probable	The battle cursor object's position (a vector)	claude
@@ -819,28 +1077,131 @@ address	name	status	evidence	source
 8215EDC0	MSTopMenu_Draw	probable	MSTopMenu vtable 82005CDC [5]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
 8215EF00	MSTopMenu_Destructor	probable	MSTopMenu vtable 82005CDC [0]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]	claude
 8215EF50	MSTopMenu_Update	confirmed	MSTopMenu vtable 82005CDC [4]; party select before a battle: Party Select, Mission Info, Equip, Data, Back Out, Sortie; instance at [825E21B8]; seen running at that screen (tools/battle_driver.py Scene)	claude
+8215FA28	DialogRenditionStage_Draw	probable	"vtable 82005D34 [4] (Stage layout: [1] init, [2] update, [4] draw, [5] release); prints L""Current: %d, Next: %d"" and L""%s, Ratio: %d/%d, Dialog ID: %d"" with the text drawer 821788B8"	claude
+8215FB68	DialogRenditionStage_LoadScenarioList	probable	reads DIALOG\ScenarioList.txt via the file manager [825E89E0] vtable +0x50, walks List/Table XML children and pushes each TypedValue_Int into the id vector at +0x10/+0x14/+0x18	claude
+8215FC60	DialogRenditionStage_PlayNext	probable	next = (+0x1C + 1) mod count (+0x14); starts dialogue id vector[next] on the dialogue manager [GlobalManager+F0] (820D5308); stores next in +0x1C	claude
+8215FCE0	DialogRenditionStage_OnMessageBox	probable	"message-box callback (r5 = this, r3 = box == +0x20): Yes -> close box, PlayNext; else reopens L""What do u want?""; callback address passed to 820D8D38 by itself and by 8215FE40"	claude
+8215FD90	DialogRenditionStage_DeletingDestructor	probable	vtable 82005D34 [0]: dtor 8215F9B8 then operator_delete if flag bit 0	claude
+8215FDE0	DialogRenditionStage_Init	probable	vtable 82005D34 [1]: singleton init 82159520 (Singleton.h), waits on [825E17F8] (8217A780 WaitForSingleObject), LoadScenarioList, sets [GlobalManager+F0]+0x10F0 = 3	claude
+8215FE40	DialogRenditionStage_Update	probable	"vtable 82005D34 [2] (dt in f1): updates the message-box manager (+F8) and dialogue manager (+F0 vtable +0x1C); when the dialogue is idle opens L""Start Next?"" (2 choices) with callback 8215FCE0, box kept at +0x20"	claude
+8215FF10	DialogRenditionStage_Constructor	probable	sets vtable 82005D34, id vector at +8 (vtable 82001FB0, reserve 500 via 8215F948), +0x1C = -1, +0x20 = 0	claude
+8215FF90	DialogRenditionStage_GetInstance	probable	creates the 0x24-byte singleton [825E21F8] with assert path .\Stage\Debug\DialogRenditionStage.cpp line 0x43, calls 8215FF10	claude
+82160000	ArrowSystem_Init	probable	"Global layer -> node ""Arrow"" (+0), its child ""Arrow"" (+4), loads Arrow.uam (vtable +0x28), +0xC = anim set (node+0x770), allocates a 0x170 UIAnimObject (+8, ArrowSystem.cpp line 0x4F); called from 820C0CD8"	claude
+821600F0	ArrowSystem_SetPosition	probable	"(x,y in f1/f2): +0x14/+0x18 = pos minus fixed offset, writes the ""Arrow"" child node position and track ""Arrow"" xy (821F70A0); 26 callers (menus)"	claude
 82160160	EmptyFunction	confirmed	Single blr	claude
 82160168	CopyVec2_0x14_to_0x24	probable	Copies two floats from r3+0x14/+0x18 to r3+0x24/+0x28 (21 callers)	gemini
+82160180	ArrowSystem_SetMoveSpeed	probable	stores f1 into the UIAnimObject (+8) field +0x168; same 6 callers as ArrowSystem_MoveTo	claude
+82160190	ArrowSystem_MoveTo	probable	(x,y,time): starts the UIAnimObject (+8) moving by (x,y)-(+0x24,+0x28) over f3 (821FF470), sets +0x10 moving = 1	claude
+82160208	ArrowSystem_UpdateMove	confirmed	if moving (+0x10): steps UIAnimObject (821FF158 -> still moving), SetPosition(origin +0x24/+0x28 + anim offset); returns moving flag; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+821602B8	ArrowSystem_SetAnimFrame	probable	"tail call 821F6FF8(+0xC, ""Arrow"", f1): sets the time of anim track ""Arrow""; 43 callers"	claude
+821602C8	ArrowSystem_AnimateIdle	probable	"if not moving (+0x10 == 0) advances anim track ""Arrow"" by f1 (821F7150); returns 1"	claude
+82160308	ArrowSystem_GetInstance	probable	allocates the 0x2C-byte singleton [825E21FC] (ArrowSystem.cpp line 0x23) if missing; called from 820C0CD8/820C47F0	claude
+82160368	UIAnimObject_Delete	probable	821FF370 (UIAnimObject dtor) then the global allocator free ([825C8DB0] +4)	claude
+821603B0	ArrowSystem_Destructor	probable	deletes the UIAnimObject at +8 (82160368), then operator_delete if flag bit 0	claude
+82160410	ArrowSystem_Delete	probable	ArrowSystem_Destructor(this, 0) then global allocator free	claude
+82160458	ArrowSystem_DestroyInstance	probable	deletes [825E21FC] and clears it; called from 820C5578	claude
+82160498	LoadFileList_OnMessageBox	probable	message-box callback (r5 = this, box == +0x1510): closes box, +0x1514 = 1 (Yes) or 2 (No); address passed by LoadFileList_Update	claude
+82160510	LoadFileList_Constructor	probable	base state node ctor 821753D8, vtable 82005E78, member at +0x3D0 (821FE3F8); called by LoadFileList_GetInstance	claude
+82160558	LoadFileList_DestructorBody	probable	vtable 82005E78, member +0x3D0 dtor (821FE148), base state node dtor 82175328; called by the deleting dtor 821629F0	claude
+821605A0	LoadFileList_Init	confirmed	(this, caller): ~20 texts by id (820C9770 0x2735, 0x2719...), five %sICON\CHAR\SMALL\UH000 icons (+0x78), finds SL14/SL15/SL16 Group1-6, HighestLV/RoleLV/RoleName/GameClear nodes, clones 0_DUMMY rows; near-duplicate of SaveFileList_Init 82165530; called from SLCheckDevice_OpenFileList; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82161148	LoadFileList_MoveCursor	confirmed	up/down (Input_IsPressed 0xC) with cue 5020000: cursor +0x88C cycles 0..4, flips SL15/SL16 Group1-6 highlight (+0x25C), puts the slot's small icon (+0x78[cursor]) on node +0x40; same code as SaveFileList_MoveCursor 82166080 with fields +0x10; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82161788	LoadFileList_ReturnToCaller	probable	switch on caller +0x2C: 0 WSMenu [825E2168] (82155910, 7), 1 MSTopMenu [825E21B8] (8215EC70, 7), 2 TSMainMenu [825E21A0] (82159F88)	claude
 821617CC	EmptyFunction	confirmed	Single blr	claude
-821619E0	LoadFileList_Update	probable	LoadFileList vtable 82005E78 [4] (the Load file select, [825E2200])	claude
+821617D0	LoadFileList_GetProgressText	probable	(kind 1..7) text 0x2757..0x275B, 0x27EF, 0x275C (820C9770) cached at +0x12B34; used for save field +0x1478 by FormatSlotText; twin of 82166708	claude
+821618A0	LoadFileList_FormatSlotText	confirmed	"(slot, save block): per-slot (0x27C bytes) texts: L""%s%d"" from +4 / 12, place name (820C9848 of bytes 0/1), progress text (+0x1478), play time +0xC as L""%s %02d:%02d"" or L""%s %3d:%02d""; twin of 821667C8; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+821619E0	LoadFileList_Update	confirmed	LoadFileList vtable 82005E78 [4] (the Load file select, [825E2200]); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+821621A8	LoadFileList_DrawSlots	confirmed	tail-called by LoadFileList_Draw: GameClear mark, SL14/SL15/SL16/SL13 nodes, slot texts at +0xA18.. with 821788B8, the info panel; twin of 821668E0; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+821628B0	LoadFileList_GetInstance	probable	allocates the 0x12B68-byte singleton [825E2200] (LoadFileList.cpp line 0xCC), LoadFileList_Constructor; called by the SLCheckDevice ctor	claude
+82162928	LoadFileList_Release	confirmed	vtable 82005E78 [1]: frees textures +0x78[5] and +0x3C0 via [825E89E0] vtable +0x44, clears node+0x49C of +0x38/+0x3C/+0x40, deletes [825E2200]; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
 821629F0	LoadFileList_Destructor	probable	LoadFileList vtable 82005E78 [0]; the Load file select; instance at [825E2200]	claude
 82162A40	LoadFileList_Draw	probable	LoadFileList vtable 82005E78 [5]; the Load file select; instance at [825E2200]	claude
+82162A48	MissionDetail_OnMessageBox	probable	message-box callback (r5 = this, box == +0x24): closes it, +0x28 = 1 Yes / 2 No; address passed by MissionDetail_Update	claude
+82162AC0	MissionDetail_Init	confirmed	(this, r4 -> +0x50, r5 -> +0x18): Mission layer node (+0x1C), texts 0x2719/0x271A and 0x2751..0x2756, loads MDetail.uia (vtable +0x24); called from 82157270 and MSTopMenu_Update; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
 82162BA8	MissionDetail_Enter	probable	MissionDetail vtable 82005F90 [2]; a mission's details and the accept prompt; instance at [825E2204]	claude
 82162BC8	MissionDetail_Update	confirmed	MissionDetail vtable 82005F90 [4]; a mission's details and the accept prompt; instance at [825E2204]; seen running at that screen (tools/battle_driver.py Scene)	claude
+82162DC8	MissionDetail_DrawInfo	confirmed	"called by MissionDetail_Draw: 0_README children of the MDetail layer, mission texts with 821788B8, L""%s%d"" and L""%s  %s""; seen running on its screens, the native rewrite matching call for call (2026-12-22)"	claude
+821631B8	MissionDetail_DrawButtonHelp	probable	called by MissionDetail_Draw: by phase +0x10 builds the button-help list (texts +0x30/+0x34, 0x27C0) for 820DE2B0 on [825E1FBC]	claude
+82163280	MissionDetail_GetInstance	probable	allocates the 0x58-byte singleton [825E2204] (MissionDetail.cpp line 0x53): state node ctor 82175160 + vtable 82005F90	claude
+82163310	MissionDetail_Release	probable	vtable 82005F90 [1]: deletes [825E2204] (Sf3_ReleaseAndFree)	claude
 82163350	MissionDetail_Destructor	probable	MissionDetail vtable 82005F90 [0]; a mission's details and the accept prompt; instance at [825E2204]	claude
 821633A8	MissionDetail_Draw	probable	MissionDetail vtable 82005F90 [5]; a mission's details and the accept prompt; instance at [825E2204]	claude
+82163430	OptionMenu_ReturnToCaller	probable	switch on caller +0x160: 0 TSMainMenu (82159F88), 1 WSMenu (82155910, 7), 2 BSPause [825E20AC] (82100178), 3 MSTopMenu (8215EC70, 7); 3 calls from OptionMenu_Update	claude
 82163484	EmptyFunction	confirmed	Single blr	claude
-82163488	OptionMenu_Update	probable	OptionMenu vtable 82005FE4 [4]; the Option screen; instance at [825E2208]	claude
+82163488	OptionMenu_Update	confirmed	OptionMenu vtable 82005FE4 [4]; the Option screen; instance at [825E2208]; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82163B28	OptionMenu_GetInstance	probable	allocates the 0x168-byte singleton [825E2208] (Option.cpp line 0x1E1): state node ctor 821753D8 + vtable 82005FE4	claude
+82163BB8	OptionMenu_Init	probable	(this, caller -> +0x160): phase +0x114 = 4, copies the three option bytes of the progress block ([GlobalManager+C4] +0/+1/+2) to +0x124/+0x128/+0x12C; called by TSMainMenu/WSMenu/MSTopMenu/BSPause	claude
+82163C50	OptionMenu_BuildLayout	confirmed	Option layer: 0_DUMMY1, clones bigphoto/option rows (822020E0/82201080/821FE328), 0_DUMMY2111111223.. item nodes, Group..Group3, texts 0x2749, 0x275D..0x2761; same 4 callers as OptionMenu_Init; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82164630	OptionMenu_SetLayerFlag	probable	stores (u8)r4 into (+0x2C node)+0x510; called from BSPause_Draw	claude
+82164640	OptionMenu_DrawItems	confirmed	called by OptionMenu_Draw: two UINode_GetRootAndDispatch passes, ~70 text draws (821788B8) of the option rows and values, button help 820DE2B0; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
 82165348	OptionMenu_Destructor	probable	OptionMenu vtable 82005FE4 [0]; the Option screen; instance at [825E2208]	claude
+821653A0	OptionMenu_Release	probable	vtable 82005FE4 [1]: deletes [825E2208]	claude
 821653E0	OptionMenu_Draw	probable	OptionMenu vtable 82005FE4 [5]; the Option screen; instance at [825E2208]	claude
+82165428	SaveFileList_OnMessageBox	probable	message-box callback (r5 = this, box == +0x4CCC): closes it, +0x4CD0 = 1 Yes / 2 No; address passed by Save_Update	claude
+821654A0	SaveFileList_Constructor	probable	state node ctor 821753D8, vtable 8200638C, member +0x3E0 (821FE3F8); called by SaveFileList_GetInstance	claude
+821654E8	SaveFileList_DestructorBody	probable	vtable 8200638C, member +0x3E0 dtor, base dtor 82175328; called by SaveFileList_Destructor 82167230	claude
+82165530	SaveFileList_Init	probable	(this, caller): same layout build as LoadFileList_Init (SL14/SL15/SL16, Group1-6, HighestLV/RoleLV/RoleName, %sICON\CHAR\SMALL\UH000) with SaveFileList offsets; called by SLCheckDevice_OpenFileList	claude
+82166080	SaveFileList_MoveCursor	probable	instruction-for-instruction LoadFileList_MoveCursor with fields +0x10 (cursor +0x89C, layer +0x40); cue 5020000; called by Save_Update	claude
+821666C0	SaveFileList_ReturnToCaller	probable	switch on +0x2C: 0 WSMenu, 1 MSTopMenu, 3 GameClear flow [825E221C] (821734B8); called by Save_Update and 821670A0	claude
 82166704	EmptyFunction	confirmed	Single blr	claude
+82166708	SaveFileList_GetProgressText	probable	twin of LoadFileList_GetProgressText (texts 0x2757..0x275C/0x27EF), cached at +0x4CD8	claude
+821667C8	SaveFileList_FormatSlotText	probable	"twin of LoadFileList_FormatSlotText: L""%s%d"", L""%s %02d:%02d"" / L""%s %3d:%02d""; called twice by Save_Update"	claude
+821668E0	SaveFileList_DrawSlots	probable	tail-called by SaveFileList_Draw: SL13..SL16, GameClear, 0_README, slot texts; twin of 821621A8	claude
+821670A0	SaveFileList_OnSavedMessage	probable	message-box callback: closes the box, and if 820D8318 said done, SaveFileList_ReturnToCaller; address passed by Save_Update	claude
+821670F8	SaveFileList_GetInstance	probable	allocates the 0x4D18-byte singleton [825E220C] (SaveFileList.cpp line 0x114), SaveFileList_Constructor; called by the SLCheckDevice ctor	claude
+82167168	SaveFileList_Release	confirmed	vtable 8200638C [1]: frees textures +0x88[5] and +0x3D0, clears node+0x49C of +0x48/+0x4C/+0x50, deletes [825E220C]; twin of 82162928; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
 82167230	SaveFileList_Destructor	probable	SaveFileList vtable 8200638C [0]; the Save file select; instance at [825E220C]	claude
 82167280	Save_Update	confirmed	The save step: copies the 14232-byte progress block ([GlobalManager+C4]+4) to the stack, sets its play time (+C), and writes it as save:\savegame.txt of the chosen slot (Storage_WriteFile); savegame.txt is that block, padded to 14336 bytes with stack leftovers, no checksum; also SaveFileList_Update: SaveFileList vtable 8200638C [4]; the Save file select; instance at [825E220C]	claude
 821680E8	SaveFileList_Draw	probable	SaveFileList vtable 8200638C [5]; the Save file select; instance at [825E220C]	claude
+821680F0	SLCharTable_SortByOrder	confirmed	selection-sorts the 41 character ids at 825C0910 by CharStatus_Order of their status ([GlobalManager+AC] lookup); called by SLCheckDevice_GetInstance; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+821681C8	SLCharTable_IndexOf	confirmed	index of r3 in the 41-entry id table 825C0910, -1 if absent; used by LoadFileList_Update, Save_Update, 82148CC0, 82148DD8; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82168208	SaveStorage_EnumerateSaves	probable	[825E2838] manager: 8217E3E0(mgr, user +4) -> XUserGetSigninState, XContentCreateEnumerator, XEnumerate; called from TSMainMenu_Reset (the Continue check)	claude
+82168240	SLCheckDevice_OnMessageBox	probable	message-box callback (r5 = this, box == +0x30): closes it, +0x34 = 1 Yes / 2 No; address passed by SLCheckDevice_Update	claude
+821682B8	SLCheckDevice_Start	confirmed	(this, caller -> +0x38, mode -> +0x3C: 0 save, 1 load): state +0x260 = 2 (or 5 if [825E2838]+0x2C == 0), SL01 panel 0_DUMMY clone, texts 0x2722/0x27A0 (save) or 0x2735/0x27B5 (load), 0x2719/0x271A/0x27A1/0x27A2; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82168458	SLCheckDevice_SetState	probable	+0x260 = r4, +0x268 = r5; state 2 also sets +0x264 = 1 (show the device selector); called by LoadFileList_Update and Save_Update	claude
+82168478	SLCheckDevice_OpenFileList	probable	+0x268 = 0; mode +0x3C 0 -> SaveFileList_Init(caller) and StateNode_JumpTo it, 1 -> LoadFileList_Init and jump	claude
+821684F8	SLCheckDevice_ReturnToCaller	probable	switch on caller +0x38: 0 WSMenu (82155910, 7), 1 MSTopMenu (8215EC70, 7), 2 TSMainMenu (82159F88), 3 GameClear flow [825E221C] (821734B8)	claude
 8216854C	EmptyFunction	confirmed	Single blr	claude
-82168550	SLCheckDevice_Update	probable	SLCheckDevice vtable 82006438 [4] ([825E2210]; storage device check before the file list); calls StateNode_Update	claude
+82168550	SLCheckDevice_Update	confirmed	SLCheckDevice vtable 82006438 [4] ([825E2210]; storage device check before the file list); calls StateNode_Update; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82168778	SLCheckDevice_DrawPanel	confirmed	tail-called by SLCheckDevice_Draw: SL01 layer, Group/Group1/0_README/0_DUMMY1 nodes and the panel texts for the current state; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82168960	SLCheckDevice_Release	probable	vtable 82006438 [1]: deletes [825E2210]	claude
 821689A0	SLCheckDevice_Destructor	probable	SLCheckDevice vtable 82006438 [0]; the storage device check before the load or save list; instance at [825E2210]	claude
 821689F8	SLCheckDevice_Draw	probable	SLCheckDevice vtable 82006438 [5]; the storage device check before the load or save list; instance at [825E2210]	claude
+82168A10	SLCheckDevice_Constructor	confirmed	state node ctor 821753D8, vtable 82006438, gets SaveFileList and LoadFileList instances and adds both as children (821753A0), child vector at +0x18; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82168A88	SLCheckDevice_GetInstance	probable	allocates the 0x26C-byte singleton [825E2210] (SLCheckDevice.cpp line 0xD3), SLCheckDevice_Constructor, then SLCharTable_SortByOrder	claude
+82168B08	WSCharDetail_Constructor	probable	state node ctor 82175160, vtable 82006478, skill list at +0x6C (820EEAB0), two id vectors (vtable 82001F98) at +0x18EB4/+0x18ED0, +0x18F78 = 1; called by WSCharDetail_GetInstance and BSCharDetail's 820FE918	claude
+82168BC0	WSCharDetail_Enter	probable	vtables 82006478 [2] / 820032F0 [2]: 8217ADF0, saves 8217BB80 at +0x54, screen flash 0x64646464 (Fade_FlashScreen)	claude
+82168C10	WSCharDetail_Exit	probable	vtables 82006478 [3] / 820032F0 [3]: Fade_FlashScreen with the colour saved at +0x54	claude
+82168C50	WSCharDetail_CacheClassTypes	probable	Lv3/Ex1/Ex2 types into +0x190B8/+0x190BC/+0x190C0 from the battle unit (+0x18F74, source +0x18EEC == 3: BattleUnit_Lv3Type...) or the CharStatus of id +0x18EA4	claude
+82168D28	WSCharDetail_CollectStats	confirmed	attack/defence/magic/accuracy/evasion/attribute/resistance into +0x18E04.. from the battle unit (BattleUnit_Defense...) or the CharStatus (CharStatus_Attack...), loops over attributes; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82169178	WSCharDetail_SelectSkill	probable	(n): CharStatus_OwnSkill(n-1) of the shown character; if any, fills the skill text list +0x6C (820EF030); +0x18F5C = found	claude
+821691F8	WSCharDetail_CountSkills	confirmed	loops CharStatus_OwnSkill over the character's skills (820C9550), then sets phase +0x10 via 8212F320; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+821692A0	WSCharDetail_PreviewEquipStats	probable	Tables_FindEquip/FindAbility of the equipment, CharStatus_SetEquip with/without the candidate and Accuracy/Evasion before and after	claude
+821694F8	WSCharDetail_PreviewSkillStats	probable	CharStatus_BuildSkills, Tables_FindEquip/FindAbility/FindSkill, skill text (820EF030), SetEquip and Accuracy/Evasion comparison	claude
+82169740	WSCharDetail_ComputeEquipLoad	confirmed	sums the weight byte (+4) of the 10 equipped items (Tables_FindEquip) into +0x18E54, max into +0x18E50 unless class byte == 0xC, ratio float at +0x18F68; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82169890	WSCharDetail_ResetPhase	probable	phase +0x10 = 9 (8212F320), +0x18F50 = 1; called from Init and Update	claude
+821698D8	WSCharDetail_DrawSpecPage	confirmed	from WSCharDetail_Draw (pages 2, 5-7): CDetSP nodes 0_icon_sword/0_icon_water/W_EXP_02/W_next/Group3/Group4, 62 text draws, bars (820DBB68/820DCF08); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216B638	WSCharDetail_DrawEquipPage	probable	from WSCharDetail_Draw (pages 4, 8, 9): 0_DUMMY6../0_icon_sword1/Group5 nodes, 39 text draws, equipment rows	claude
+8216C9E0	WSCharDetail_DrawWeaponPanel	probable	from WSCharDetail_Draw (page 3 alone with r4=1; pages 4/8/9 with r4=0 under DrawEquipPage): W_EXP_02/W_next exp bar, 0_icon_sword/0_icon_water3, Group31/Group41, 20 text draws	claude
+8216D6B0	WSCharDetail_FreeModelResources	confirmed	releases three model/anim resources (82120E50/82120C58/82120C80/820D7508, vtable +0x3C/+0x34) and clears their slots (MemsetArg2_28); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216D860	WSCharDetail_StepModelSpin	confirmed	(dt): eases the model turn angle at +0x19008 toward its rest values; called 4x by Update; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216D958	WSCharDetail_DrawButtonHelp	confirmed	after every page in WSCharDetail_Draw: jump table on the page, builds the button-help list for 820DE2B0; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216DB10	WSCharDetail_GetInstance	probable	allocates the 0x193B0-byte singleton [825E2214] (WSCharDetail.cpp line 0x111), WSCharDetail_Constructor	claude
+8216DB88	WSCharDetail_Release	probable	vtable 82006478 [1]: deletes [825E2214]	claude
+8216DBC8	WSCharDetail_FormatStatusTexts	confirmed	level, exp, move, jump, element, class, cost, max HP/SP of the battle unit (BattleUnit_*) or the CharStatus (CharStatus_*) into wide-text buffers (swprintf/wcscpy); seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216E2F8	WSCharDetail_LoadModel	confirmed	sprintf ACTOR\MODEL\%07d.XXM and ACTOR\ANIM\%07d.XXA of the character (CharStatus_CharId), loads them (vtable +0x30/+0x38), weapon model too, SkillSlots_Add; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216E738	WSCharDetail_ReleaseModel	probable	FreeModelResources unless +0x18F7C, frees the model object +0x18F70, +0x18F78 = 1 (released); 9 callers	claude
+8216E7C0	WSCharDetail_BuildModelMatrix	probable	VMX128 code: rotation/translation from the angles at +0x19014/+0x19018 into a matrix for the model	claude
+8216EA20	WSCharDetail_DestructorBody	probable	vtable 82006478, ReleaseModel if not released, resets the two vectors (vtable 82001F80), skill list dtor, base dtor 82175188	claude
+8216EAA0	WSCharDetail_Refresh	confirmed	loops over the shown character's entries, then FormatStatusTexts; 4 calls from Update; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+8216EBA8	WSCharDetail_DrawStatusPage	confirmed	from WSCharDetail_Draw (page 1): renders the 3D model (GameRenderTarget_BeginFrame, Model_SetShaderCamera, Z states, sampler filters), 49 text draws, texts by id; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82170048	WSCharDetail_UpdateModelPose	probable	places/animates the model object (vtable +0x134, 820FBBC8, 820FAC08 x4, 82119E10, vtable +0x2C); called from Init and Update	claude
+82170320	WSCharDetail_DeletingDestructor	probable	vtables 82006478 [0] / 820032F0 [0]: 8216EA20 then operator_delete if flag bit 0	claude
+82170370	WSCharDetail_Draw	confirmed	vtables 82006478 [5] / 820032F0 [5]: page +0x58 jump table (1 status, 2/5-7 spec, 3 weapon panel, 4/8/9 weapon panel + equip), then DrawButtonHelp, then 820EB138 on +0x19090; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82170440	WSCharDetail_Init	probable	WSCharDetail.cpp assert; Status layer, lineup_* and Arrow_W/Arrow_S/Arrow_e nodes, loads CDetSP.uia, CDetED.uia, CDetSK.uia, 31 texts by id, BattleObject_Init, LoadModel, FormatStatusTexts; 5 callers	claude
+821711D0	WSCharDetail_Update	confirmed	vtables 82006478 [4] / 820032F0 [4]: page/cursor input with cues 5020002/5020004/5020007, moves the arrow (ArrowSystem_*), Group3-6 anims, equip/skill previews, exits to 8215BFC8/8215C058/8215C0E8/82136528/82137270/8213EE18/8213F350; seen running on its screens, the native rewrite matching call for call (2026-12-22)	claude
+82172FA0	GameClearStage_DestructorBody	probable	vtable 820065B8, 820C01A8, releases the clear flow [825E221C] (vtable +4), 820E02E0; called by the deleting dtor 82173328	claude
+82172FF8	GameClearStage_Init	probable	vtable 820065B8 [1]: passes a 41-entry list of ids (1, 5, 6, 0xF ... 0x102) to [GlobalManager+114] (820DCC40/820DD098), clears progress +0x37A4, starts [825E221C] (821733B8), 82173D78 (cues 5020000-5020007), Sf3Audio_LoadSfxWav	claude
+821731A8	GameClearStage_Update	probable	vtable 820065B8 [2] (dt): updates the clear flow [825E221C] (vtable +0x10), the dialogue manager (+F0 vtable +0x1C) and the message-box manager (820D8A30)	claude
 82173420	EmptyFunction	confirmed	Single blr	claude
 82173E20	Camera_StickToWorld	probable	(stick xy, out): the stick turned into a world direction on the ground by the battle camera [825E2344]	claude
 82173FCC	EmptyFunction	confirmed	Single blr	claude

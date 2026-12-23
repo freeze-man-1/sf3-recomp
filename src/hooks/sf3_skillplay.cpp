@@ -29,6 +29,7 @@
 #include <rex/ppc/hook.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 
 #define SF3_SKILL(name, symbol, result, output)                 \
   extern "C" void __imp__##symbol(PPCContext& __restrict, u8*); \
@@ -603,6 +604,8 @@ void Checked(uint32_t index, PPCContext& ctx, u8* base) {
 
 #define SF3_SKILL(name, symbol, result, output)                                     \
   REX_HOOK_RAW(symbol) {                                                            \
+    if (::sf3::Journaling()) [[unlikely]] /* a check in sf3_screens.cpp records it */ \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     const Mode mode = GetMode();                                                    \
     if (mode == Mode::kOff) return __imp__##symbol(ctx, base);                      \
     if (mode == Mode::kCheck) return Checked(kSkill_##name, ctx, base);             \
