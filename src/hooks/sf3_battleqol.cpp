@@ -75,6 +75,7 @@
 #include <imgui.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 #include "sf3_rules.h"
 #include "sf3_settings.h"
 
@@ -114,6 +115,7 @@ SF3_HOOKED(sub_820C7428)  // Input_Update(input, dt in f1, ...): each button's s
 SF3_HOOKED(sub_82116DB8)  // BattleAttack_HitObject(attack, hit): an attack reaching a map object
 SF3_HOOKED(sub_82121D18)  // MapObject_SetOrb(object, on): the white item orb
 #undef SF3_HOOKED
+extern "C" void sf3_appdata_TileHighlight_Update(PPCContext& ctx, u8* base);  // the native body (sf3_appdata.cpp)
 
 namespace {
 
@@ -883,7 +885,7 @@ REX_HOOK_RAW(sub_8217C350) {
     }
   }
   const bool battle_frame = Battle(base) != 0 && ctx.r3.u32 == Load32(base, Battle(base) + 0x20);
-  __imp__sub_8217C350(ctx, base);
+  sf3_appdata_TileHighlight_Update(ctx, base);
   if (battle_frame) UpdateForecast(ctx, base);
 }
 
@@ -891,6 +893,8 @@ REX_HOOK_RAW(sub_8217C350) {
 // while the player holds it. The update recomputes every slot from the pad each frame (a held slot
 // with the button up goes back to 0), so this lasts one frame at a time.
 REX_HOOK_RAW(sub_820C7428) {
+  if (sf3::Journaling()) [[unlikely]]  // a journal check records it (sf3_journal.h)
+    return sf3::JournalCall(0x820C7428, sub_820C7428, ctx, base);
   const uint32_t input = ctx.r3.u32;
   __imp__sub_820C7428(ctx, base);
   {  // How long the AI's turns take.

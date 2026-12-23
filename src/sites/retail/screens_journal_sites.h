@@ -8,12 +8,7 @@ SF3_JOURNALED(sub_82203A70, 0x82203A70)  // UINode_FindChild: a scene node's chi
 SF3_JOURNALED(sub_821FF158, 0x821FF158)  // UI animation step
 SF3_JOURNALED(sub_82122FD8, 0x82122FD8)  // (battle character model helper)
 SF3_JOURNALED(sub_821218A8, 0x821218A8)  // (battle character model helper)
-SF3_JOURNALED(sub_820D3908, 0x820D3908)  // (stage object helper)
 SF3_JOURNALED(sub_8212F340, 0x8212F340)  // (world map event helper)
-SF3_JOURNALED(sub_821789F8, 0x821789F8)  // (drawing helper)
-SF3_JOURNALED(sub_8217D098, 0x8217D098)  // Sf3Audio_LoadSfxWav
-SF3_JOURNALED(sub_8217E720, 0x8217E720)  // Storage_ReadFile
-SF3_JOURNALED(sub_82180468, 0x82180468)  // XUserWriteProfileSettings wrapper
 SF3_JOURNALED(sub_821F7720, 0x821F7720)  // (UI scene helper used by the dialogue lines)
 SF3_JOURNALED(sub_821FF238, 0x821FF238)  // (UI animation trail step)
 SF3_JOURNALED(sub_820D8EB0, 0x820D8EB0)  // MsgBoxManager_OpenMessage (varargs, stays recompiled)
@@ -24,13 +19,10 @@ SF3_JOURNALED(sub_820CCC70, 0x820CCC70)  // (scene light helper)
 SF3_JOURNALED(sub_821FF648, 0x821FF648)  // (cut-in animation loader helper)
 SF3_JOURNALED(sub_820E0188, 0x820E0188)  // (ghost draw helper)
 SF3_JOURNALED(sub_821F6790, 0x821F6790)  // (scene, layer name): the layer's animation state
-SF3_JOURNALED(sub_82180960, 0x82180960)  // Storage_WriteFile
-SF3_JOURNALED(sub_8217F878, 0x8217F878)  // (storage: awards an achievement)
 // The character detail screen's vector functions, which stay recompiled (VMX128 maths).
 SF3_JOURNALED(sub_82170048, 0x82170048)  // WSCharDetail_UpdateModelPose
 SF3_JOURNALED(sub_8216E7C0, 0x8216E7C0)  // WSCharDetail_BuildModelMatrix
 SF3_JOURNALED(sub_82170440, 0x82170440)  // WSCharDetail_Init
-SF3_JOURNALED(sub_820C7298, 0x820C7298)  // (input: a stick into a 16-byte vector)
 // The character lists the detail screen steps through (previous, next, back), per caller.
 SF3_JOURNALED(sub_8215BFC8, 0x8215BFC8)
 SF3_JOURNALED(sub_8215C058, 0x8215C058)
@@ -40,7 +32,6 @@ SF3_JOURNALED(sub_82137270, 0x82137270)
 SF3_JOURNALED(sub_82136528, 0x82136528)
 // Virtual-call targets with no hook: without one, the original's call to them is not recorded (the
 // calls they make are, instead), while the native version's call is.
-SF3_JOURNALED(sub_820C66A0, 0x820C66A0)  // resource manager slot 0x40: loads a texture (path, 0)
 SF3_JOURNALED(sub_821DDED8, 0x821DDED8)  // the dialogue text player's slot 0x1C: update (f1 dt)
 SF3_JOURNALED(sub_821DFC08, 0x821DFC08)  // the allocator at [825C8DB0]: allocate
 SF3_JOURNALED(sub_821DFD30, 0x821DFD30)  // the allocator at [825C8DB4]: free
@@ -52,9 +43,4 @@ SF3_JOURNALED(sub_82201F70, 0x82201F70)  // slot 0x54
 SF3_JOURNALED(sub_82203C08, 0x82203C08)  // slot 0x54
 SF3_JOURNALED(sub_822024E0, 0x822024E0)  // slot 0x3C
 SF3_JOURNALED(sub_82203C90, 0x82203C90)  // slot 0x3C
-SF3_JOURNALED(sub_821784C8, 0x821784C8)  // the timer at [825E7EB8], slot 0x1C
 // More resource manager slots (vtable 82000D58).
-SF3_JOURNALED(sub_820C5F68, 0x820C5F68)  // slot 0x04
-SF3_JOURNALED(sub_820C63D0, 0x820C63D0)  // slot 0x28
-SF3_JOURNALED(sub_820C6540, 0x820C6540)  // slot 0x30: loads a mesh (path, 0)
-SF3_JOURNALED(sub_820C62D8, 0x820C62D8)  // slot 0x48

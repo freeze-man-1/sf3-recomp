@@ -32,6 +32,7 @@
 #include <rex/ppc/vmx.h>
 
 #include "sf3_guest.h"
+#include "sf3_journal.h"
 #include "sf3_sfx.h"
 
 // Imports (ReXGlue's implementations).
@@ -2215,6 +2216,8 @@ void MaybeSelfTest(std::string_view name, PPCContext& ctx, u8* base) {
 // Logs the first call of each native function, to show which ones a session reached.
 #define SF3_SOUND(name, symbol)                                                  \
   REX_HOOK_RAW(symbol) {                                                         \
+    if (::sf3::Journaling()) [[unlikely]] /* a journal check records it */       \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);     \
     MaybeSelfTest(#name, ctx, base);                                             \
     if (!NativeEnabled()) return __imp__##symbol(ctx, base);                     \
     static std::atomic_flag called;                                              \
