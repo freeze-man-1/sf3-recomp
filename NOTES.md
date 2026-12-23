@@ -1770,11 +1770,15 @@ original.
 - Planted mistakes (a wrong constant, unit, flag, or value in a local vector) are all found within 10,000 cases.
 - Results: offline, all 131 agree, apart from a few made-up cases with null or overlapping objects. In the
   game (POW Rescue, 25 minutes) 9.9 million calls of 100 of them gave no difference, and the same battle ran as
-  long with the native versions and no crash. AiPlan_Actions came after
-  that: over 10,000 made-up cases (six seeds) without a difference, at most 1,205 of its 1,230 branch targets reached
-  in one run; in the game the same battle once to its end checked (6 minutes, 5.2 million calls of 96 functions, no
-  difference) and once native (5 minutes, no crash). The driver won neither. The test driver did not win it. Not yet seen in the game, only
-    offline: AttackArea_AddTiles, AttackArea_Line, AttackArea_LineTile, AttackLine_FirstUnit,
+  long with the native versions and no crash. The test
+  driver did not win it.
+- AiPlan_Actions came after that: over 10,000 made-up cases (six seeds) without a difference, at most 1,205 of its
+  1,230 branch targets reached in one run. In the game the same battle ran to its end once checked (6 minutes, 5.2
+  million calls of 96 functions, no difference) and twice native, no crash in the battle.
+- Open: the first of those native runs left a crash report about when it was stopped with SIGTERM, back at the battle
+  preparation menu (none in the log a minute before). The log was deleted before anyone read the stack, so the
+  cause is not known. A second native run and six stops at that menu ended cleanly. If it comes back, keep the log.
+- Not yet seen in the game, only offline: AttackArea_AddTiles, AttackArea_Line, AttackArea_LineTile, AttackLine_FirstUnit,
   AttackRange_LineTile, AttackRange_LineTiles, AttackShape_UnitAt, BSAIWarp_Update,
   BattleAttack_CollisionDamage, BattleAttack_CureAilment, BattleAttack_DelayedHit, BattleAttack_Heal,
   BattleAttack_ObjectBlast, BattleAttack_RestoreSp, BattleFx_CollisionHit, BattleSkill_AttributeBuff,
