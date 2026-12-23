@@ -44,6 +44,7 @@ FIXED_ARGUMENTS = {"sub_82209E00": 2, "sub_820C8758": 2}
 KEPT = r"(?:r12|[rf]1[4-9]|[rf]2\d|[rf]3[01])\.u(?:32|64)"
 SAVED = re.compile(r"REX_STACK_STORE_U(?:32|64)\(ctx\.r1\.u32 \+ -\d+, ctx\." + KEPT + r"\);$|"
                    r"ctx\." + KEPT + r" = REX_STACK_LOAD_U(?:32|64)\(ctx\.r1\.u32 \+ -\d+\);$")
+CHECK_STACK = "sub_8220B8B4"  # chkstk
 SCRATCH = {f"r{i}" for i in [0, *range(3, 13)]} | {f"f{i}" for i in range(14)}
 
 
@@ -154,6 +155,8 @@ def main():
                 name = (m or tail)[1]
                 if name.startswith("__save") or name.startswith("__rest"):
                     continue  # the caller of the copy keeps those registers
+                if name == CHECK_STACK:
+                    continue  # it only touches the stack's pages
                 callees.add(name)
                 lines.append(f"\tTRACE_CALL({name});")
                 if tail:

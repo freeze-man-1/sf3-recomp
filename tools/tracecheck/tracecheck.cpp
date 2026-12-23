@@ -83,6 +83,7 @@ uint64_t Mix(uint64_t x) {
 
 uint64_t g_seed = 0;
 uint64_t g_draws = 0;
+bool g_battle = false;  // planning.cpp made this case
 bool g_change_locals = false, g_change_memory = false;
 const uint32_t* g_constants = nullptr;
 int g_constant_count = 0;
@@ -90,12 +91,14 @@ ByteMap g_memory;
 std::set<uint32_t> g_points;
 int g_zero = 0, g_pointer = 0;  // this case's shares, percent
 
+}  // namespace
 float MadeFloat(uint64_t r) {
   static const float kSome[] = {0.0f, 1.0f, -1.0f, 0.5f, 2.0f, 100.0f, 0.01f, -0.5f};
   if (r % 4 == 0) return kSome[(r >> 8) % 8];
   if (r % 4 == 1) return float(int32_t((r >> 8) % 2001) - 1000) / 8.0f;
   return float(int32_t((r >> 8) % 2000001) - 1000000) / 7001.0f;
 }
+namespace {
 uint32_t MadeWord(uint64_t r) {
   const int kind = int(r % 100);
   r = Mix(r);
@@ -120,9 +123,8 @@ uint32_t MadeWord(uint64_t r) {
     }
   }
 }
-uint64_t Draw() { return Mix(g_seed * 1000003 + ++g_draws); }
-
 }  // namespace
+uint64_t Draw() { return Mix(g_seed * 1000003 + ++g_draws); }
 
 uint8_t Memory(uint32_t a) {
   if (const auto it = g_memory.find(a); it != g_memory.end()) return it->second;
@@ -134,7 +136,7 @@ uint8_t Memory(uint32_t a) {
 void SetMemory(uint32_t a, uint8_t v) { g_memory[a] = v; }
 void Point(uint32_t a) { g_points.insert(a); }
 
-void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t changes, uint32_t top,
+void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t read, uint32_t changes, uint32_t top,
             const ByteMap& known) {
   PPCRegister* const args[8] = {&ctx.r3, &ctx.r4, &ctx.r5, &ctx.r6, &ctx.r7, &ctx.r8, &ctx.r9, &ctx.r10};
   auto copy = [&](uint32_t to, uint32_t from, uint32_t n) {
@@ -154,10 +156,11 @@ void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t changes, uin
   } else if (fn == sub_8220F618) {
     copy(ctx.r3.u32, ctx.r5.u32, ctx.r6.u32);
     result = 0;
-  } else {
+  } else if (!g_battle || !AnswerPlanning(ctx, fn, result)) {
     if (g_change_locals)
       for (int i = 0; i < 8; ++i) {
         const uint32_t p = args[i]->u32;
+        if (!(read >> i & 1)) continue;
         if (p >= top || p < top - 0x10000 || (p & 3) || !g_memory.contains(p) || Draw() % 2) continue;
         const uint32_t w = MadeWord(Draw());
         for (uint32_t k = 0; k < 4; ++k) SetMemory(p + k, uint8_t(w >> (8 * (3 - k))));
@@ -218,6 +221,8 @@ int RunFunction(const Function& f, uint64_t seed, int cases, int only, bool unco
       args[i]->u64 = Draw() % 100 < (i == 0 ? 95 : 55) ? block : MadeWord(Draw());
       reals[i]->f64 = MadeFloat(Draw());
     }
+    g_battle = f.address == kPlanningFunction && Draw() % 8 != 0;
+    if (g_battle) MakeBattle(ctx);
     ctx.r1.u64 = 0x700F0000u;
     ctx.r13.u64 = 0x7F000000u;
     ctx.lr = 0x82000000u;
