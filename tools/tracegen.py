@@ -36,7 +36,37 @@ def bodies():
     return out
 
 
+# Functions that save every argument register because they take any number of arguments (sprintf ...):
+# only their fixed ones are arguments a caller must pass.
 CALL = re.compile(r"^\t(?:REX_MUSTTAIL return )?(\w+)\(ctx, base\);", re.M)
+FIXED_ARGUMENTS = {"sub_82209E00": 2, "sub_820C8758": 2}
+# A function's own saving and restoring of the registers it must keep, below the stack pointer.
+KEPT = r"(?:r12|[rf]1[4-9]|[rf]2\d|[rf]3[01])\.u(?:32|64)"
+SAVED = re.compile(r"REX_STACK_STORE_U(?:32|64)\(ctx\.r1\.u32 \+ -\d+, ctx\." + KEPT + r"\);$|"
+                   r"ctx\." + KEPT + r" = REX_STACK_LOAD_U(?:32|64)\(ctx\.r1\.u32 \+ -\d+\);$")
+SCRATCH = {f"r{i}" for i in [0, *range(3, 13)]} | {f"f{i}" for i in range(14)}
+
+
+class Changes:
+    """The scratch registers a function or one it calls may change. The compiler knew them for functions
+    in the same source file, and callers rely on the others."""
+
+    def __init__(self, funcs):
+        self.funcs, self.memo = funcs, {}
+
+    def of(self, name, depth=0):
+        if name in self.memo:
+            return self.memo[name]
+        body = self.funcs.get(name)
+        if body is None or depth > 6 or "INDIRECT_FUNC" in body:
+            return SCRATCH
+        self.memo[name] = SCRATCH  # recursion
+        out = set(re.findall(r"^\tctx\.([rf]\d+)\.\w+ =", body, re.M)) & SCRATCH
+        for callee in set(CALL.findall(body)):
+            if not callee.startswith(("__save", "__rest")):
+                out |= self.of(callee, depth + 1)
+        self.memo[name] = out
+        return out
 
 
 class Arguments:
@@ -48,6 +78,8 @@ class Arguments:
     def of(self, name, depth=0):
         if name in self.memo:
             return self.memo[name]
+        if name in FIXED_ARGUMENTS:
+            return ({f"r{i + 3}" for i in range(FIXED_ARGUMENTS[name])}, False)
         body = self.funcs.get(name)
         if body is None or depth > 12:
             return (set(), False)
@@ -97,7 +129,7 @@ def main():
     groups = GROUPS if opt.sites == "all" else (opt.sites,)
     sites = "".join(open(os.path.join(ROOT, SITES % g)).read() for g in groups)
     wanted = sorted(set(re.findall(r"^SF3_COMBAT\(\s*\w+,\s*sub_([0-9A-F]{8})", sites, re.M)))
-    args = Arguments(funcs)
+    args, changes = Arguments(funcs), Changes(funcs)
     out, table, callees = [], [], set()
     for a in wanted:
         body = funcs[f"sub_{a}"]
@@ -114,6 +146,8 @@ def main():
                 continue
             if s == "REX_FUNC_PROLOGUE();":
                 continue
+            if SAVED.match(s):
+                continue  # likewise
             m = re.match(r"(\w+)\(ctx, base\);$", s)
             tail = re.match(r"REX_MUSTTAIL return (\w+)\(ctx, base\);$", s)
             if m or tail:
@@ -159,12 +193,16 @@ def main():
     f.write("const Callee kCallees[] = {\n")
     for c in sorted(callees):
         used, stack = args.of(c)
+        changed = changes.of(c)
+        changed = sum(1 << int(r[1:]) << (16 if r[0] == "f" else 0) for r in changed)
         ints = sum(1 << (int(r[1:]) - 3) for r in used if r[0] == "r")
         floats = sum(1 << (int(r[1:]) - 1) for r in used if r[0] == "f")
-        f.write(f'    {{"{c}", {c}, 0x{ints:X}, 0x{floats:X}, {str(stack).lower()}}},\n')
+        f.write(f'    {{"{c}", {c}, 0x{ints:X}, 0x{floats:X}, {str(stack).lower()}, 0x{changed:X}}},\n')
     f.write("};\n}  // namespace\n")
     # Unchanged text keeps its file time, so nothing is compiled again.
     if not os.path.exists(result) or open(result).read() != f.getvalue():
+        if not os.path.exists(result) and opt.out == OUT:
+            os.utime(os.path.join(ROOT, "src/hooks/sf3_trace.cpp"))  # it looks for the file when compiled
         with open(result, "w") as file:
             file.write(f.getvalue())
     print(f"{opt.out}: {len(wanted)} functions, {len(callees)} functions called")

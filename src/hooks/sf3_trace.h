@@ -190,6 +190,10 @@ inline void Copy16(u8* base, uint32_t to, uint32_t from) {
   Store64(base, to + 8, b);
 }
 
+// The vector unit's loads and stores ignore the last four bits of an address.
+inline uint32_t Aligned(uint32_t a) { return a & ~15u; }
+inline void CopyVector(u8* base, uint32_t to, uint32_t from) { Copy16(base, Aligned(to), Aligned(from)); }
+
 // A stack frame, like the original's stwu; popped when it goes out of scope (see sf3_guest.h).
 class Frame {
  public:

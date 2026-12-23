@@ -63,7 +63,6 @@ struct CallRecord {
   uint32_t target = 0;  // of a call through a pointer
   uint32_t lr = 0;
   Regs args;
-  uint64_t r3 = 0, r4 = 0, f1 = 0;
   Regs left;  // what the call left in the argument registers
 };
 
@@ -111,9 +110,6 @@ class Record {
     calls_.push_back({fn, target, uint32_t(ctx.lr), Read(ctx)});
   }
   void After(const PPCContext& ctx) {
-    calls_.back().r3 = ctx.r3.u64;
-    calls_.back().r4 = ctx.r4.u64;
-    calls_.back().f1 = ctx.f1.u64;
     calls_.back().left = Read(ctx);
     segments_.emplace_back();
   }
@@ -141,6 +137,7 @@ struct Callee {
   Fn fn;
   uint32_t ints, floats;  // the argument registers it reads
   bool stack;             // and whether it reads arguments from the stack
+  uint32_t changes;       // the scratch registers it may change: r0-r12 in bits 0-12, f0-f13 from bit 16
 };
 struct Original {
   uint32_t address;
@@ -150,6 +147,10 @@ struct Original {
   const uint32_t* points;
   int point_count;
 };
+}  // namespace
+
+namespace {
+const Callee* FindCallee(Fn fn);
 }  // namespace
 
 #ifdef SF3_TRACED_ORIGINALS
@@ -200,6 +201,9 @@ struct alignas(16) Bytes16 {
   u8 b[16];
 };
 Bytes16& VectorLoad(uint32_t a) {
+#ifdef SF3_TRACE_OFFLINE
+  offline::g_vectors = true;
+#endif
   thread_local Bytes16 buffers[4];
   thread_local uint32_t next = 0;
   Bytes16& v = buffers[next++ & 3];
@@ -207,6 +211,9 @@ Bytes16& VectorLoad(uint32_t a) {
   return v;
 }
 void VectorStore(uint32_t a, simde__m128i value) {
+#ifdef SF3_TRACE_OFFLINE
+  offline::g_vectors = true;
+#endif
   Bytes16 v;
   simde_mm_store_si128(reinterpret_cast<simde__m128i*>(v.b), value);
   for (uint32_t i = 0; i < 16; ++i) t_record->Store(a + i, 1, v.b[i]);
@@ -215,7 +222,7 @@ void TraceCall(PPCContext& ctx, u8* base, Fn fn, uint32_t target) {
   Record* const record = t_record;
   record->Before(ctx, fn, target);
 #ifdef SF3_TRACE_OFFLINE
-  offline::Answer(ctx, fn, target, record->sp_, record->segments_.back().first);
+  offline::Answer(ctx, fn, fn ? FindCallee(fn)->changes : ~0u, record->sp_, record->segments_.back().first);
 #else
   t_record = nullptr;
   if (fn != nullptr) {
@@ -293,7 +300,11 @@ class Replay {
     if (fn != c.fn || target != c.target)
       throw Stop{std::format("{}: the native version calls {} instead", where, CallName(fn, target))};
     const Callee* const callee = fn ? FindCallee(fn) : nullptr;
-    CompareStores(where, &c, callee != nullptr && callee->stack);
+    for (const auto& [at, v, used] : r_.segments_[at_].stored)
+      if (r_.InFrame(at)) frame_[at] = v;
+    for (const auto& [at, v, used] : stored_)
+      if (r_.InFrame(at)) native_frame_[at] = v;
+    CompareStores(where, &c, callee != nullptr && callee->stack, ints);
     for (int i = 0; i < 8; ++i) {
       if ((ints >> i & 1) && uint32_t(mine.r[i]) != uint32_t(c.args.r[i]))
         throw Stop{std::format("{}: r{} is {:08X}, native {:08X}", where, i + 3, uint32_t(c.args.r[i]), uint32_t(mine.r[i]))};
@@ -303,22 +314,25 @@ class Replay {
         throw Stop{std::format("{}: f{} is {}, native {}", where, i + 1, o, n)};
     }
     if (callee != nullptr) {
-      // A register the original leaves as the call before did is not an argument either.
-      uint32_t missing = callee->ints & ~ints, missing_f = callee->floats & ~floats;
-      if (at_ > 0) {
-        for (int i = 0; i < 8; ++i) {
-          if (c.args.r[i] == r_.calls_[at_ - 1].left.r[i]) missing &= ~(1u << i);
-          if (c.args.f[i] == r_.calls_[at_ - 1].left.f[i]) missing_f &= ~(1u << i);
-        }
+      // A register neither of them sets keeps what the last call left there, which is the same.
+      uint32_t missing = 0, missing_f = 0;
+#ifdef SF3_TRACE_OFFLINE
+      for (int i = 0; i < 8; ++i) {
+        if ((callee->ints & ~ints) >> i & 1 && uint32_t(mine.r[i]) != uint32_t(c.args.r[i])) missing |= 1u << i;
+        if ((callee->floats & ~floats) >> i & 1 && mine.f[i] != c.args.f[i]) missing_f |= 1u << i;
       }
+#endif
       if (missing) throw Stop{std::format("{}: it reads r{}, which the native version does not pass", where, 3 + std::countr_zero(missing))};
       if (missing_f) throw Stop{std::format("{}: it reads f{}, which the native version does not pass", where, 1 + std::countr_zero(missing_f))};
     }
     if (uint32_t(mine.r1) != uint32_t(c.args.r1))
       throw Stop{std::format("{}: the frame is {:X} bytes, native {:X}", where, r_.sp_ - uint32_t(c.args.r1), r_.sp_ - uint32_t(mine.r1))};
-    ctx.r3.u64 = c.r3;
-    ctx.r4.u64 = c.r4;
-    ctx.f1.u64 = c.f1;
+    PPCRegister* const r[8] = {&ctx.r3, &ctx.r4, &ctx.r5, &ctx.r6, &ctx.r7, &ctx.r8, &ctx.r9, &ctx.r10};
+    PPCRegister* const f[8] = {&ctx.f1, &ctx.f2, &ctx.f3, &ctx.f4, &ctx.f5, &ctx.f6, &ctx.f7, &ctx.f8};
+    for (int i = 0; i < 8; ++i) {
+      r[i]->u64 = c.left.r[i];
+      f[i]->u64 = c.left.f[i];
+    }
     ++at_;
     stored_.clear();
   }
@@ -326,7 +340,7 @@ class Replay {
     if (at_ != r_.calls_.size())
       throw Stop{std::format("the native version returned before call {} ({}, returning to {:08X})", at_,
                              CallName(r_.calls_[at_].fn, r_.calls_[at_].target), r_.calls_[at_].lr)};
-    CompareStores("the end", nullptr, false);
+    CompareStores("the end", nullptr, false, 0);
   }
 
  private:
@@ -347,7 +361,34 @@ class Replay {
       if (const auto it = r_.segments_[s].first.find(a); it != r_.segments_[s].first.end()) return it->second;
     return r_.Real(a);
   }
-  void CompareStores(const std::string& where, const CallRecord* call, bool stack_args) const {
+  // Locals whose address a call gets, as far as the original ever stored them: the callee may read them.
+  void ComparePassed(const std::string& where, const CallRecord& call, uint32_t ints) const {
+    const Callee* const callee = call.fn ? FindCallee(call.fn) : nullptr;
+    const uint32_t sp = uint32_t(call.args.r1);
+    for (int i = 0; i < 8; ++i) {
+      const uint32_t p = uint32_t(call.args.r[i]);
+      if (!((callee == nullptr ? ints : callee->ints) >> i & 1) || !r_.InFrame(p)) continue;
+      for (uint32_t a = p; a < p + kPassedBytes; ++a) {
+        const auto o = frame_.find(a), n = native_frame_.find(a);
+        if (o == frame_.end() || (n != native_frame_.end() && n->second == o->second)) continue;
+        // Past a vector it may be something else, which the native version need not store.
+        if (a >= p + 0x10 && n == native_frame_.end()) continue;
+        const auto word = [&](const ByteMap& m) {
+          uint32_t v = 0;
+          for (uint32_t k = a & ~3u; k < (a & ~3u) + 4; ++k) {
+            const auto it = m.find(k);
+            v = v << 8 | (it == m.end() ? 0 : it->second);
+          }
+          return v;
+        };
+        const uint32_t ow = word(frame_), nw = word(native_frame_);
+        if (IsNan(ow) && IsNan(nw)) continue;
+        throw Stop{std::format("before {}: the local at frame +{:X}, passed in r{}, is {:08X}, native {:08X}{}", where,
+                               (a & ~3u) - sp, i + 3, ow, nw, n == native_frame_.end() ? " (not stored)" : "")};
+      }
+    }
+  }
+  void CompareStores(const std::string& where, const CallRecord* call, bool stack_args, uint32_t ints) const {
     const Segment& s = r_.segments_[at_];
     const auto word = [](uint32_t a, auto&& byte) {
       uint32_t v = 0;
@@ -378,17 +419,11 @@ class Replay {
         check(a);
         continue;
       }
-      // On the stack only what the callee may read matters: arguments and locals passed by address.
       if (call == nullptr) continue;
       const uint32_t sp = uint32_t(call->args.r1);
-      bool passed = stack_args && a >= sp + 0x54 && a < sp + 0x74;
-      const Callee* const callee = call->fn ? FindCallee(call->fn) : nullptr;
-      for (int i = 0; i < 8 && !passed; ++i) {
-        const uint32_t p = uint32_t(call->args.r[i]);
-        passed = (callee == nullptr || (callee->ints >> i & 1)) && r_.InFrame(p) && a >= p && a < p + 4;
-      }
-      if (passed) check(a);
+      if (stack_args && a >= sp + 0x54 && a < sp + 0x74) check(a);
     }
+    if (call != nullptr) ComparePassed(where, *call, ints);
     for (const auto& [a, v, used] : stored_)
       if (!r_.InFrame(a)) check(a);
   }
@@ -401,6 +436,8 @@ class Replay {
   const Record& r_;
   size_t at_ = 0;  // the call to come, and the segment before it
   ByteMap stored_;
+  static constexpr uint32_t kPassedBytes = 0x40;  // a matrix or a hit record
+  ByteMap frame_, native_frame_;  // what the original and the native version stored on the stack so far
   uint32_t steps_ = 0;
 };
 

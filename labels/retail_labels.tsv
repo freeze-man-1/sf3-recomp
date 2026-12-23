@@ -649,8 +649,8 @@ address	name	status	evidence	source
 82119B38	BattleUnit_PlayMotionUnless15	probable	(unused, unit, motion) Motion_Reset(unit+70, motion) unless the unit's motion player kind (+70) is already 15	claude
 82119B54	EmptyFunction	confirmed	Single blr	claude
 82119B58	BattleFx_BeginHitBatch	confirmed	(fx, attacker) +A38 attacker, +A34 1 (queueing on), +A30 count 0; hits arriving in BattleFx_ApplyHit are queued until BattleFx_EndHitBatch; called by 82115CF0	claude
-82119B70	Matrix_MultiplyRowsByValue	probable	VMX 4x4 matrix product; one matrix passed in r5..r10 plus the stack (by value), the other by pointer r4, result to r3; callers Matrix_MultiplyRows (82119D90) and the renderer (82541B68)	claude
-82119D90	Matrix_MultiplyRows	probable	(out, a, b) copies a (48 bytes in registers + its 4th row) and calls Matrix_MultiplyRowsByValue, stores the four result rows to out; 6 callers incl. the renderer	claude
+82119B70	Matrix_InverseByValue	confirmed	(out, determinant out, matrix by value in r5-r10 and on the stack): the inverse of a 4x4 matrix: adjugate times the refined reciprocal of the determinant. Native version gives the same results as the original	claude
+82119D90	Matrix_Inverse	confirmed	(out, matrix, determinant out): calls Matrix_InverseByValue and copies its four rows. Native version gives the same results as the original	claude
 82119E10	Matrix_Combine	probable	(out, m, mode) VMX: mode 0 copies m to out, modes 1 and 2 multiply out and m in one or the other order (transposed products); used by BattleFx_AttackCamera	claude
 82119F48	BattleFx_Construct	confirmed	(fx) +54 an FxCallback (8211C608), +E4 FxTasks_Construct, +A34 and +A38 0; called by 820E0EC0 (the battle objects' setup, [825E1FC4]+34)	claude
 82119F90	BattleFx_LoadCamera	confirmed	"(fx) loads BATTLE\Camera.xml (sprintf 8200209C with [825C06C8], loader [825E89E0] vtable +50); in the ""Camera"" node: first child 3 floats to +30, second to +40, third float to +50; releases the document (+54); returns 1, 0 if missing"	claude

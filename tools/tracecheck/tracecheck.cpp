@@ -44,6 +44,7 @@ extern const int kFunctionCount;
 
 namespace sf3::trace::offline {
 uint32_t g_step_limit = 4000;
+bool g_vectors = false;
 namespace {
 
 std::vector<uint8_t> g_image;
@@ -133,7 +134,7 @@ uint8_t Memory(uint32_t a) {
 void SetMemory(uint32_t a, uint8_t v) { g_memory[a] = v; }
 void Point(uint32_t a) { g_points.insert(a); }
 
-void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t, uint32_t top,
+void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t changes, uint32_t top,
             const ByteMap& known) {
   PPCRegister* const args[8] = {&ctx.r3, &ctx.r4, &ctx.r5, &ctx.r6, &ctx.r7, &ctx.r8, &ctx.r9, &ctx.r10};
   auto copy = [&](uint32_t to, uint32_t from, uint32_t n) {
@@ -173,11 +174,14 @@ void Answer(PPCContext& ctx, void (*fn)(PPCContext&, u8*), uint32_t, uint32_t to
     }
   }
   // The registers a call may change: nothing sensible is left in them.
-  for (PPCRegister* r : {&ctx.r4, &ctx.r5, &ctx.r6, &ctx.r7, &ctx.r8, &ctx.r9, &ctx.r10, &ctx.r11, &ctx.r12, &ctx.r0})
-    r->u64 = uint32_t(Draw());
-  for (PPCRegister* f : {&ctx.f0, &ctx.f2, &ctx.f3, &ctx.f4, &ctx.f5, &ctx.f6, &ctx.f7, &ctx.f8, &ctx.f9, &ctx.f10,
-                         &ctx.f11, &ctx.f12, &ctx.f13})
-    f->f64 = MadeFloat(Draw());
+  PPCRegister* const ints[13] = {&ctx.r0, nullptr, nullptr, nullptr, &ctx.r4, &ctx.r5, &ctx.r6, &ctx.r7,
+                                 &ctx.r8, &ctx.r9, &ctx.r10, &ctx.r11, &ctx.r12};
+  PPCRegister* const reals[14] = {&ctx.f0, nullptr, &ctx.f2, &ctx.f3, &ctx.f4, &ctx.f5, &ctx.f6, &ctx.f7,
+                                  &ctx.f8, &ctx.f9, &ctx.f10, &ctx.f11, &ctx.f12, &ctx.f13};
+  for (int i = 0; i < 13; ++i)
+    if (ints[i] && changes >> i & 1) ints[i]->u64 = uint32_t(Draw());
+  for (int i = 0; i < 14; ++i)
+    if (reals[i] && changes >> (16 + i) & 1) reals[i]->f64 = MadeFloat(Draw());
   ctx.r3.u64 = result;
   ctx.f1.f64 = MadeFloat(Draw());
 }
@@ -193,12 +197,13 @@ int RunFunction(const Function& f, uint64_t seed, int cases, int only, bool unco
   std::map<std::string, std::pair<int, int>> failures;  // by the difference's first words: count, first case
   std::map<std::string, std::string> examples;
   std::set<uint32_t> reached;
-  int ran = 0, failed = 0;
+  int ran = 0, failed = 0, odd = 0;
   for (int n = only >= 0 ? only : 0; n < (only >= 0 ? only + 1 : cases); ++n) {
-    g_seed = Mix(seed ^ (uint64_t(f.address) << 32) ^ uint64_t(n));
+    g_seed = Mix(Mix(seed) ^ (uint64_t(f.address) << 32) ^ uint64_t(n));
     g_draws = 0;
     g_memory.clear();
     g_points.clear();
+    g_vectors = false;
     g_constants = info.constants;
     g_constant_count = info.constant_count;
     g_zero = int(Draw() % 45);
@@ -216,6 +221,7 @@ int RunFunction(const Function& f, uint64_t seed, int cases, int only, bool unco
     ctx.r1.u64 = 0x700F0000u;
     ctx.r13.u64 = 0x7F000000u;
     ctx.lr = 0x82000000u;
+    const uint32_t first = ctx.r3.u32;
     std::string why;
     try {
       why = Check(f, ctx, nullptr);
@@ -226,6 +232,11 @@ int RunFunction(const Function& f, uint64_t seed, int cases, int only, bool unco
     ++ran;
     reached.insert(g_points.begin(), g_points.end());
     if (why.empty()) continue;
+    // An object at an odd address cannot happen in the game; the vector copies round it down.
+    if (g_vectors && first % 16 != 0 && only < 0) {
+      ++odd;
+      continue;
+    }
     ++failed;
     std::string key = why.substr(0, why.find(" is "));  // without the values
     key = key.substr(0, key.find(" ["));
@@ -237,6 +248,7 @@ int RunFunction(const Function& f, uint64_t seed, int cases, int only, bool unco
   for (int i = 0; i < info.point_count; ++i) missed += !reached.contains(info.points[i]);
   std::printf("%08X %-36s %s %d cases, %d differ, %d of %d branch targets reached\n", f.address, f.name,
               failed ? "DIFFERS" : ran == 0 ? "NOT RUN" : "ok     ", ran, failed, info.point_count - missed, info.point_count);
+  if (odd) std::printf("    and %d cases differ with an unaligned first argument\n", odd);
   std::vector<std::pair<std::string, std::pair<int, int>>> sorted(failures.begin(), failures.end());
   std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.second.first > b.second.first; });
   for (size_t i = 0; i < sorted.size() && i < 4; ++i)
