@@ -260,7 +260,7 @@ void CallAddress(PPCContext&, u8*, uint32_t) { std::abort(); }  // every run her
 
 int main(int argc, char** argv) {
   using namespace sf3::trace;
-  int cases = 10000, only = -1, jobs = 3;
+  int cases = 10000, only = -1, jobs = 2;
   uint64_t seed = 1;
   bool uncovered = false;
   std::vector<std::string> names;
@@ -271,7 +271,7 @@ int main(int argc, char** argv) {
     else if (a == "--seed" && i + 1 < argc) seed = std::strtoull(argv[++i], nullptr, 0);
     else if (a == "--case" && i + 1 < argc) only = std::atoi(argv[++i]);
     else if (a == "--steps" && i + 1 < argc) offline::g_step_limit = uint32_t(std::atoi(argv[++i]));
-    else if (a == "--jobs" && i + 1 < argc) jobs = std::max(1, std::atoi(argv[++i]));
+    else if (a == "--jobs" && i + 1 < argc) jobs = std::clamp(std::atoi(argv[++i]), 1, 2);
     else if (a == "--uncovered") uncovered = true;
     else names.push_back(a);
   }
@@ -287,21 +287,33 @@ int main(int argc, char** argv) {
   }
   // One process per function, several at a time; each prints its lines at once at its end.
   int bad = 0, running = 0;
+  std::map<pid_t, const Function*> children;
   auto wait_one = [&] {
     int status = 0;
-    if (wait(&status) < 0) return;
+    const pid_t child = wait(&status);
+    if (child < 0) return;
     --running;
     bad += !(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    if (WIFSIGNALED(status))
+      std::printf("%08X %-36s DIFFERS its check was ended by signal %d\n", children[child]->address, children[child]->name,
+                  WTERMSIG(status));
+    std::fflush(stdout);
   };
   for (const Function* f : list) {
     if (running >= jobs) wait_one();
-    if (fork() == 0) {
+    const pid_t child = fork();
+    if (child < 0) {
+      std::perror("fork");
+      return 2;
+    }
+    if (child == 0) {
       static char buffer[1 << 16];
       std::setvbuf(stdout, buffer, _IOFBF, sizeof(buffer));
       const int result = offline::RunFunction(*f, seed, cases, only, uncovered);
       std::fflush(stdout);
       _exit(result);
     }
+    children[child] = f;
     ++running;
   }
   while (running > 0) wait_one();

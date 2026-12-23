@@ -107,6 +107,7 @@ class Record {
     }
   }
   void Before(PPCContext& ctx, Fn fn, uint32_t target) {
+    Count();  // a loop of calls that never loads or stores would fill memory with records
     calls_.push_back({fn, target, uint32_t(ctx.lr), Read(ctx)});
   }
   void After(const PPCContext& ctx) {
@@ -273,13 +274,13 @@ class Replay {
   explicit Replay(const Record& r) : r_(r) {}
 
   uint64_t Load(uint32_t a, uint32_t size) {
-    if (++steps_ > 4000000) throw Stop{"the native version does not end"};
+    Count();
     uint64_t v = 0;
     for (uint32_t i = 0; i < size; ++i) v = v << 8 | Byte(a + i);
     return v;
   }
   void Store(uint32_t a, uint32_t size, uint64_t v) {
-    if (++steps_ > 4000000) throw Stop{"the native version does not end"};
+    Count();
     for (uint32_t i = 0; i < size; ++i) stored_[a + i] = uint8_t(v >> (8 * (size - 1 - i)));
   }
   void Call(PPCContext& ctx, Fn fn, uint32_t target, uint32_t ints, uint32_t floats) {
@@ -329,6 +330,16 @@ class Replay {
   }
 
  private:
+  // The original came to its end within its own limit on the same data: a native version that goes
+  // far past that is wrong, and is stopped before what it stores fills the PC's memory.
+  void Count() {
+#ifdef SF3_TRACE_OFFLINE
+    const uint32_t limit = offline::g_step_limit * 10;
+#else
+    const uint32_t limit = 4000000;
+#endif
+    if (++steps_ > limit) throw Stop{std::format("the native version ran past {} steps", limit)};
+  }
   uint8_t Byte(uint32_t a) const {
     if (const auto it = stored_.find(a); it != stored_.end()) return it->second;
     // What memory held when the original first touched it from this segment on.

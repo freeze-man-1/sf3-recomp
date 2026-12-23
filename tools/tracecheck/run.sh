@@ -45,4 +45,8 @@ compile tools/tracecheck/tracecheck.cpp "$out/main.o"
 cmp -s "$out/stubs.cpp.new" "$out/stubs.cpp" || cp "$out/stubs.cpp.new" "$out/stubs.cpp"
 compile "$out/stubs.cpp" "$out/stubs.o"
 $CXX --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13 -mcmodel=medium $objects -o "$out/tracecheck"
+# A native loop on made-up data can run away and fill the PC's memory: each process gets at most
+# 1.5 GB, and is the first to go when memory runs out.
+ulimit -v 1500000
+echo 1000 > /proc/self/oom_score_adj 2>/dev/null || true
 exec "$out/tracecheck" "$@"
