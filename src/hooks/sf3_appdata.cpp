@@ -4810,8 +4810,7 @@ OUT(MainScene_FreeBufferTable) { return {{0x825E2324, 0x18}}; }
 // The flag of a waiting loaded save is watched too: the original clears it, and the replay reads it.
 OUT(AppFlow_CreateStage) {
   std::vector<Range> out = {{ctx.r3.u32 + 0xC, 8}};
-  if (const uint32_t globals = Load32(base, 0x825E16E0))
-    if (const uint32_t loaded = Load32(base, globals + 0xC0)) out.push_back({loaded, 4});
+  if (const uint32_t loaded = Load32(base, 0x825E16E0 + 0xC0)) out.push_back({loaded, 4});
   return out;
 }
 OUT(AppFlow_Update) { return {{ctx.r3.u32 + 0x14, 4}}; }
@@ -4951,19 +4950,34 @@ OUT(Storage_WriteFile) {
 OUT(Sf3Media_LoadMovie) { return {{ctx.r3.u32 + 8, 0x10}}; }
 OUT(Sf3Media_LoadMovieNumbered) { return {{ctx.r3.u32 + 8, 0x10}}; }
 OUT(Sf3Audio_LoadVoiceBank) { return {{ctx.r3.u32, 0x21C}, {kSoundManager, 4}}; }
-OUT(Sf3Audio_LoadSfxWav) { return {{ctx.r3.u32 + 0x1E4, 8}}; }
-OUT(Sf3Audio_PlayCue) { return {}; }
+// The sound manager with the parts of its player, voices, waves and of the last file read that the
+// calls change and the functions read again: the check puts them back before the replay.
+std::vector<Range> SoundObjects(const u8* base, uint32_t self) {
+  std::vector<Range> out = {{self + 0x1E4, 0x38}, {Load32(base, self) + 4, 4}, {Load32(base, kResMgr) + 0x218, 8}};
+  for (uint32_t i = 0; i < 16; ++i) out.push_back({Load32(base, self + 4 + i * 4) + 0x108, 4});
+  for (uint32_t i = 0; i < 2; ++i) out.push_back({Load32(base, self + 0x48 + i * 4) + 0x14, 4});
+  for (uint32_t i = 0; i < 100; ++i) {
+    const uint32_t wave = Load32(base, self + 0x50 + i * 4);
+    out.push_back({wave + 0x150, 4});
+    out.push_back({wave + 0x1B0, 8});
+  }
+  return out;
+}
+OUT(Sf3Audio_LoadSfxWav) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_PlayCue) { return SoundObjects(base, ctx.r3.u32); }
 OUT(Sf3Audio_PlayBgmWma) {
   const uint32_t self = ctx.r3.u32;
   uint32_t n = 0;
   while (n < 0x100 && Load8(base, ctx.r4.u32 + n) != 0) ++n;
-  return {{self + 0x208, n + 0x12 + 1}};
+  std::vector<Range> out = SoundObjects(base, self);
+  out.push_back({self + 0x21C, n});  // the song's name behind it
+  return out;
 }
-OUT(Sf3Audio_StopAllSounds) { return {}; }
-OUT(Sf3Audio_Update) { return {{ctx.r3.u32 + 0x200, 4}}; }
-OUT(Sf3Audio_UnloadAllSfx) { return {{ctx.r3.u32 + 0x1E4, 8}}; }
-OUT(Sf3Audio_LoadTempSfx) { return {{ctx.r3.u32 + 0x1E4, 4}}; }
-OUT(Sf3Audio_UnloadTempSfx) { return {{ctx.r3.u32 + 0x1E4, 4}}; }
+OUT(Sf3Audio_StopAllSounds) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_Update) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_UnloadAllSfx) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_LoadTempSfx) { return SoundObjects(base, ctx.r3.u32); }
+OUT(Sf3Audio_UnloadTempSfx) { return SoundObjects(base, ctx.r3.u32); }
 OUT(Sf3Audio_Destroy) { return {}; }
 OUT(Platform_UpdatePads) { return {{ctx.r3.u32 + 0x1C, 0x10}}; }
 OUT(Pad_FindStartPressed) { return {}; }
@@ -4989,7 +5003,10 @@ OUT(Input_Poll) { return {{ctx.r3.u32, 0x1C}, {ctx.r3.u32 + 0x120, 4}}; }
 OUT(AppResMgr_LoadModelNode) { return {{kGmLoadingModel, 4}}; }
 OUT(AppResMgr_LoadModel) { return {{kGmLoadingModel, 4}}; }
 OUT(AppResMgr_LoadTexture) { return {{kGmLoadingModel, 4}}; }
-OUT(AppResMgr_ReadFile) { return {{ctx.r3.u32 + kResLastRead, 8}}; }
+// With the file's byte order mark, which the call that swaps the text changes.
+OUT(AppResMgr_ReadFile) {
+  return {{ctx.r3.u32 + kResLastRead, 8}, {Load32(base, ctx.r3.u32 + kResBuffer), 2}};
+}
 OUT(GlobalManager_LoadParams) { return {}; }
 OUT(GlobalManager_LoadTables) { return {}; }
 OUT(GlobalManager_LoadMissionData) { return {}; }

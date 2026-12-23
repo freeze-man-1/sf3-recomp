@@ -127,6 +127,8 @@ SF3_JOURNALED(sub_821DD760, 0x821DD760)  // XUserReadProfileSettings_Wrapper
 SF3_JOURNALED(sub_821DD7C8, 0x821DD7C8)  // XUserWriteProfileSettings_Wrapper
 SF3_JOURNALED(sub_821DDB58, 0x821DDB58)  // called by a virtual table
 SF3_JOURNALED(sub_821DDED8, 0x821DDED8)  // called by a virtual table
+SF3_JOURNALED(sub_821DFC08, 0x821DFC08)  // called by the engine allocator
+SF3_JOURNALED(sub_821DFD30, 0x821DFD30)  // called by the engine allocator
 SF3_JOURNALED(sub_821E0778, 0x821E0778)  // called by AppResMgr_LoadTexture
 SF3_JOURNALED(sub_821E0D98, 0x821E0D98)  // called by a virtual table
 SF3_JOURNALED(sub_821E2530, 0x821E2530)  // called by a virtual table

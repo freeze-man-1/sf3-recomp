@@ -1773,8 +1773,13 @@ void InNativeLoad(PPCContext& ctx, u8* base) {
 #define SF3_TABLE_SET(name, symbol) SF3_CHECKED(CheckSet, name, symbol)
 #define SF3_TABLE_CALL(name, symbol, output)                                                       \
   REX_HOOK_RAW(symbol) {                                                                           \
-    if (GetMode() == Mode::kCheck && t_native_load == 0)                                           \
-      return CheckCall(#name, __imp__##symbol, Native_##name, Output::output, ctx, base);          \
+    if (::sf3::Journaling()) [[unlikely]] /* a journal check records it */                         \
+      return ::sf3::JournalCall(::sf3::AddressOf(#symbol), symbol, ctx, base);                     \
+    if (GetMode() == Mode::kCheck && t_native_load == 0) {                                         \
+      static std::atomic_flag checked;                                                             \
+      if (!checked.test_and_set()) REXLOG_INFO("[sf3 tables] first checked call: " #name);         \
+      return CheckCall(#name, __imp__##symbol, Native_##name, Output::output, ctx, base);         \
+    }                                                                                              \
     if (!UseNative()) return __imp__##symbol(ctx, base);                                           \
     SF3_FIRST_CALL(name)                                                                           \
     Native_##name(ctx, base);                                                                      \
