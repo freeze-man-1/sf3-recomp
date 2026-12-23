@@ -6,8 +6,9 @@ guest memory. The command wheel is at [[825E1FC4]+84]+1A74; its six button slots
 RB) start at +0x28, 0x1C bytes each: +0 type (0 = empty), +4 enabled, +8 the label (UTF-16 text).
 
 Each loop it reads the wheel and:
-  - move wheel (A = Confirm): moves the cursor a step or two at random, then Confirm (a step only,
-    while Confirm is greyed on an ally's tile);
+  - move wheel (A = Confirm): walks the unit to the tile in reach that is nearest to an enemy (Mover,
+    from the game's own move grid), then Confirm (a random step, while Confirm is greyed on an ally's
+    tile);
   - action wheel: one of the attacks offered at random (A = Light, X = Med, Y = Hard), else End (A);
   - a menu with nothing to do (only Back enabled): Back;
   - anything unchanged for 6 seconds (messages, other screens): A, then B.
@@ -21,10 +22,12 @@ Usage: battle_driver.py --state-dir DIR [--seconds N] [--window HEXID] [--log FI
 """
 
 import argparse
+import collections
 import ctypes
 import glob
 import os
 import random
+import struct
 import subprocess
 import sys
 import time
@@ -59,19 +62,19 @@ class Keyboard:
         self.d = ctypes.c_void_p(self.x.XOpenDisplay(None))
         self.w = window
 
-    def press(self, name):
+    def press(self, name, settle=0.4, hold=0.15):
         x, d, w = self.x, self.d, self.w
         code = x.XKeysymToKeycode(d, ctypes.c_ulong(x.XStringToKeysym(name.encode())))
         focus = self.FocusEvent(type=9, display=d, window=w, mode=0, detail=3)  # FocusIn
         x.XSendEvent(d, ctypes.c_ulong(w), 1, ctypes.c_long(1 << 21), ctypes.byref(focus))
         x.XFlush(d)
-        time.sleep(0.4)
+        time.sleep(settle)
         for kind, mask in ((2, 1), (3, 2)):  # KeyPress, KeyRelease
             e = self.KeyEvent(type=kind, display=d, window=w, root=x.XDefaultRootWindow(d), keycode=code,
                               same_screen=1, time=0)
             x.XSendEvent(d, ctypes.c_ulong(w), 1, ctypes.c_long(mask), ctypes.byref(e))
             x.XFlush(d)
-            time.sleep(0.15)
+            time.sleep(hold)
 
 
 class Game:
@@ -316,6 +319,131 @@ class Scene:
         return last
 
 
+def _float(word):
+    return struct.unpack('>f', struct.pack('>I', word))[0]
+
+
+class Mover:
+    """Walks the acting unit, in its move, to the reachable tile nearest to an enemy.
+
+    From the battle at [825E1FC4]: +10 the terrain (rows, columns, tile size x and z, corner at +14, two
+    bytes a tile from +24, 40 to a row: 0x80 = walkable, then the height), +24 the move grid (+4 rows,
+    +8 columns, +C cells of 8 bytes; +3: 0x80 in reach, 0x20 taken), +58 the units.
+    Which key leads which way depends on the camera, so it is learned by pressing."""
+
+    STRIKE = 1  # the height difference to an enemy beside the tile: no attack is offered across two levels
+
+    def __init__(self, game, keys):
+        self.game, self.keys = game, keys
+        self.way = {}  # key -> (row step, column step)
+
+    def where(self):
+        """The acting unit's tile, from its position (+10): it walks as the keys are pressed. The
+        cursor's own tile stays as it was until the move is confirmed."""
+        t = self.game.words('[[825E1FC4]+10]', 0x24)
+        w = self.game.words('[[[825E1FC4]+C]+8E4]+10', 12)
+        if not t or not w:
+            return None
+        return (int((_float(w[0]) - _float(t[5])) // _float(t[2])), int((_float(w[2]) - _float(t[6])) // _float(t[3])))
+
+    def ours(self):
+        """Whether the acting unit (battle state +8E4) is the player's: the wheel stays up in memory
+        while the enemies act."""
+        w = self.game.words('[[[825E1FC4]+C]+8E4]+44', 4)
+        return bool(w) and w[0] == 1
+
+    def read(self):
+        """(height by walkable tile, tiles in reach, enemy tiles, the levels the unit can climb), or None."""
+        t = self.game.words('[[825E1FC4]+10]', 0x24)
+        g = self.game.words('[[825E1FC4]+24]', 0x14)
+        limit = self.game.words('[[825E1FC4]+24]+1BC', 4)  # a step must be below it
+        u = self.game.words('[[825E1FC4]+58]', 0x1C)
+        if not t or not g or not u or not limit:
+            return None
+        rows, cols = t[0], t[1]
+        if not (0 < rows <= 40 and 0 < cols <= 40 and g[1] == rows and g[2] == cols):
+            return None
+        ground = self.game.peek(('[[825E1FC4]+10]+24', rows * 80))
+        cells = self.game.peek((f'{g[3]:X}', rows * cols * 8))
+        if not ground or not cells or 'unreadable' in (ground[0], cells[0]):
+            return None
+        ground, cells = bytes.fromhex(ground[0]), bytes.fromhex(cells[0])
+        tiles, reach = {}, set()
+        for r in range(rows):
+            for c in range(cols):
+                kind, height = ground[(r * 40 + c) * 2], ground[(r * 40 + c) * 2 + 1]
+                if kind & 0x80:
+                    tiles[r, c] = height - 256 if height > 127 else height
+                if cells[(r * cols + c) * 8 + 3] & 0xA0 == 0x80:
+                    reach.add((r, c))
+        enemies = set()
+        for i in range(min(u[2], 200)):
+            w = self.game.words(f'{u[3] + i * 0x310:X}', 0x48)
+            if w and w[0x44 // 4] == 2 and 0 < w[1] < 0x80000000 and not w[0x30 // 4] & 0x90000000:
+                enemies.add((int((_float(w[4]) - _float(t[5])) // _float(t[2])),
+                             int((_float(w[6]) - _float(t[6])) // _float(t[3]))))
+        return tiles, reach, enemies, max(1, min(limit[0] - 1, 9))
+
+    @staticmethod
+    def spread(tiles, starts, climb, first=None):
+        """The number of steps to each tile from the nearest start (first: the climb of the first step)."""
+        steps, queue = {s: 0 for s in starts}, collections.deque(starts)
+        while queue:
+            r, c = at = queue.popleft()
+            most = first if first is not None and steps[at] == 0 else climb
+            for to in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if to in tiles and to not in steps and abs(tiles[to] - tiles.get(at, tiles[to])) <= most:
+                    steps[to] = steps[at] + 1
+                    queue.append(to)
+        return steps
+
+    def approach(self, limit=30):
+        """Walks there. Returns the steps left to the nearest enemy from there, or None."""
+        field = self.read()
+        at = self.where()
+        if not field or not at:
+            return None
+        tiles, reach, enemies, climb = field
+        away = self.spread(tiles, enemies, climb, self.STRIKE)
+        goals = [t for t in reach if t in away and t not in enemies]
+        if not goals:
+            return None
+        goal = min(goals, key=lambda t: (away[t], abs(t[0] - at[0]) + abs(t[1] - at[1])))
+        back = self.spread(tiles, [goal], 99)
+        refused = set()  # (tile, key) that did not move the unit
+        for _ in range(limit):
+            if at == goal:
+                break
+            near = back.get(at, 99)
+
+            def score(key):
+                if (at, key) in refused:
+                    return 1000
+                if key not in self.way:
+                    return near  # not known yet: worth a try before a step that leads away
+                step = self.way[key]
+                return back.get((at[0] + step[0], at[1] + step[1]), 500)
+
+            key = min('wasd', key=score)
+            if score(key) >= 1000:
+                break
+            self.keys.press(key, settle=0.05, hold=0.08)
+            now, end = at, time.time() + 0.6
+            while now == at and time.time() < end:
+                now = self.where() or at
+            if now == at:
+                refused.add((at, key))
+            else:
+                time.sleep(0.15)  # the rest of the step
+                now = self.where() or now
+                step = (now[0] - at[0], now[1] - at[1])
+                if abs(step[0]) + abs(step[1]) == 1:
+                    self.way = {k: v for k, v in self.way.items() if v != step}
+                    self.way[key] = step
+            at = now
+        return away.get(at)
+
+
 def summary(wheel):
     return ' '.join(f"{b}={t}{'*' if e else ''}" for b, (t, e) in wheel.items() if t)
 
@@ -341,6 +469,7 @@ def main():
     log = a.log or max(glob.glob(os.path.join(os.path.dirname(__file__), '..', 'out', 'build', 'linux-amd64',
                                               'Debug', 'logs', '*.log')), key=os.path.getmtime)
     game, keys = Game(a.state_dir), Keyboard(window)
+    mover = Mover(game, keys)
 
     def press(button, before):
         keys.press(KEYS[button])
@@ -349,7 +478,7 @@ def main():
             time.sleep(0.15)
 
     end = time.time() + a.seconds
-    last, same_since, actions, printed = None, time.time(), 0, 0
+    last, same_since, actions, attacks, printed = None, time.time(), 0, 0, 0
     start = len(open(log, errors='ignore').read())  # only what this battle logs
     while time.time() < end:
         if a.pid and not os.path.exists(f'/proc/{a.pid}'):
@@ -373,8 +502,13 @@ def main():
             print(f'attack wheel: {summary(w)}')
             return 0
         if a_label == 'Confirm' and a_on:
-            for _ in range(random.randint(0, 2)):
-                keys.press(random.choice('wasd'))
+            if not mover.ours():
+                time.sleep(0.3)
+                continue
+            mover.approach()
+            w = game.wheel() or w
+            if w['A'] != ('Confirm', True):
+                continue
             press('A', w)
             actions += 1
         elif a_label == 'Confirm':  # greyed: standing on an ally's tile (walk through allies); step on
@@ -383,6 +517,7 @@ def main():
         elif any(w[b][1] and w[b][0] in ATTACKS for b in ('A', 'X', 'Y')):
             press(random.choice([b for b in ('A', 'X', 'Y') if w[b][1] and w[b][0] in ATTACKS]), w)
             actions += 1
+            attacks += 1
         elif a_label == 'End' and a_on:
             press('A', w)
             actions += 1
@@ -399,7 +534,7 @@ def main():
             same_since = time.time()
         if actions and actions % 10 == 0 and actions != printed:
             printed = actions
-            print(f'{time.strftime("%H:%M:%S")} {actions} actions, wheel {summary(w)}', flush=True)
+            print(f'{time.strftime("%H:%M:%S")} {actions} actions, {attacks} attacks, wheel {summary(w)}', flush=True)
     print('time up')
     return 2
 

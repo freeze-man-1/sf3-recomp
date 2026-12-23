@@ -2324,6 +2324,8 @@ One battle per area in check mode (200 s each) on the merged build, 0 difference
 battle AI 2.8 million, screens 2.28 million, app data 1.3 million, world map 24,000. A tour of the HQ screens:
 world map 86,000 calls and screens 351,000, 0 differences, and once with everything native, no crash. A native
 battle of 45 minutes: 137 turns, all finished.
+A native battle won: victory, level-ups, the rank board, the dialogue after it and back to the HQ, no crash (the
+test script heals the party and sets the enemies to 1 HP).
 
 A stuck enemy turn that is not a bug: a test script that writes a unit's position while that unit walks its path
 leaves BSAITurn waiting for ever (the game still draws). The recompiled original does the same
