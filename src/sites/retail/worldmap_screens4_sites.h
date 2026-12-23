@@ -1,0 +1,10 @@
+// Part of worldmap_sites.h: the world map screens, part 4 (8214B388..82150000).
+SF3_WORLD(WSForge_DrawList, sub_8214B388, 0x8214B388, Void, W_WSForge_DrawList)
+SF3_WORLD(WSForge_DrawStatPanelForgeWeapon, sub_8214B7A0, 0x8214B7A0, Void, W_SdPanelLayer)
+SF3_WORLD(WSForge_DrawStatPanelForge, sub_8214C680, 0x8214C680, Void, W_SdPanelLayer)
+SF3_WORLD(WSForge_DrawStatPanel, sub_8214D620, 0x8214D620, Void, W_SdPanelLayer)
+SF3_WORLD(WSForge_FormatMaterialTexts, sub_8214E688, 0x8214E688, Void, W_WSForge_FormatMaterialTexts)
+SF3_WORLD(WSForge_DrawMaterialPanel, sub_8214E7D0, 0x8214E7D0, Void, W_SdPanelLayer)
+SF3_WORLD(WSForge_DrawCharacterPanel, sub_8214ED80, 0x8214ED80, Void, W_SdPanelLayer)
+SF3_WORLD(WSForge_Update, sub_8214FCA8, 0x8214FCA8, Void, W_WSForge_Update)
+SF3_WORLD(WSForge_LoadSelectedSkillInfo, sub_82148EE8, 0x82148EE8, Void, W_WSForge_LoadSelectedSkillInfo)

@@ -58,37 +58,6 @@ SF3_JOURNALED(sub_82122E80, 0x82122E80)  // called by GlobalManager_CreateAll
 SF3_JOURNALED(sub_8212E5E0, 0x8212E5E0)  // called by GlobalManager_CreateAll
 SF3_JOURNALED(sub_8212E628, 0x8212E628)  // called by GlobalManager_ResetSceneState
 SF3_JOURNALED(sub_8212ECC8, 0x8212ECC8)  // StateTraitTableSet_Constructor
-SF3_JOURNALED(sub_8212FAF8, 0x8212FAF8)  // called by GlobalManager_CreateAll
-SF3_JOURNALED(sub_82130C80, 0x82130C80)  // called by GlobalManager_LoadMissionData
-SF3_JOURNALED(sub_82131F40, 0x82131F40)  // called by GlobalManager_LoadMissionData
-SF3_JOURNALED(sub_821345B0, 0x821345B0)  // called by a virtual table
-SF3_JOURNALED(sub_821361A8, 0x821361A8)  // called by a virtual table
-SF3_JOURNALED(sub_82136690, 0x82136690)  // called by a virtual table
-SF3_JOURNALED(sub_82137710, 0x82137710)  // called by a virtual table
-SF3_JOURNALED(sub_8213C240, 0x8213C240)  // called by a virtual table
-SF3_JOURNALED(sub_8213D198, 0x8213D198)  // called by a virtual table
-SF3_JOURNALED(sub_8213F3B8, 0x8213F3B8)  // called by a virtual table
-SF3_JOURNALED(sub_821406E0, 0x821406E0)  // called by a virtual table
-SF3_JOURNALED(sub_82140F90, 0x82140F90)  // called by a virtual table
-SF3_JOURNALED(sub_82142730, 0x82142730)  // called by a virtual table
-SF3_JOURNALED(sub_82144C90, 0x82144C90)  // called by a virtual table
-SF3_JOURNALED(sub_82145B30, 0x82145B30)  // called by a virtual table
-SF3_JOURNALED(sub_82146C70, 0x82146C70)  // called by a virtual table
-SF3_JOURNALED(sub_821477E0, 0x821477E0)  // called by a virtual table
-SF3_JOURNALED(sub_8214FCA8, 0x8214FCA8)  // called by a virtual table
-SF3_JOURNALED(sub_82152250, 0x82152250)  // called by a virtual table
-SF3_JOURNALED(sub_82154920, 0x82154920)  // WSMainMap_Update
-SF3_JOURNALED(sub_821567E8, 0x821567E8)  // WSMenu_Update
-SF3_JOURNALED(sub_82157270, 0x82157270)  // WSMission_Update
-SF3_JOURNALED(sub_82159240, 0x82159240)  // called by a virtual table
-SF3_JOURNALED(sub_82159620, 0x82159620)  // called by a virtual table
-SF3_JOURNALED(sub_82159A80, 0x82159A80)  // TitleStage_VFunc1
-SF3_JOURNALED(sub_8215A0E8, 0x8215A0E8)  // TSMainMenu_Update
-SF3_JOURNALED(sub_8215A728, 0x8215A728)  // TSTitle_Update
-SF3_JOURNALED(sub_8215B420, 0x8215B420)  // called by a virtual table
-SF3_JOURNALED(sub_8215CD40, 0x8215CD40)  // MSOrganize_Update
-SF3_JOURNALED(sub_8215EF50, 0x8215EF50)  // MSTopMenu_Update
-SF3_JOURNALED(sub_821735B8, 0x821735B8)  // called by a virtual table
 SF3_JOURNALED(sub_821764A0, 0x821764A0)  // Actor_RotateAboutSelf
 SF3_JOURNALED(sub_821765B0, 0x821765B0)  // Matrix_OrientTowards
 SF3_JOURNALED(sub_82179C40, 0x82179C40)  // LoadingScreen_AnimateIcon
@@ -113,7 +82,6 @@ SF3_JOURNALED(sub_821E2EC0, 0x821E2EC0)  // called by a virtual table
 SF3_JOURNALED(sub_821E3018, 0x821E3018)  // called by AGApp_ReadPad
 SF3_JOURNALED(sub_821E3F00, 0x821E3F00)  // called by a virtual table
 SF3_JOURNALED(sub_821E4368, 0x821E4368)  // called by a virtual table
-SF3_JOURNALED(sub_821E88B8, 0x821E88B8)  // operator_delete
 SF3_JOURNALED(sub_821E8BD8, 0x821E8BD8)  // called by a virtual table
 SF3_JOURNALED(sub_821E8D60, 0x821E8D60)  // called by a virtual table
 SF3_JOURNALED(sub_821EA890, 0x821EA890)  // called by a virtual table

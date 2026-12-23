@@ -2025,3 +2025,106 @@ Left as recompiled code:
   deleted at shutdown, which no test session reaches.
 - 820C0038 GlobalManager_Get, 820C7428 Input_Update and 8217BFF0 TileHighlight_Add: hooked for other work
   (sf3_teststate.cpp, sf3_battleqol.cpp, sf3_battlemove.cpp).
+
+
+## World map, title and party select (2026-12-22)
+
+Everything outside battle that is not a shared screen: 8212EE40..8215FA28 (world map events,
+missions, stage and screens, logo and title, party select) and 82173218..82173858 (game clear). All
+501 functions have a name (made up from what the code does unless marked confirmed). How the parts
+work, read from the code; "seen" marks what a running game showed.
+
+**Stages and nodes.** The app's flow [825E2340] runs one stage at a time. A stage's table: [0]
+destructor, [1] Load, [2] Update(f1 seconds), [3] Render (3D), [4] Draw (2D), [5] Destroy. A stage
+ends by writing the next stage's number with 82174418 (1 battle, 2 world map, 4 title, 5 party
+select) and setting its own +4. A scene node's table: [0] destructor, [1] Destroy (frees the one
+instance), [2] Enter, [3] Exit, [4] Update, [5] Draw. Each class has an `X_Create` that makes the
+instance on first use and returns it, so it is also the getter; a parent's constructor calls it for
+each child. Most screens keep a phase and a requested phase: other code sets the request, the next
+Update takes it. Many screens never use the child slot and run their sub-screen from their own
+Update and Draw.
+
+**Events** (EventManager [825E211C]; EVENT\GAMEFLOW, STORY, SHOP, UITALK and UNIQUE.XML). An
+`<Event>` has `<Condition Type Para1 Para2>` and `<Action Type Para1 Para2>` lists, kept as 8-byte
+entries in two pools (+4, up to 1500 conditions; +2EEC, actions); the events are at +5DD4 (count
++5DD0, 24 bytes each, at most 300). Conditions form an expression: type 1 negates the next one, 2
+and 3 open an OR and an AND group, 9 closes it; the others test the story stage, counters, armies,
+characters and missions. EventManager_RunAll tries every event that has not happened yet, once a
+month and from the event nodes, and runs the actions of those that hold (a character joins, missions
+unlock, war mode, money, flags). The state is saved in the progress block (+1224).
+
+**Missions** (MissionManager [825E2120]; MISSION\MISSION.XML). Records of 0x8C bytes: id, group, how
+it is offered (random, army, story), target army, money, the battles in order (`<Campaign>`),
+rounds, client. Its saved part is progress block +1E4 (accepted count, current job, battle index,
+cleared counters, mission states, offers). Each month MissionManager_GenerateJobs builds the offers
+from the enabled groups and the armies still alive. After a battle MissionManager_AdvanceStage goes
+to the mission's next battle; after the last one MissionManager_CompleteMission pays the reward.
+
+**The war between the nations** (NationWar [825E2124]). WorldMap_AdvanceMonth moves the calendar,
+then the events, then NationWar_SimulateMonth: in war mode random attacks, weak armies more often,
+each taking the loser's land and sometimes ending the nation; later also skirmishes that only change
+army strength. The world map then plays the month's battles one by one (announcement, arrows on the
+2D map, the 3D map moves there, the ruin screen for a fallen nation). WS2DMap_* is the coloured 2D
+map (Map2D.uia: 40 regions, 11 nations), WorldSceneManager_* the 3D one, CameraCtrl_* its camera.
+
+**The world map's screens** (nodes under WSWorldMapFlow [825E2194]). The month opens with
+WSPerformance1, WSRoundOpen (the war's battles), WSPerformance2 (the month's event), then WSMenu,
+the HQ menu (seen):
+- Find Work: WSMainMap, the armies' locations. A lists the location's jobs (WSMission, then
+  MissionDetail); two more buttons open the 2D map and WSCountryStatus (the nation's date, leader
+  and description, then WSCharList, its characters).
+- Mission: WSMission with the jobs already accepted. Accepting one plays the briefing
+  (WSPerformance3) and goes on to party select.
+- Eq. Room: WSArrange, the party's list; A opens WSChangeEquip (slots, items, a before and after
+  comparison) or, in its other mode, WSEquipCustomize (attribute points and level-ups; the battle's
+  BSLevelUp is the same screen). WSEquipList lists everything owned.
+- Smithy: WSForge (0x77000 bytes): buy, sell and forge from up to three materials.
+- Converse: WSCharTalk, conversations not heard yet first. Data: options, save and quit.
+
+**Logo and title.** LogoStage loads the four logo movies into memory while a thread loads the game's
+data, plays them, then the opening movie. TSTitle shows Press START; TSMainMenu's list cursor is at
++0x40 (+0x40 the previous row, +0x44 the current one), it plays the opening movie after a while
+without input. New Game resets the progress and plays the opening event (WSPerformance4), which
+starts the first battle.
+
+**Party select** (MarshalingStage [825E21A8]). MSTopMenu is the menu, MSOrganize the list: a doubly
+linked list of 0x18-byte nodes with the mission's fixed members first, then the chosen ones, then
+everyone else in roster order; at most six in all. MSSceneManager shows the chosen characters in 3D
+behind it. Backing out (MSRetreat) costs a tenth of the mission's money.
+
+**Game clear.** GSFlow plays the staff roll movie, then offers to save; saying yes counts the clear
+and resets the progress but keeps the records.
+
+**The native code.** `src/hooks/sf3_worldmap.cpp` with the parts in `src/hooks/worldmap/*.inc`: 188
+functions by hand, one line each in `src/sites/retail/worldmap_*_sites.h`. 23 longer functions
+without loops come from tools/leafgen (`kLarger`), like the short ones. `SF3_NATIVE_WORLDMAP=off`
+runs the originals, `check` compares. How the check works: the original runs and every call it makes
+to a hooked function is written down (`src/hooks/sf3_journal.*`); then the memory the function may
+write (its watch, `W_...`) is put back and the native version runs, but its calls are only compared
+with the list and get the recorded results. So nothing happens twice. When adding to it:
+- The watch must also hold what the function READS and a callee changes (cursors, "next phase", a
+  node an animation moves), else the native run sees the later value. Nearly every difference was
+  this.
+- A callee without any hook is not in the list and its own calls show up instead: give it an
+  `SF3_JOURNALED` line in `worldmap_journal_sites.h`. Comparators called by qsort are not recorded.
+- Bytes behind the end of a string or table on the stack are compared too: leave that pointer out of
+  the call's mask (Font_DrawText, one help bar call).
+
+Tested 2026-12-22/23: an offline random test of all 188 against the recompiled code with stubbed
+callees (250 runs each and 1200 for the 39 with the most branches), then check mode in the game:
+load, title, all HQ items, the maps, country status, party select, sortie, and month changes with a
+conquest, a fallen nation and random attacks. The last runs compared 233,000, 166,000 and 64,000
+calls without a difference; 174 of the 188 were reached. Only offline: AreaIndicator_ReadAreas and
+RefreshMarkers, CameraCtrl_SetTargetAngle, MSOrganize_DeselectNode, NextChar and PrevChar, six
+MissionManager functions (offers of special missions), WSArrangeSelect_DrawMenu and
+WSForge_DrawStatPanelForge. Then native runs without a crash through the same screens, three month
+changes and a battle. One known harmless difference offline: WSChangeEquip_Update reads the arrow's
+target before two calls that never change it.
+
+To see a month change without winning a battle: back out of party select and keep
+[[825E16E0+C0]+37A0] (came back without a result) at 0 while the world map loads. [825E2120]+773C
+must then point at a mission record; the game reads it without a test.
+
+Left recompiled:
+- CameraCtrl_ApplyToCamera (8212FCB0), CameraCtrl_Update (8212FE98), MSSceneManager_Constructor
+  (8215DEC0): long vector unit matrix code, no gain in readability and easy to get slightly wrong.

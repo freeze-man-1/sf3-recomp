@@ -1323,7 +1323,16 @@ void SubNames(std::string_view text, std::set<uint32_t>& out) {
 
 // Longer functions taken as well, with their own line limit: scene code found by the game-state
 // reader (MSOrganize_Draw, MissionDetail_Update, AGApp_Frame).
-const std::map<uint32_t, int> kLarger = {{0x8215D0E8, 1000}, {0x82162BC8, 1000}, {0x82177870, 1000}};
+const std::map<uint32_t, int> kLarger = {{0x8215D0E8, 1000}, {0x82162BC8, 1000}, {0x82177870, 1000},
+    // World map, title and party select functions without loops.
+    {0x8212F340, 2000}, {0x8212FBC8, 2000}, {0x82130208, 2000}, {0x82130C80, 2000},
+    {0x82131108, 2000}, {0x82132F28, 2000}, {0x82133478, 2000},
+    {0x82134E00, 2000}, {0x821361A8, 2000}, {0x82136F48, 2000}, {0x82137710, 2000},
+    {0x8213C240, 2000}, {0x8213F128, 2000}, {0x82140558, 2000}, {0x821406E0, 2000},
+    {0x82145A40, 2000}, {0x82146378, 2000}, {0x821465C0, 2000},
+    {0x8214F828, 2000}, {0x82159378, 2000}, {0x82159DC0, 2000}, {0x8215AD38, 2000},
+    {0x821735B8, 2000},
+};
 
 // Hooks made by a macro from a bare address (sf3_d3dcount.cpp's counting hooks).
 void CountedHookNames(std::string_view text, std::set<uint32_t>& out) {

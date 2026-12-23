@@ -8,7 +8,6 @@ SF3_JOURNALED(sub_82203A70, 0x82203A70)  // UINode_FindChild: a scene node's chi
 SF3_JOURNALED(sub_821FF158, 0x821FF158)  // UI animation step
 SF3_JOURNALED(sub_82122FD8, 0x82122FD8)  // (battle character model helper)
 SF3_JOURNALED(sub_821218A8, 0x821218A8)  // (battle character model helper)
-SF3_JOURNALED(sub_8212F340, 0x8212F340)  // (world map event helper)
 SF3_JOURNALED(sub_821F7720, 0x821F7720)  // (UI scene helper used by the dialogue lines)
 SF3_JOURNALED(sub_821FF238, 0x821FF238)  // (UI animation trail step)
 SF3_JOURNALED(sub_820D8EB0, 0x820D8EB0)  // MsgBoxManager_OpenMessage (varargs, stays recompiled)
@@ -23,12 +22,6 @@ SF3_JOURNALED(sub_82170048, 0x82170048)  // WSCharDetail_UpdateModelPose
 SF3_JOURNALED(sub_8216E7C0, 0x8216E7C0)  // WSCharDetail_BuildModelMatrix
 SF3_JOURNALED(sub_82170440, 0x82170440)  // WSCharDetail_Init
 // The character lists the detail screen steps through (previous, next, back), per caller.
-SF3_JOURNALED(sub_8215BFC8, 0x8215BFC8)
-SF3_JOURNALED(sub_8215C058, 0x8215C058)
-SF3_JOURNALED(sub_8215C0E8, 0x8215C0E8)
-SF3_JOURNALED(sub_821372F0, 0x821372F0)
-SF3_JOURNALED(sub_82137270, 0x82137270)
-SF3_JOURNALED(sub_82136528, 0x82136528)
 // Virtual-call targets with no hook: without one, the original's call to them is not recorded (the
 // calls they make are, instead), while the native version's call is.
 SF3_JOURNALED(sub_821DDED8, 0x821DDED8)  // the dialogue text player's slot 0x1C: update (f1 dt)
